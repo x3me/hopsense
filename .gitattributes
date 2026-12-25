@@ -1,0 +1,7 @@
+# Fixtures and sources are compared byte for byte by tests on Windows too:
+# never let a checkout rewrite line endings.
+* text=auto eol=lf
+*.sqlite binary
+*.png binary
+*.gz binary
+*.exe binary
