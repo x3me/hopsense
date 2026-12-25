@@ -373,7 +373,8 @@ Licensed under either of
 - the MIT License (`LICENSE-MIT`),
 
 at your option. Contributions are taken under the same two licences: see
-`CONTRIBUTING.md`.
+`CONTRIBUTING.md`. How the project is run, and how a pull request lands, is
+`GOVERNANCE.md`.
 
 The software HopSense is built from is listed in
 `THIRD-PARTY-LICENSES.txt`, each package with its licence and the texts it

@@ -22,6 +22,10 @@ Building and testing are in `README.md` (*Build and test*). Before a pull
 request, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --
 -D warnings` and `cargo test --workspace` from this directory.
 
+A pull request is not merged here: an accepted one is applied in the
+development repository with your authorship kept, and arrives with the next
+release (`GOVERNANCE.md`).
+
 ## The licence of what you send
 
 This code is licensed under either of the Apache License, Version 2.0
