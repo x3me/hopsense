@@ -1,0 +1,1210 @@
+/* The panel's own stylesheet.
+ *
+ * Ported from the design page's Option D rather than imported from the
+ * portal: the portal's components live in the private `sink/` tree and
+ * depend on `@x3me/ui`, and this crate is inside `probe/`, which is the
+ * public repository.
+ *
+ * Colours come from `spec/look.json` by way of the generated
+ * `spec/look.css` (design/web-check.md, "One look"): this file
+ * only aliases the roles it uses onto its own long-standing names, never a
+ * literal value. Both appearances still flip with the system, which is
+ * look.css's own doing now rather than this file's: a dark panel on a
+ * light desktop under a light menu bar is a black rectangle nobody asked
+ * for.
+ */
+
+@import '../../../spec/look.css';
+
+:root {
+  --sig-ok: var(--hs-ok);
+  --sig-warn: var(--hs-warn);
+  /* Small ok/warn TEXT only (2026-10-02, task D3; the ok alias added in
+     fix round 1 once the review found the green half still missing):
+     plain ok and warn in light are 4.18:1 and 3.35:1 on a page, both
+     under WCAG AA's 4.5:1 for words. Fills, marks, lines and the
+     dots/strips below keep --sig-ok/--sig-warn; a figure, a fact, a note
+     or a tag reads one of these instead. In dark each pair is the same
+     colour. */
+  --sig-ok-words: var(--hs-ok-strong);
+  --sig-warn-words: var(--hs-warn-strong);
+  --sig-bad: var(--hs-bad);
+  --sig-beyond: var(--hs-beyond);
+  --sig-vpn: var(--hs-vpn);
+  --sig-none: var(--hs-none);
+  --ground: var(--hs-ground);
+  --line: var(--hs-line);
+  --rail: var(--hs-rail);
+  --ink: var(--hs-ink);
+  --ink-2: var(--hs-ink-2);
+  --ink-3: var(--hs-ink-3);
+  --ink-4: var(--hs-ink-4);
+  --hover: var(--hs-hover);
+  --track: var(--hs-track);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  /* The window is exactly the panel's height, so 100 % is the panel. The
+     preview page sets `--panel-h` instead, because a browser window is
+     whatever size it was opened at. */
+  height: var(--panel-h, 100%);
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  /* Nothing in the panel is text the viewer wants to select, and a
+     drag-select inside a popover looks like a bug. */
+  user-select: none;
+  cursor: default;
+}
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--ground);
+}
+
+.scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Only on a screen too short for the panel. Thin and in the panel's own
+     colours: WebView2 otherwise draws Windows' light classic bar, arrows
+     and all, down the side of a dark popover (2026-09-14). */
+  scrollbar-width: thin;
+  scrollbar-color: var(--rail) transparent;
+}
+
+/* --- head --- */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.7rem 0.6rem 0.2rem 0.9rem;
+}
+.who b { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.who span { display: block; font-size: 10.5px; color: var(--ink-3); }
+/* The brand with what this computer is enrolled with beside it, quiet; the
+   line under it, where it is connected, a step brighter (2026-10-08). */
+.who { min-width: 0; }
+.who .brandline { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.who .brandline b { flex: none; }
+/* Where it is connected leads the line, a step larger and in the first
+   ink, after an icon for the kind of link; how fresh it is follows quietly
+   (2026-10-08). The enrolment is the panel's last row (`.foot`). */
+.who .where { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.who .where svg { flex: none; color: var(--ink-2); }
+.who .where span { display: inline; font-size: inherit; white-space: nowrap; }
+.who .where .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 500; }
+.who .where .fresh { flex: none; font-size: 10.5px; color: var(--ink-3); }
+.tools { display: flex; flex: none; gap: 2px; }
+.tools .close,
+.tools .more-open,
+.tools .settings-open { position: static; }
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem 0.35rem;
+}
+.head .gauge { flex: none; }
+.head .trip { margin-left: auto; }
+.drag-region,
+.panel {
+  position: relative;
+}
+.close,
+.more-open,
+.settings-open {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
+}
+.close:hover,
+.more-open:hover,
+.more-open[aria-expanded='true'],
+.settings-open:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.close:focus-visible,
+.more-open:focus-visible,
+.settings-open:focus-visible {
+  outline: 2px solid var(--sig-beyond);
+  outline-offset: 1px;
+}
+.head .idx {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.head .band {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+.head .trip {
+  text-align: right;
+}
+.head .trip .v {
+  font-size: 15px;
+  font-weight: 700;
+}
+.headline {
+  padding: 0.15rem 0.9rem 0.75rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+/* The index figure, the gauge ring and a sparkline's own marks share this
+   with .warn: a large figure (the 34 px index) needs only 3:1, and a ring
+   or a line is a mark, not text, so both stay on the tone itself. */
+.ok {
+  color: var(--sig-ok);
+}
+.warn {
+  color: var(--sig-warn);
+}
+.bad {
+  color: var(--sig-bad);
+}
+.none {
+  color: var(--sig-none);
+}
+/* Two small figures draw the same band classes: a pillar's value (17 px,
+   bold) and a hop's latency (12 px, bold). Both are words, so ok's and
+   warn's own rules above are overridden here instead (bad already clears
+   AA as words with its plain tone). */
+.pillar .v.ok,
+.route .hop .ms.ok {
+  color: var(--sig-ok-words);
+}
+.pillar .v.warn,
+.route .hop .ms.warn {
+  color: var(--sig-warn-words);
+}
+
+/* --- the path, side by side (2026-09-19) --- */
+.route {
+  padding: 0.6rem 0.9rem 0.6rem;
+  border-top: 0.5px solid var(--line);
+}
+.cap,
+.history-heading > span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-bottom: 0.35rem;
+}
+/* Node, leg, node, leg, node. The column widths come from the component
+   (84 px nodes with three stops, 72 with four); every column is three
+   rows tall, the same three, so the figure sits at icon height, the
+   sparkline at the name's and the leg's label at the detail's. The 38 px
+   sparkline overhangs its row on both sides; at 22 px the outage bar along
+   its bottom sat on the label's capitals (2026-10-14), and at 26 it ends
+   where the label's line begins. */
+.route .chain {
+  display: grid;
+  align-items: start;
+}
+.route .stop,
+.route .hop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 20px 26px 14px;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+}
+.route .stop .ic {
+  display: flex;
+  justify-content: center;
+  color: var(--ink-2);
+}
+.route .stop .nm {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--ink);
+}
+.route .stop .sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: var(--ink-4);
+}
+/* This computer's own traffic while it is busy (2026-10-04): one line under
+   This machine. Muted at first; seen and asked for more (2026-10-08: "a bit
+   invisible - can we make a bit more lively/visible"): the figures at the
+   first ink, the arrows and a meter of the line's share in the past-router
+   blue, amber with the words at most of the line, the meter moving with the
+   reading. The (i) opens the exact figures below the line. */
+.route .own {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  --own: var(--sig-beyond);
+}
+.route .own[data-own-traffic='most'] {
+  --own: var(--sig-warn);
+}
+.route .own .dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.route .own .dir svg {
+  color: var(--own);
+}
+.route .own .meter {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.route .own .meter .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--own);
+  transition: width 0.8s ease-out;
+}
+.route .own .most {
+  color: var(--sig-warn-words);
+}
+.route .own .i,
+.route .path-note .i,
+.pillar .i {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  margin: -2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.route .own .i:hover,
+.route .own .i[aria-expanded='true'],
+.route .path-note .i:hover,
+.route .path-note .i[aria-expanded='true'],
+.pillar .i:hover,
+.pillar .i[aria-expanded='true'] {
+  color: var(--ink);
+}
+.route .own .i:focus-visible,
+.route .path-note .i:focus-visible,
+.pillar .i:focus-visible {
+  outline: 2px solid var(--sig-beyond);
+  outline-offset: 1px;
+}
+.route .own-tip,
+.route .path-note-tip {
+  margin-top: 0.35rem;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route .own .meter .fill {
+    transition: none;
+  }
+}
+/* Four stops share the width: the names and details a size smaller. */
+.route[data-stops='4'] .stop .nm {
+  font-size: 10px;
+}
+.route[data-stops='4'] .stop .sub {
+  font-size: 9px;
+}
+/* Through a VPN: the tunnel's stop and its leg in the mode colour while it
+   is within its own usual level. */
+.vpn {
+  color: var(--sig-vpn);
+}
+.route .stop.vpn .ic,
+.route .stop.vpn .nm {
+  color: var(--sig-vpn);
+}
+.route .hop .fig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.route .hop .ms {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.route .hop .down {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sig-bad);
+}
+.route .hop .lg {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+/* The leg's last three minutes (2026-09-18, Nexthop's path sparklines),
+   inset so the ring never touches a node. */
+.route .hop .spark {
+  display: block;
+  width: calc(100% - 12px);
+  height: 38px;
+}
+.route .hop .spark svg {
+  display: block;
+  overflow: visible;
+}
+.route .hop .spark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.route .hop .spark rect,
+.route .hop .spark .dot {
+  fill: currentColor;
+}
+/* The area under the line, in the stretch's own colour, faint enough that
+   the line still leads (2026-09-25). */
+.route .hop .spark path.area {
+  fill: currentColor;
+  fill-opacity: 0.18;
+  stroke: none;
+}
+/* The newest reading, while the data is live: a ring that grows from the
+   dot and fades, every 1.4 s. Without motion it stays, faint, around it. */
+.route .hop .spark .ring {
+  fill: none;
+  stroke: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark-ring 1.4s ease-out infinite;
+}
+@keyframes spark-ring {
+  from {
+    transform: scale(0.44);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route .hop .spark .ring {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+/* No line to draw: dotted, where the sparkline would be. In the rail
+   colour when nobody is measuring the leg now; in the mode colour for the
+   hop past a VPN, which nothing measures apart from the tunnel. */
+.route .hop .dotted {
+  display: block;
+  width: calc(100% - 12px);
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--rail) 0 2px, transparent 2px 6px);
+}
+.route .hop .dotted.exit {
+  background: repeating-linear-gradient(90deg, var(--sig-vpn) 0 2px, transparent 2px 6px);
+}
+
+/* The Wi-Fi link under the chain (2026-09-19): a row of facts in the
+   pillars' idiom, caption over figure, the signal in its zone's colour
+   with the glyph that matches. */
+.route .link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.35rem;
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 0.5px solid var(--line);
+}
+.route .link .fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.route .link .k {
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+.route .link .v {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.route .link .fact.warn .k,
+.route .link .fact.warn .v {
+  color: var(--sig-warn-words);
+}
+.route .link .signal.ok .k,
+.route .link .signal.ok .v {
+  color: var(--sig-ok-words);
+}
+.route .link .signal.warn .k,
+.route .link .signal.warn .v {
+  color: var(--sig-warn-words);
+}
+.route .link .signal.bad .k,
+.route .link .signal.bad .v {
+  color: var(--sig-bad);
+}
+.route .link .signal.none .v {
+  color: var(--ink-3);
+}
+/* With a signal history (2026-09-28): the
+   row on the path's own columns, the signal under This machine, its last
+   three minutes under the Wi-Fi leg's sparkline at the sparkline's own
+   width, the other facts under the stops beyond. */
+.route .link.on-path {
+  display: grid;
+  align-items: end;
+  gap: 0;
+}
+.route .link.on-path .strip-cell {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+.route .link.on-path .rest {
+  grid-column: 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  min-width: 0;
+  padding-left: 0.5rem;
+}
+.route .sigstrip {
+  display: block;
+  width: calc(100% - 12px);
+  height: 14px;
+}
+.route .sigstrip svg {
+  display: block;
+  overflow: visible;
+}
+.route .sigstrip .rail {
+  stroke: var(--rail);
+  stroke-width: 0.5;
+}
+.route .sigstrip rect.ok { fill: var(--sig-ok); }
+.route .sigstrip rect.warn { fill: var(--sig-warn); }
+.route .sigstrip rect.bad { fill: var(--sig-bad); }
+.route .sigstrip .mark line {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 1.5;
+}
+.route .sigstrip .mark .hit {
+  fill: transparent;
+}
+.route .sigstrip rect.now {
+  animation: sig-now 1.4s ease-in-out infinite;
+}
+@keyframes sig-now {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route .sigstrip rect.now {
+    animation: none;
+  }
+}
+/* Only while names fail, or a sign-in page answers for the internet
+   (2026-09-19): every leg above reads as measured and is right to, so this
+   says why the person's websites will not open, or whose figures those are. */
+.route .path-note .i {
+  vertical-align: -2px;
+}
+.route .path-note {
+  margin-top: 0.5rem;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--sig-warn-words);
+}
+/* The tunnel down (2026-09-19): whose outage it is, in the mode colour the
+   tunnel leg wears, because a VPN's failure is a mode's, not the line's. */
+.route .path-note.tunnel {
+  color: var(--sig-vpn);
+}
+
+/* --- pillars --- */
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+  padding: 0.6rem 0.9rem 0.65rem;
+  border-top: 0.5px solid var(--line);
+}
+.pillar .k {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+/* Behind a pillar's (i), under all three (Response's Lag, 2026-10-12). */
+.pillars .pillar-tip {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pillar .v {
+  font-size: 17px;
+  font-weight: 700;
+}
+.pillar .why,
+.head .why {
+  font-size: 9px;
+  color: var(--ink-4);
+  line-height: 1.3;
+}
+
+/* --- the latency chart --- */
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.chart-now { font-size: 9px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chart-box { position: relative; }
+.chart-box svg { display: block; touch-action: none; }
+.chart-readout {
+  position: absolute; top: 2px; left: 4px; max-width: calc(100% - 8px);
+  padding: 2px 5px; border-radius: 4px; font-size: 9px; white-space: nowrap;
+  color: var(--ink); background: var(--solid, var(--ground)); border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.chart-readout.left { left: auto; right: 4px; }
+.chart .legend i.tick { width: 2px; height: 8px; }
+.chart {
+  padding: 0.2rem 0.9rem 0.5rem;
+}
+.chart .cap {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+.chart .chart-scale {
+  font-size: 9px;
+  color: var(--ink-3);
+  margin-bottom: 1px;
+}
+.chart .legend {
+  display: flex;
+  gap: 0.8rem;
+  margin-top: 0.25rem;
+  font-size: 9px;
+  color: var(--ink-4);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.chart .legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.chart .legend i {
+  width: 8px;
+  height: 8px;
+  display: block;
+}
+
+/* --- events and notes --- */
+.events,
+.notes {
+  padding: 0.35rem 0.9rem 0.7rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.notes {
+  border-top: 0.5px solid var(--line);
+  padding-top: 0.55rem;
+}
+.events .e {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr;
+  gap: 0.5rem;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.events .e .t {
+  color: var(--ink-4);
+}
+/* Why the Wi-Fi dropped (2026-12-25): the reason behind the row's (i). */
+.events .e .i {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -2px;
+  padding: 2px;
+  margin: -2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.events .e .i:hover,
+.events .e .i[aria-expanded='true'] {
+  color: var(--ink);
+}
+.events .e .i:focus-visible {
+  outline: 2px solid var(--sig-beyond);
+  outline-offset: 1px;
+}
+.events .e .event-why {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink-3);
+}
+/* The last row: what this computer is enrolled with, the quietest fact on
+   the panel (2026-10-08). */
+.foot {
+  border-top: 0.5px solid var(--line);
+  padding: 0.45rem 0.9rem 0.6rem;
+  font-size: 10px;
+  color: var(--ink-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes .n {
+  font-size: 10.5px;
+  color: var(--ink-4);
+  line-height: 1.45;
+}
+
+/* --- the ⋯ menu (2026-09-25): the actions as menu rows, laid over the
+   panel under the header's corner so opening it never resizes the window --- */
+.more-menu {
+  position: absolute;
+  top: 2.1rem;
+  right: 0.45rem;
+  z-index: 20;
+  display: grid;
+  gap: 1px;
+  padding: 5px;
+  min-width: 13rem;
+  max-width: calc(100% - 0.9rem);
+  /* Not the ground: on macOS that is transparent, and the menu's rows read
+     over the score and the path under it (2026-10-25). */
+  background: var(--solid, var(--ground));
+  border: 0.5px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+}
+.more-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.more-menu button:hover:not(:disabled) {
+  background: var(--sig-beyond);
+  color: var(--on-accent, var(--ground));
+}
+.more-menu button:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+/* A check under way: the words stay readable, a spinner says it moves. */
+.more-menu button.busy,
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2, var(--ink));
+}
+.spin {
+  flex: 0 0 auto;
+  animation: spin 1s linear infinite;
+}
+/* The check under way, said in the body where the eye already is. */
+.check-status {
+  padding: 0.2rem 0.9rem 0.35rem;
+  font-size: 11px;
+}
+.check-line {
+  margin-bottom: 4px;
+}
+/* The check under way (2026-09-23): download, then upload. The segment
+   under way sweeps, one done is full, one to come is faint. */
+.check-progress {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 2px;
+  height: 3px;
+}
+.check-progress .seg {
+  flex: 1 1 0;
+  border-radius: 2px;
+  background: var(--ink-4, currentColor);
+  opacity: 0.35;
+  overflow: hidden;
+  position: relative;
+}
+.check-progress .seg.done {
+  background: var(--sig-beyond, currentColor);
+  opacity: 1;
+}
+.check-progress .seg.now {
+  opacity: 1;
+  background: color-mix(in oklab, var(--sig-beyond, currentColor) 30%, transparent);
+}
+.check-progress .seg.now::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--sig-beyond, currentColor);
+  animation: sweep 1.2s ease-in-out infinite;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-progress .seg.now::after {
+    animation: none;
+    width: 50%;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+.more-menu button:focus-visible {
+  outline: 2px solid var(--sig-beyond);
+  outline-offset: -2px;
+}
+
+.stale-tag {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sig-warn-words);
+}
+
+/* The history selector is separate from the live score. */
+.history-heading { padding: 0.6rem 0.9rem 0; display: flex; flex-direction: column; gap: 2px; color: var(--ink-3); font-size: 10px; border-top: 0.5px solid var(--line); }
+/* A segmented control: the chosen range is a raised segment, not a coloured button.
+   The report form's choices are the same control (`.choice-control`, 2026-10-16). */
+.range-control,
+.choice-control { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 7px; background: var(--track); }
+.range-control { margin-bottom: 0.45rem; }
+.range-control button { border: 0; background: transparent; border-radius: 5px; color: var(--ink-2); padding: 4px 2px; font: inherit; font-size: 11px; cursor: pointer; }
+.range-control button:hover,
+.choice-control input:hover:not(:disabled) + span { color: var(--ink); }
+.range-control button[aria-pressed='true'],
+.choice-control input:checked + span { background: var(--segment, var(--hover)); color: var(--ink); font-weight: 600; box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.3); }
+.range-control button:focus-visible,
+.choice-control input:focus-visible + span { outline: 2px solid var(--sig-beyond); outline-offset: 2px; }
+.period { margin-top: 3px; font-size: 9px; color: var(--ink-3); text-transform: none; letter-spacing: normal; }
+.history-pending { opacity: 0.55; }
+
+.support-editor { padding: 14px; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+.support-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.support-editor h1 { color: var(--ink); font-size: 16px; margin: 0; }
+.support-editor h2 { color: var(--ink); font-size: 14px; }
+.support-editor label { display: block; margin: 12px 0; }
+.support-editor textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 5px; background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 8px; font: inherit; }
+.support-editor button { border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 7px 10px; font: inherit; cursor: pointer; }
+.support-editor button:disabled { opacity: .5; cursor: default; }
+.support-editor :focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 2px; }
+/* The form's choices (2026-10-16): a radio each, laid invisibly over its
+   segment, as the history's range control above. */
+.support-choice { margin: 12px 0; }
+.support-choice .choice-control { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 5px; }
+.support-choice .choice-control.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.support-choice .choice-control.pairs label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.support-editor .choice-control label { position: relative; display: block; margin: 0; }
+.choice-control span { display: block; border-radius: 5px; color: var(--ink-2); padding: 5px 6px; text-align: center; }
+.choice-control input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice-control input:disabled { cursor: default; }
+.choice-control input:disabled + span { opacity: 0.5; }
+.support-editor .support-consent { display: flex; gap: 8px; align-items: start; }
+.support-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+/* A saved report file and the message to send with it (2026-10-16). The
+   body selects nothing; the message is text to take away. No resize grip:
+   the box is already as tall as its text, and a grip read as a field to
+   type in (2026-10-17). */
+.saved-report { margin-top: 12px; padding-top: 2px; border-top: 1px solid var(--line); }
+.saved-report textarea { resize: none; user-select: text; -webkit-user-select: text; cursor: text; }
+.saved-report button, .saved-report .copied { display: inline-flex; align-items: center; gap: 6px; }
+.saved-report .copied { color: var(--sig-ok-words); }
+.support-editor pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10px; max-height: 180px; overflow: auto; }
+.support-editor p { overflow-wrap: anywhere; }
+.support-editor [role=alert] { color: var(--sig-warn-words); }
+
+/* --- leaving the service: quiet, last, and asked about inline --- */
+.leave { border-top: 1px solid var(--line); padding: 0.5rem 0.9rem 0.65rem; font-size: 11px; line-height: 1.45; color: var(--ink-2); }
+.leave p { margin: 0 0 0.3rem; overflow-wrap: anywhere; }
+.leave p:last-child { margin-bottom: 0; }
+.leave button { font: inherit; cursor: pointer; }
+.leave-action { background: transparent; border: 0; padding: 0; color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; }
+.leave-action:hover:not(:disabled) { color: var(--ink); }
+.leave-action:disabled { color: var(--ink-4); cursor: default; text-decoration: none; }
+.leave-title { color: var(--ink); font-size: 12px; font-weight: 700; margin-bottom: 0.3rem; }
+.leave-confirm ul { margin: 0 0 0.55rem; padding-left: 1.1rem; }
+.leave-confirm li { margin: 0.15rem 0; }
+.leave-buttons { display: flex; gap: 8px; }
+.leave-buttons button, .leave-outcome button { border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 5px 10px; }
+.leave-buttons .leave-confirm-button { border-color: var(--sig-bad); color: var(--sig-bad); background: transparent; font-weight: 700; }
+.leave-buttons .leave-confirm-button:hover { background: var(--sig-bad); color: var(--on-accent, var(--ground)); }
+.leave button:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 2px; }
+.leave-outcome.left p:first-child { color: var(--ink); font-weight: 700; }
+.leave-outcome.not-left p { color: var(--sig-warn-words); }
+/* Connect (2026-10-24): an unenrolled computer's way in, in Settings. */
+.connect { font-size: 11px; line-height: 1.45; color: var(--ink-2); }
+.connect p { margin: 0 0 0.3rem; overflow-wrap: anywhere; }
+.connect button { font: inherit; cursor: pointer; }
+.connect button:disabled { opacity: 0.5; cursor: default; }
+.connect button:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 2px; }
+.connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.connect-action, .connect-buttons button, .connect > button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 5px 10px; }
+.connect-buttons .connect-go { border-color: var(--sig-beyond); color: var(--sig-beyond); background: transparent; font-weight: 700; }
+.connect-buttons .connect-go:hover:not(:disabled) { background: var(--sig-beyond); color: var(--on-accent, var(--ground)); }
+.connect-form label { display: block; margin: 0 0 0.5rem; color: var(--ink-3); }
+.connect-form input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font: inherit; font-size: 12px; }
+.connect-form input:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+.connect-buttons { display: flex; gap: 8px; margin: 0.1rem 0 0.45rem; }
+.connect-problem { color: var(--sig-warn-words); }
+.connect-done p { color: var(--ink); font-weight: 700; }
+.connect .link { padding: 0; border: 0; background: none; color: var(--sig-beyond); }
+.connect .link:hover { text-decoration: underline; }
+.connect-sign-in .support-choice { margin: 0 0 0.45rem; }
+/* The radios lie over their own segment only, as in the report's editor. */
+.connect-sign-in .choice-control label { position: relative; display: block; margin: 0; color: inherit; }
+.connect-or { color: var(--ink-3); margin: 0.1rem 0 0.4rem; }
+.foot-connect { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--sig-beyond); font: inherit; cursor: pointer; }
+.foot-connect:hover { text-decoration: underline; }
+.foot-connect:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 2px; border-radius: 3px; }
+
+/* Settings: a view of its own, like the report editor, reached from the
+   header's gear. */
+.settings { padding: 0.8rem 0.9rem 0.9rem; color: var(--ink-2); font-size: 11.5px; line-height: 1.45; }
+.settings-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0.6rem; }
+.settings-title h1 { color: var(--ink); font-size: 16px; margin: 0; }
+.settings-title button { border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.settings-title button:disabled { opacity: 0.5; cursor: default; }
+.settings-section { border-top: 1px solid var(--line); padding-top: 0.6rem; }
+.settings-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.3rem; }
+.settings-note { margin: 0 0 0.4rem; }
+.settings-section + .settings-section { margin-top: 0.7rem; }
+/* What HopSense keeps on this computer, and the about block (2026-10-08). */
+.settings .footprint { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+.settings .footprint dt { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
+.settings .footprint dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.settings .about { display: flex; align-items: flex-start; gap: 0.7rem; }
+.settings .about .mark { flex: none; border-radius: 8px; }
+.settings .about-text { min-width: 0; }
+.settings .about-name { display: flex; align-items: baseline; gap: 6px; }
+.settings .about-name b { color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.settings .about-version { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.settings .about-tagline { color: var(--ink-2); }
+.settings .about-links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.3rem; }
+.settings .about-links .link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--sig-beyond); font: inherit; cursor: pointer; }
+.settings .about-links .link:hover { text-decoration: underline; }
+.settings .about-links .link:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 2px; border-radius: 3px; }
+/* The notification switches (2026-10-04): a label each, nothing to read. */
+.settings-label-row { display: flex; align-items: center; gap: 6px; }
+.settings-saving { display: inline-flex; color: var(--ink-3); margin-bottom: 0.3rem; }
+.settings-switches { display: flex; flex-direction: column; gap: 6px; padding: 0.1rem 0 0.2rem; }
+.settings-switch { display: flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+.settings-switch input {
+  appearance: none;
+  flex: 0 0 auto;
+  position: relative;
+  width: 26px;
+  height: 15px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.settings-switch input::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  transition: transform 0.15s, background 0.15s;
+}
+.settings-switch input:checked { background: var(--sig-ok); border-color: var(--sig-ok); }
+.settings-switch input:checked::after { transform: translateX(11px); background: var(--on-accent, var(--ground)); }
+.settings-switch input:focus-visible { outline: 2px solid var(--ink-3); outline-offset: 2px; }
+.settings-switch input:disabled { opacity: 0.5; cursor: default; }
+/* The measurement modules (2026-12-25): a switch and one clause each, the
+   rest behind the (i). */
+.module-line { display: flex; align-items: center; gap: 6px; }
+.module-under { margin-left: 34px; color: var(--ink-3); font-size: 10.5px; }
+.module-tip, .told-tip { margin: 0.3rem 0 0.1rem 34px; color: var(--ink-2); font-size: 11px; line-height: 1.45; }
+.module-line .i, .told-line .i {
+  display: inline-flex; align-items: center; padding: 2px; margin: -2px; border: 0;
+  border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer;
+}
+.module-line .i:hover, .module-line .i[aria-expanded='true'],
+.told-line .i:hover, .told-line .i[aria-expanded='true'] { color: var(--ink); }
+.module-line .i:focus-visible, .told-line .i:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+/* What the Nexthop plugin turned on, said once on the main view. */
+.told { margin: 0.1rem 0 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-2); font-size: 11px; line-height: 1.45; }
+.told-line { display: flex; align-items: center; gap: 8px; }
+.told-line > span { flex: 1 1 auto; min-width: 0; }
+.told-tip { margin-left: 0; }
+.told-off { border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 2px 8px; font: inherit; cursor: pointer; }
+.told-close { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--ink-3); cursor: pointer; border-radius: 4px; }
+.told-close:hover { color: var(--ink); }
+.settings-failed { display: flex; align-items: center; gap: 8px; color: var(--sig-bad); }
+.settings-failed button { border: 1px solid var(--line); background: var(--track); color: var(--ink); border-radius: 5px; padding: 3px 8px; font: inherit; cursor: pointer; }
+.settings .leave { border-top: 0; padding: 0.2rem 0 0; }
+.settings .leave-action { border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; text-decoration: none; color: var(--sig-bad); background: transparent; }
+.settings .leave-action:hover:not(:disabled) { background: var(--hover); color: var(--sig-bad); }
+
+/* --- macOS: the popover (2026-09-15) ----------------------------------------
+ * The window has the system's popover material behind a transparent webview
+ * (main.rs), so the page paints no ground: the desktop shows through the way
+ * it does under a menu-bar menu. San Francisco, Apple's label and accent
+ * colours in each appearance, sentence-case captions. Every other platform
+ * keeps the solid window and the tokens above.
+ */
+:root[data-platform='macos'] {
+  --sig-ok: #30d158;
+  --sig-warn: #ff9f0a;
+  /* Apple's own systemGreen and systemOrange, not look.json's ok-strong
+     and warn-strong: macOS never drew the brown this task replaced, and
+     var() re-resolves --sig-ok/--sig-warn under whichever of the two
+     blocks below is in force, so one line each here covers both
+     appearances. */
+  --sig-ok-words: var(--sig-ok);
+  --sig-warn-words: var(--sig-warn);
+  --sig-bad: #ff453a;
+  --sig-beyond: #0a84ff;
+  --sig-vpn: #bf5af2;
+  --sig-none: rgba(235, 235, 245, 0.36);
+  --ground: transparent;
+  --solid: rgba(44, 44, 48, 0.96);
+  --line: rgba(255, 255, 255, 0.1);
+  --rail: rgba(255, 255, 255, 0.22);
+  --ink: rgba(255, 255, 255, 0.9);
+  --ink-2: rgba(235, 235, 245, 0.75);
+  --ink-3: rgba(235, 235, 245, 0.58);
+  --ink-4: rgba(235, 235, 245, 0.38);
+  /* The chart's local bars: --ink-4 as it reads over the popover, but
+     solid, so the grid stays behind a bar instead of showing through it
+     (2026-09-25, on a Mac). */
+  --bar-local: #75757b;
+  --hover: rgba(255, 255, 255, 0.1);
+  --track: rgba(255, 255, 255, 0.08);
+  --segment: rgba(255, 255, 255, 0.18);
+  --on-accent: #ffffff;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-platform='macos']:not([data-theme='dark']) {
+    --sig-ok: #248a3d;
+    --sig-warn: #c27400;
+    --sig-bad: #d70015;
+    --sig-beyond: #007aff;
+    --sig-vpn: #8944ab;
+    --sig-none: rgba(60, 60, 67, 0.36);
+    --solid: rgba(250, 250, 252, 0.97);
+    --line: rgba(0, 0, 0, 0.1);
+    --rail: rgba(0, 0, 0, 0.2);
+    --ink: rgba(0, 0, 0, 0.86);
+    --ink-2: rgba(60, 60, 67, 0.82);
+    --ink-3: rgba(60, 60, 67, 0.64);
+    --ink-4: rgba(60, 60, 67, 0.42);
+    --bar-local: #aaaaae;
+    --hover: rgba(0, 0, 0, 0.06);
+    --track: rgba(0, 0, 0, 0.06);
+    --segment: #ffffff;
+  }
+}
+:root[data-platform='macos'][data-theme='light'] {
+  --sig-ok: #248a3d;
+  --sig-warn: #c27400;
+  --sig-bad: #d70015;
+  --sig-beyond: #007aff;
+  --sig-vpn: #8944ab;
+  --sig-none: rgba(60, 60, 67, 0.36);
+  --solid: rgba(250, 250, 252, 0.97);
+  --line: rgba(0, 0, 0, 0.1);
+  --rail: rgba(0, 0, 0, 0.2);
+  --ink: rgba(0, 0, 0, 0.86);
+  --ink-2: rgba(60, 60, 67, 0.82);
+  --ink-3: rgba(60, 60, 67, 0.64);
+  --ink-4: rgba(60, 60, 67, 0.42);
+  --bar-local: #aaaaae;
+  --hover: rgba(0, 0, 0, 0.06);
+  --track: rgba(0, 0, 0, 0.06);
+  --segment: #ffffff;
+}
+:root[data-platform='macos'] body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-platform='macos'],
+:root[data-platform='macos'] body {
+  background: transparent;
+}
+/* What the ⋯ menu covers is blurred, as in the system's own menus: its
+   fill alone left the round trip's figure legible under it. */
+:root[data-platform='macos'] .more-menu {
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+:root[data-platform='macos'] .panel {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+:root[data-platform='macos'] .head .band,
+:root[data-platform='macos'] .pillar .k,
+:root[data-platform='macos'] .chart .cap,
+:root[data-platform='macos'] .chart .legend,
+:root[data-platform='macos'] .route .hop .lg,
+:root[data-platform='macos'] .route .hop .down,
+:root[data-platform='macos'] .stale-tag,
+:root[data-platform='macos'] .settings-label {
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root[data-platform='macos'] .route .hop .lg { font-size: 11px; color: var(--ink-3); }
+:root[data-platform='macos'] .pillar .k { font-size: 10.5px; }
+:root[data-platform='macos'] .range-control button[aria-pressed='true'],
+:root[data-platform='macos'] .choice-control input:checked + span { box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.2); }
+
+/* Windows: its own system face on the same solid window. */
+:root[data-platform='windows'] body {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 12.5px;
+}
+
+/* A screen too short for the panel even with the chart at its floor
+   (2026-09-24): the gaps between sections give up what is left. */
+.panel.tight .head { padding-top: 0.25rem; padding-bottom: 0.2rem; }
+.panel.tight .headline { padding-bottom: 0.45rem; }
+.panel.tight .route { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.panel.tight .pillars { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.panel.tight .history-heading { padding-top: 0.4rem; }
+.panel.tight .chart { padding-bottom: 0.3rem; }
+.panel.tight .notes { padding-top: 0.2rem; padding-bottom: 0.4rem; }
+
+/* The newest bar while the chart is live (2026-09-25): it grows from the
+   baseline as its reading lands, the way the line used to extend. */
+.chart .bar-new {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bar-grow 0.35s ease-out;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart .bar-new {
+    animation: none;
+  }
+}

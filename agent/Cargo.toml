@@ -1,0 +1,187 @@
+[package]
+name = "hopsense-agent"
+description = "The HopSense desktop agent: a headless probe daemon with enrolment, local history and signed uploads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "hopsense-agent"
+path = "src/main.rs"
+
+[dependencies]
+hopsense-core = { path = "../core" }
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "platform-verifier"] }
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+clap = { version = "4", features = ["derive"] }
+toml = "0.9"
+env_logger = "0.11"
+ctrlc = { version = "3", features = ["termination"] }
+fd-lock = "4"
+dirs = "6"
+# The app icon is written from the same drawing code as the tray mark;
+# flate2 is already in the tree for the upload's gzip.
+flate2 = "1"
+
+[features]
+default = []
+# The Linux tray, opt-in. It speaks StatusNotifierItem over D-Bus through
+# `ksni`, so it needs no GTK, no libappindicator and no system libraries
+# at all; it is a feature only so a headless install carries no D-Bus
+# stack it will never use.
+tray-linux = ["dep:ksni", "dep:zbus", "dep:open", "hopsense-core/networkmanager"]
+
+[target.'cfg(unix)'.dependencies]
+# `doctor`'s check for unprivileged ICMP sockets.
+socket2 = { version = "0.6", features = ["all"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+# The tray: tray-icon re-exports muda as `tray_icon::menu`, so one version of
+# the menu crate; tao owns the platform event loop on the main thread.
+tray-icon = { version = "0.24", default-features = false }
+tao = { version = "0.37", default-features = false }
+open = "5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The self-installer (`linuxupdate`, design/updates.md,
+# decision 6): a staging directory beside the binary, the owner check on it,
+# and minisign verification + tar unpacking for the release tarball.
+tempfile = "3"
+libc = "0.2"
+minisign-verify = "0.2"
+tar = "0.4"
+base64 = "0.22"
+# Only with `tray-linux`: StatusNotifierItem in pure Rust over zbus.
+# `blocking` is the synchronous wrapper; zbus still needs an async
+# backend under it, and `async-io` is the one that does not pull tokio
+# into an agent that has no async runtime of its own.
+ksni = { version = "0.3.6", default-features = false, features = ["blocking", "async-io"], optional = true }
+# The same zbus ksni speaks, for one thing ksni does not do: asking the
+# watcher whether it still lists us, so a bar that restarted and forgot the
+# item gets asked again (2026-09-12).
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+open = { version = "5", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+tempfile = "3"
+windows = { version = "0.61.3", features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    # The dying gasp's notification: `PowerRegisterSuspendResumeNotification`
+    # in its callback form, which needs no window and so no message loop of
+    # our own.
+    "Win32_System_Power",
+    # The taskbar's own light/dark setting, which decides what is behind a
+    # tray icon: `SystemUsesLightTheme` under `Themes\Personalize`. Also the
+    # toast's name and icon under `Classes\AppUserModelId` (desktop.rs).
+    "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
+    # Desktop notifications (desktop.rs): the toast, its XML, and the
+    # process's AppUserModelID.
+    "UI_Notifications",
+    "Data_Xml_Dom",
+    "Win32_UI_Shell",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+# The enrolment dialog offers a code already on the clipboard. Nothing else
+# touches it since "Copy report" became "Download a report" (2026-10-16).
+arboard = { version = "3.6.1", default-features = false }
+# Reading the menu-bar item back from AppKit: `tray-icon` hands out the
+# NSStatusItem and this asks the system what it made of it. Same versions
+# and the same feature names tray-icon itself declares, so there is one
+# copy of the bindings and the types match across the two crates.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    # Reading the item's own pixels back for a look, which is the only
+    # way to see a menu bar from a remote shell: `HOPSENSE_TRAY_SHOT`.
+    "NSBitmapImageRep",
+    "NSImageRep",
+    # The menu-bar item.
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSImage",
+    "NSResponder",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWindow",
+    # The enrolment dialog: an alert with a text field. `NSApplication`
+    # is what `runModal` and the alert's return codes live behind.
+    "NSAlert",
+    "NSApplication",
+    "NSMenu",
+    "NSMenuItem",
+    "NSFont",
+    "NSColor",
+    "NSAttributedString",
+    "NSText",
+    "NSTextField",
+] }
+# NSString for the dialog's text and NSRect for the field it sits in.
+# `NSGeometry` alone is not enough for the point/size types: they are the
+# Core Foundation ones, behind the `objc2-core-foundation` feature.
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    # The empty properties dictionary the PNG writer takes.
+    "NSDictionary",
+    "NSAttributedString",
+    "NSGeometry",
+    "NSString",
+    "NSNotification",
+    # `AppleInterfaceStyle`: which menu bar the mark is being drawn on.
+    # The mark is not a template image, so the palette has to follow the
+    # strip, and this is the one source that is right on the first frame.
+    "NSUserDefaults",
+    # Desktop notifications (`desktop.rs`): a notification centre exists
+    # only inside an app bundle, and the authorization answer is an error.
+    "NSBundle",
+    "NSError",
+    # The reopen Apple event, taken by a handler of our own rather than
+    # AppKit's (`tray::platform::mac_reopen`).
+    "NSAppleEventManager",
+] }
+# Desktop notifications (`desktop.rs`, 2026-09-18): the user notification
+# centre, and the block its authorization request answers through. The same
+# versions the lockfile already carries.
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
+block2 = "0.6"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "NSEvent", "NSGraphicsContext", "NSPasteboard", "NSPasteboardItem", "NSTextView", "NSTextInputClient",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "NSArray", "NSData", "NSDate", "NSRunLoop", "NSTimer", "block2",
+] }
+
+[build-dependencies]
+toml = "0.9"
+
+# The tray's bar check is tested against the other end of a socket pair,
+# which zbus serves only with `p2p`. Tests alone: nothing shipped has it.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api", "p2p"] }
+
+[dev-dependencies]
+proptest = "1"
+tempfile = "3"

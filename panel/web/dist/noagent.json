@@ -1,0 +1,268 @@
+{
+  "brand": "HopSense",
+  "agent_version": "",
+  "at": null,
+  "age_s": null,
+  "tz_offset_s": 19800,
+  "index": null,
+  "band": null,
+  "headline": "The agent is not running on this machine",
+  "round_trip_ms": null,
+  "state": "unknown",
+  "paused": false,
+  "stale": true,
+  "route": [],
+  "hops": [],
+  "pillars": [],
+  "hour": [
+    {
+      "ts": 1788955200,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955320,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955440,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955560,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955680,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955800,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788955920,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956040,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956160,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956280,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956400,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956520,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956640,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956760,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788956880,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957000,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957120,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957240,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957360,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957480,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957600,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957720,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957840,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788957960,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958080,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958200,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958320,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958440,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958560,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    },
+    {
+      "ts": 1788958680,
+      "near_ms": null,
+      "isp_ms": null,
+      "beyond_ms": null,
+      "covered": false,
+      "outage": false
+    }
+  ],
+  "events": [],
+  "dashboard_url": null,
+  "notes": [
+    "Nothing has been measured on this machine yet."
+  ],
+  "history_range": "1h",
+  "history_label": "last hour",
+  "bucket_seconds": 120,
+  "update_required": false
+}

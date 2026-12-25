@@ -1,0 +1,1273 @@
+{
+ "cases": [
+  {
+   "expected": null,
+   "input": {
+    "now": 1000.0,
+    "samples": []
+   },
+   "name": "empty"
+  },
+  {
+   "expected": null,
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      993.0,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "stale stream is unknown"
+  },
+  {
+   "expected": {
+    "lost": 1,
+    "ok": false,
+    "run_since": 994.0,
+    "ts": 994.0
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      994.0,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "exactly at the stale limit is still fresh"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      8.0,
+      false
+     ]
+    ]
+   },
+   "name": "reply at the head"
+  },
+  {
+   "expected": {
+    "lost": 4,
+    "ok": false,
+    "run_since": 997.5,
+    "ts": 999.0
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      997.0,
+      7.0,
+      false
+     ],
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "trailing run measured from its first loss"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.8
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ],
+     [
+      999.8,
+      21.0,
+      false
+     ]
+    ]
+   },
+   "name": "merged stream ends the run on any instrument's reply"
+  },
+  {
+   "expected": {
+    "lost": 2,
+    "ok": false,
+    "run_since": 998.0,
+    "ts": 998.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "all lost from the start"
+  },
+  {
+   "expected": {
+    "lost": 1,
+    "ok": false,
+    "run_since": 999.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "single lost sample"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      999.5,
+      3.0,
+      false
+     ]
+    ]
+   },
+   "name": "single reply"
+  },
+  {
+   "expected": {
+    "lost": 1,
+    "ok": false,
+    "run_since": 999.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      999.0,
+      5.0
+     ],
+     [
+      999.5,
+      null
+     ]
+    ]
+   },
+   "name": "two-element samples"
+  },
+  {
+   "expected": {
+    "lost": 3,
+    "ok": false,
+    "run_since": 998.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      988.0,
+      5.136,
+      false
+     ],
+     [
+      988.5,
+      4.993,
+      false
+     ],
+     [
+      989.0,
+      5.435,
+      false
+     ],
+     [
+      989.5,
+      6.753,
+      false
+     ],
+     [
+      990.0,
+      110.665,
+      false
+     ],
+     [
+      990.5,
+      0.1,
+      false
+     ],
+     [
+      991.0,
+      8.676,
+      false
+     ],
+     [
+      991.5,
+      4.81,
+      false
+     ],
+     [
+      992.0,
+      8.235,
+      false
+     ],
+     [
+      992.5,
+      7.54,
+      false
+     ],
+     [
+      993.0,
+      7.523,
+      false
+     ],
+     [
+      993.5,
+      5.142,
+      false
+     ],
+     [
+      994.0,
+      3.929,
+      false
+     ],
+     [
+      994.5,
+      8.344,
+      false
+     ],
+     [
+      995.0,
+      171.406,
+      false
+     ],
+     [
+      995.5,
+      7.711,
+      false
+     ],
+     [
+      996.0,
+      9.076,
+      false
+     ],
+     [
+      996.5,
+      7.847,
+      false
+     ],
+     [
+      997.0,
+      2.609,
+      false
+     ],
+     [
+      997.5,
+      4.185,
+      false
+     ],
+     [
+      998.0,
+      10.036,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #0 n=24 lost_run=(21, 3)"
+  },
+  {
+   "expected": {
+    "lost": 9,
+    "ok": false,
+    "run_since": 995.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      994.0,
+      6.935,
+      false
+     ],
+     [
+      994.5,
+      7.298,
+      false
+     ],
+     [
+      995.0,
+      10.305,
+      false
+     ],
+     [
+      995.5,
+      null,
+      false
+     ],
+     [
+      996.0,
+      null,
+      false
+     ],
+     [
+      996.5,
+      null,
+      false
+     ],
+     [
+      997.0,
+      null,
+      false
+     ],
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #1 n=12 lost_run=(4, 8)"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      988.0,
+      5.029,
+      false
+     ],
+     [
+      988.5,
+      8.036,
+      false
+     ],
+     [
+      989.0,
+      null,
+      false
+     ],
+     [
+      989.5,
+      1.851,
+      false
+     ],
+     [
+      990.0,
+      6.635,
+      false
+     ],
+     [
+      990.5,
+      7.211,
+      false
+     ],
+     [
+      991.0,
+      6.521,
+      false
+     ],
+     [
+      991.5,
+      4.718,
+      false
+     ],
+     [
+      992.0,
+      null,
+      false
+     ],
+     [
+      992.5,
+      4.714,
+      false
+     ],
+     [
+      993.0,
+      null,
+      false
+     ],
+     [
+      993.5,
+      3.243,
+      false
+     ],
+     [
+      994.0,
+      10.084,
+      false
+     ],
+     [
+      994.5,
+      5.105,
+      false
+     ],
+     [
+      995.0,
+      4.098,
+      false
+     ],
+     [
+      995.5,
+      7.57,
+      false
+     ],
+     [
+      996.0,
+      3.701,
+      false
+     ],
+     [
+      996.5,
+      5.642,
+      false
+     ],
+     [
+      997.0,
+      4.532,
+      false
+     ],
+     [
+      997.5,
+      8.394,
+      false
+     ],
+     [
+      998.0,
+      187.769,
+      false
+     ],
+     [
+      998.5,
+      3.789,
+      false
+     ],
+     [
+      999.0,
+      6.715,
+      false
+     ],
+     [
+      999.5,
+      5.172,
+      false
+     ]
+    ]
+   },
+   "name": "random #2 n=24 lost_run=None"
+  },
+  {
+   "expected": {
+    "lost": 24,
+    "ok": false,
+    "run_since": 988.0,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      988.0,
+      null,
+      false
+     ],
+     [
+      988.5,
+      null,
+      false
+     ],
+     [
+      989.0,
+      null,
+      false
+     ],
+     [
+      989.5,
+      null,
+      false
+     ],
+     [
+      990.0,
+      null,
+      false
+     ],
+     [
+      990.5,
+      null,
+      false
+     ],
+     [
+      991.0,
+      null,
+      false
+     ],
+     [
+      991.5,
+      null,
+      false
+     ],
+     [
+      992.0,
+      null,
+      false
+     ],
+     [
+      992.5,
+      null,
+      false
+     ],
+     [
+      993.0,
+      null,
+      false
+     ],
+     [
+      993.5,
+      null,
+      false
+     ],
+     [
+      994.0,
+      null,
+      false
+     ],
+     [
+      994.5,
+      null,
+      false
+     ],
+     [
+      995.0,
+      null,
+      false
+     ],
+     [
+      995.5,
+      null,
+      false
+     ],
+     [
+      996.0,
+      null,
+      false
+     ],
+     [
+      996.5,
+      null,
+      false
+     ],
+     [
+      997.0,
+      null,
+      false
+     ],
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #3 n=24 lost_run=(0, 24)"
+  },
+  {
+   "expected": {
+    "lost": 3,
+    "ok": false,
+    "run_since": 998.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      997.5,
+      7.731,
+      false
+     ],
+     [
+      998.0,
+      7.562,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #4 n=5 lost_run=(2, 3)"
+  },
+  {
+   "expected": {
+    "lost": 5,
+    "ok": false,
+    "run_since": 997.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #5 n=5 lost_run=(0, 5)"
+  },
+  {
+   "expected": {
+    "lost": 3,
+    "ok": false,
+    "run_since": 998.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      988.0,
+      4.175,
+      false
+     ],
+     [
+      988.5,
+      8.032,
+      false
+     ],
+     [
+      989.0,
+      9.954,
+      false
+     ],
+     [
+      989.5,
+      5.426,
+      false
+     ],
+     [
+      990.0,
+      3.007,
+      false
+     ],
+     [
+      990.5,
+      13.538,
+      false
+     ],
+     [
+      991.0,
+      9.986,
+      false
+     ],
+     [
+      991.5,
+      49.301,
+      false
+     ],
+     [
+      992.0,
+      9.351,
+      false
+     ],
+     [
+      992.5,
+      3.75,
+      false
+     ],
+     [
+      993.0,
+      3.76,
+      false
+     ],
+     [
+      993.5,
+      2.547,
+      false
+     ],
+     [
+      994.0,
+      9.273,
+      false
+     ],
+     [
+      994.5,
+      4.856,
+      false
+     ],
+     [
+      995.0,
+      5.435,
+      false
+     ],
+     [
+      995.5,
+      null,
+      false
+     ],
+     [
+      996.0,
+      4.959,
+      false
+     ],
+     [
+      996.5,
+      null,
+      false
+     ],
+     [
+      997.0,
+      6.961,
+      false
+     ],
+     [
+      997.5,
+      4.212,
+      false
+     ],
+     [
+      998.0,
+      4.923,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #6 n=24 lost_run=(21, 3)"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      994.0,
+      5.488,
+      false
+     ],
+     [
+      994.5,
+      1.047,
+      false
+     ],
+     [
+      995.0,
+      7.004,
+      false
+     ],
+     [
+      995.5,
+      3.05,
+      false
+     ],
+     [
+      996.0,
+      7.831,
+      false
+     ],
+     [
+      996.5,
+      5.861,
+      false
+     ],
+     [
+      997.0,
+      7.803,
+      false
+     ],
+     [
+      997.5,
+      4.818,
+      false
+     ],
+     [
+      998.0,
+      4.719,
+      false
+     ],
+     [
+      998.5,
+      8.718,
+      false
+     ],
+     [
+      999.0,
+      8.74,
+      false
+     ],
+     [
+      999.5,
+      4.01,
+      false
+     ]
+    ]
+   },
+   "name": "random #7 n=12 lost_run=None"
+  },
+  {
+   "expected": {
+    "lost": 5,
+    "ok": false,
+    "run_since": 997.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #8 n=5 lost_run=(0, 5)"
+  },
+  {
+   "expected": {
+    "lost": 0,
+    "ok": true,
+    "run_since": null,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      994.0,
+      5.826,
+      false
+     ],
+     [
+      994.5,
+      null,
+      false
+     ],
+     [
+      995.0,
+      8.814,
+      false
+     ],
+     [
+      995.5,
+      5.76,
+      false
+     ],
+     [
+      996.0,
+      2.394,
+      false
+     ],
+     [
+      996.5,
+      2.475,
+      false
+     ],
+     [
+      997.0,
+      1.271,
+      false
+     ],
+     [
+      997.5,
+      3.61,
+      false
+     ],
+     [
+      998.0,
+      4.521,
+      false
+     ],
+     [
+      998.5,
+      11.159,
+      false
+     ],
+     [
+      999.0,
+      4.961,
+      false
+     ],
+     [
+      999.5,
+      3.888,
+      false
+     ]
+    ]
+   },
+   "name": "random #9 n=12 lost_run=None"
+  },
+  {
+   "expected": {
+    "lost": 12,
+    "ok": false,
+    "run_since": 994.0,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      994.0,
+      null,
+      false
+     ],
+     [
+      994.5,
+      null,
+      false
+     ],
+     [
+      995.0,
+      null,
+      false
+     ],
+     [
+      995.5,
+      null,
+      false
+     ],
+     [
+      996.0,
+      null,
+      false
+     ],
+     [
+      996.5,
+      null,
+      false
+     ],
+     [
+      997.0,
+      null,
+      false
+     ],
+     [
+      997.5,
+      null,
+      false
+     ],
+     [
+      998.0,
+      null,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #10 n=12 lost_run=(0, 12)"
+  },
+  {
+   "expected": {
+    "lost": 3,
+    "ok": false,
+    "run_since": 998.5,
+    "ts": 999.5
+   },
+   "input": {
+    "now": 1000.0,
+    "samples": [
+     [
+      997.5,
+      6.257,
+      false
+     ],
+     [
+      998.0,
+      9.076,
+      false
+     ],
+     [
+      998.5,
+      null,
+      false
+     ],
+     [
+      999.0,
+      null,
+      false
+     ],
+     [
+      999.5,
+      null,
+      false
+     ]
+    ]
+   },
+   "name": "random #11 n=5 lost_run=(2, 3)"
+  }
+ ],
+ "function": "leg.leg_state",
+ "notes": "expected is null (empty or stale stream) or {ok, ts, run_since, lost}",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

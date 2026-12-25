@@ -1,0 +1,17 @@
+diff --git a/nexthopd/score.py b/nexthopd/score.py
+index 5d14851..a668894 100644
+--- a/nexthopd/score.py
++++ b/nexthopd/score.py
+@@ -337,7 +337,11 @@ def index(resp, rel, spd):
+ 
+ 
+ # The states in which a headline index is not a current reading.
+-OUTAGE_STATES = ("local-down", "wan-down")
++# tunnel-down is the internet side down while the probes' routes leave
++# through a VPN: the router answers, nothing through the tunnel does. It is
++# as confirmed an outage as wan-down, only stored and worded as the tunnel's
++# rather than the ISP's (shared VPN spec, 2026-09-13).
++OUTAGE_STATES = ("local-down", "wan-down", "tunnel-down")
+ 
+ 
+ def scored_now(state):

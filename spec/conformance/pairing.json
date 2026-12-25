@@ -1,0 +1,57 @@
+{
+  "scheme": "hopsense-pair-v1",
+  "secret": "32 random bytes as 64 lowercase hex characters, drawn by the agent for one sign-in",
+  "id": "lowercase hex SHA-256 of hash_prefix followed by the secret",
+  "hash_prefix": "hopsense-pair-v1:",
+  "source": "protocol-v1.md, POST /v1/pair",
+  "cases": [
+    {
+      "secret": "0000000000000000000000000000000000000000000000000000000000000000",
+      "id": "d73fe02596ad0ec78e48c2746ce337f44b62e466e6ca5714aff08c2a7534a344",
+      "accepted": true,
+      "why": "all zeros: still well-formed"
+    },
+    {
+      "secret": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "id": "03d13f415680de24ef8b995caf6f1207e09d835fd311a7623aba1f1a5856a409",
+      "accepted": true,
+      "why": "a counting pattern"
+    },
+    {
+      "secret": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "id": "a16a7eacdb16c2a1cc58b80baf517234fc1f9854124451c30fb98a8f77aebb78",
+      "accepted": true,
+      "why": "an arbitrary draw"
+    },
+    {
+      "secret": "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF",
+      "accepted": false,
+      "why": "upper case: the agent only ever draws lower case"
+    },
+    {
+      "secret": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeef",
+      "accepted": false,
+      "why": "63 characters"
+    },
+    {
+      "secret": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0",
+      "accepted": false,
+      "why": "65 characters"
+    },
+    {
+      "secret": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeefg",
+      "accepted": false,
+      "why": "a character that is not hex"
+    },
+    {
+      "secret": "",
+      "accepted": false,
+      "why": "empty"
+    },
+    {
+      "secret": " 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "accepted": false,
+      "why": "a space: nothing is trimmed"
+    }
+  ]
+}

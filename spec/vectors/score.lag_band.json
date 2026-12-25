@@ -1,0 +1,615 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "best": 1010.7,
+    "typical": 1011.2,
+    "worst": 1025.2
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 4.8,
+     "loss": 1.0,
+     "max": 26.0,
+     "p50": 3.5,
+     "p75": 4.0,
+     "p95": 18.0
+    }
+   },
+   "name": "lossy range reads forwards"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": null,
+    "worst": null
+   },
+   "input": {
+    "stats": {
+     "count": 0
+    }
+   },
+   "name": "no samples"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": null,
+    "worst": null
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": null,
+     "loss": 1.0,
+     "max": null,
+     "p50": null,
+     "p75": null,
+     "p95": null
+    }
+   },
+   "name": "all lost shows nothing rather than the anchor"
+  },
+  {
+   "expected": {
+    "best": 406.5,
+    "typical": 407.5,
+    "worst": 421.5
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 1.0,
+     "loss": 0.4,
+     "max": 30.0,
+     "p50": 5.0,
+     "p75": 6.0,
+     "p95": 20.0
+    }
+   },
+   "name": "partial loss still reports a band"
+  },
+  {
+   "expected": {
+    "best": 6.5,
+    "typical": 7.5,
+    "worst": null
+   },
+   "input": {
+    "stats": {
+     "count": 20,
+     "jitter": 1.0,
+     "loss": 0.0,
+     "p50": 5.0,
+     "p75": 6.0,
+     "p95": null
+    }
+   },
+   "name": "p95 missing floors at typical"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": 7.5,
+    "worst": 10.5
+   },
+   "input": {
+    "stats": {
+     "count": 20,
+     "jitter": 1.0,
+     "loss": 0.0,
+     "p50": null,
+     "p75": 6.0,
+     "p95": 9.0
+    }
+   },
+   "name": "p50 missing"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": null,
+    "worst": null
+   },
+   "input": {
+    "stats": null
+   },
+   "name": "none"
+  },
+  {
+   "expected": {
+    "best": 5.0,
+    "typical": 5.0,
+    "worst": 5.0
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 0.0,
+     "loss": 0.0,
+     "max": 5.0,
+     "p50": 5.0,
+     "p75": 5.0,
+     "p95": 5.0
+    }
+   },
+   "name": "degenerate window, loss 0.0"
+  },
+  {
+   "expected": {
+    "best": 15.0,
+    "typical": 15.0,
+    "worst": 15.0
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 0.0,
+     "loss": 0.01,
+     "max": 5.0,
+     "p50": 5.0,
+     "p75": 5.0,
+     "p95": 5.0
+    }
+   },
+   "name": "degenerate window, loss 0.01"
+  },
+  {
+   "expected": {
+    "best": 355.0,
+    "typical": 355.0,
+    "worst": 355.0
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 0.0,
+     "loss": 0.35,
+     "max": 5.0,
+     "p50": 5.0,
+     "p75": 5.0,
+     "p95": 5.0
+    }
+   },
+   "name": "degenerate window, loss 0.35"
+  },
+  {
+   "expected": {
+    "best": 1005.0,
+    "typical": 1005.0,
+    "worst": 1005.0
+   },
+   "input": {
+    "stats": {
+     "count": 500,
+     "jitter": 0.0,
+     "loss": 1.0,
+     "max": 5.0,
+     "p50": 5.0,
+     "p75": 5.0,
+     "p95": 5.0
+    }
+   },
+   "name": "degenerate window, loss 1.0"
+  },
+  {
+   "expected": {
+    "best": 5.2,
+    "typical": 5.5,
+    "worst": 6.0
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 0.71,
+     "last": 4.32,
+     "loss": 0.0,
+     "max": 5.85,
+     "p50": 4.17,
+     "p75": 4.43,
+     "p95": 4.92
+    }
+   },
+   "name": "random fibre #0"
+  },
+  {
+   "expected": {
+    "best": 5.5,
+    "typical": 5.9,
+    "worst": 6.4
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 0.85,
+     "last": 4.63,
+     "loss": 0.0,
+     "max": 5.51,
+     "p50": 4.18,
+     "p75": 4.66,
+     "p95": 5.16
+    }
+   },
+   "name": "random fibre #1"
+  },
+  {
+   "expected": {
+    "best": 16.2,
+    "typical": 16.8,
+    "worst": 18.0
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 1.26,
+     "last": 13.33,
+     "loss": 0.0,
+     "max": 16.7,
+     "p50": 14.36,
+     "p75": 14.93,
+     "p95": 16.1
+    }
+   },
+   "name": "random fibre-far #0"
+  },
+  {
+   "expected": {
+    "best": 16.2,
+    "typical": 16.8,
+    "worst": 17.8
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 1.42,
+     "last": 13.96,
+     "loss": 0.0,
+     "max": 17.26,
+     "p50": 14.06,
+     "p75": 14.65,
+     "p95": 15.7
+    }
+   },
+   "name": "random fibre-far #1"
+  },
+  {
+   "expected": {
+    "best": 81.1,
+    "typical": 83.3,
+    "worst": 125.6
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 17.07,
+     "last": 6.8,
+     "loss": 0.05,
+     "max": 139.64,
+     "p50": 5.54,
+     "p75": 7.69,
+     "p95": 50.01
+    }
+   },
+   "name": "random wifi-lossy #0"
+  },
+  {
+   "expected": {
+    "best": 50.5,
+    "typical": 52.7,
+    "worst": 91.8
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 18.49,
+     "last": 47.35,
+     "loss": 0.016666666666666666,
+     "max": 195.22,
+     "p50": 6.14,
+     "p75": 8.28,
+     "p95": 47.35
+    }
+   },
+   "name": "random wifi-lossy #1"
+  },
+  {
+   "expected": {
+    "best": 39.0,
+    "typical": 43.7,
+    "worst": 59.4
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 10.83,
+     "last": 15.41,
+     "loss": 0.0,
+     "max": 87.51,
+     "p50": 22.73,
+     "p75": 27.43,
+     "p95": 43.16
+    }
+   },
+   "name": "random cable-evening #0"
+  },
+  {
+   "expected": {
+    "best": 53.4,
+    "typical": 60.7,
+    "worst": 124.7
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 20.58,
+     "last": 22.08,
+     "loss": 0.0,
+     "max": 116.09,
+     "p50": 22.5,
+     "p75": 29.79,
+     "p95": 93.82
+    }
+   },
+   "name": "random cable-evening #1"
+  },
+  {
+   "expected": {
+    "best": 652.4,
+    "typical": 668.9,
+    "worst": 695.0
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 30.28,
+     "last": 600.87,
+     "loss": 0.0,
+     "max": 668.61,
+     "p50": 607.03,
+     "p75": 623.46,
+     "p95": 649.56
+    }
+   },
+   "name": "random satellite #0"
+  },
+  {
+   "expected": {
+    "best": 650.7,
+    "typical": 663.3,
+    "worst": 694.1
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 26.57,
+     "last": 624.76,
+     "loss": 0.0,
+     "max": 661.8,
+     "p50": 610.85,
+     "p75": 623.42,
+     "p95": 654.21
+    }
+   },
+   "name": "random satellite #1"
+  },
+  {
+   "expected": {
+    "best": 81.5,
+    "typical": 140.4,
+    "worst": 211.0
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 48.49,
+     "last": 6.46,
+     "loss": 0.0,
+     "max": 149.79,
+     "p50": 8.73,
+     "p75": 67.63,
+     "p95": 138.25
+    }
+   },
+   "name": "random mixed-load #0"
+  },
+  {
+   "expected": {
+    "best": 89.1,
+    "typical": 147.5,
+    "worst": 214.8
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 53.38,
+     "last": 40.02,
+     "loss": 0.0,
+     "max": 152.64,
+     "p50": 9.04,
+     "p75": 67.4,
+     "p95": 134.72
+    }
+   },
+   "name": "random mixed-load #1"
+  },
+  {
+   "expected": {
+    "best": 547.0,
+    "typical": 655.9,
+    "worst": 780.1
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 179.04,
+     "last": 38.08,
+     "loss": 0.016666666666666666,
+     "max": 428.31,
+     "p50": 222.76,
+     "p75": 309.87,
+     "p95": 409.23
+    }
+   },
+   "name": "random congested #0"
+  },
+  {
+   "expected": {
+    "best": 586.2,
+    "typical": 715.4,
+    "worst": 845.3
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 151.8,
+     "last": 304.47,
+     "loss": 0.03333333333333333,
+     "max": 422.94,
+     "p50": 238.98,
+     "p75": 325.15,
+     "p95": 411.74
+    }
+   },
+   "name": "random congested #1"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": null,
+    "worst": null
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": null,
+     "last": null,
+     "loss": 1.0,
+     "max": null,
+     "p50": null,
+     "p75": null,
+     "p95": null
+    }
+   },
+   "name": "random dead #0"
+  },
+  {
+   "expected": {
+    "best": null,
+    "typical": null,
+    "worst": null
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": null,
+     "last": null,
+     "loss": 1.0,
+     "max": null,
+     "p50": null,
+     "p75": null,
+     "p95": null
+    }
+   },
+   "name": "random dead #1"
+  },
+  {
+   "expected": {
+    "best": 361.6,
+    "typical": 362.3,
+    "worst": 363.5
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 1.51,
+     "last": 8.19,
+     "loss": 0.35,
+     "max": 12.0,
+     "p50": 9.38,
+     "p75": 10.05,
+     "p95": 11.19
+    }
+   },
+   "name": "random flaky #0"
+  },
+  {
+   "expected": {
+    "best": 328.0,
+    "typical": 328.6,
+    "worst": 329.7
+   },
+   "input": {
+    "stats": {
+     "count": 60,
+     "jitter": 1.52,
+     "last": 9.6,
+     "loss": 0.31666666666666665,
+     "max": 11.13,
+     "p50": 9.02,
+     "p75": 9.69,
+     "p95": 10.71
+    }
+   },
+   "name": "random flaky #1"
+  }
+ ],
+ "function": "score.lag_band",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

@@ -1,0 +1,11 @@
+{
+  "title": "HopSense",
+  "background": "background.png",
+  "icon-size": 112,
+  "window": { "position": { "x": 200, "y": 120 }, "size": { "width": 640, "height": 400 } },
+  "format": "UDZO",
+  "contents": [
+    { "x": 160, "y": 190, "type": "file", "path": "HopSense.app" },
+    { "x": 480, "y": 190, "type": "link", "path": "/Applications" }
+  ]
+}

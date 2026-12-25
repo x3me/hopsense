@@ -1,0 +1,12 @@
+[package]
+name = "hopsense-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "HopSense's scoring model: statistics, the index and its pillars, per-application verdicts. Pure: no IO, so it also builds for WebAssembly."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

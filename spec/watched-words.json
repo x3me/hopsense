@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "note": "What Reliability was charged against, in words, when that is not the whole window (design/reliability-per-network.md). Under the floor (an hour watched on this network) the figure is withheld and the caption says what was seen instead, by the dropouts charged: `none`, `one` or `many`, with {minutes} the whole minutes watched, rounded down, and {dropouts} their count. From the floor up, `short` when the time watched falls short of the window by more than half an hour, with {watched} and {window} in whole hours, half to even; no words when the window was watched. The agent, the panel, the report file and the web check read this file through the model (`score::watched_words`); the sink keeps a copy in sink/internal/model/watched.go that a test holds to it. reliability-vectors.json pins the sentences both say.",
+  "words": {
+    "none": "no dropouts so far · {minutes} min",
+    "one": "1 dropout · {minutes} min",
+    "many": "{dropouts} dropouts · {minutes} min",
+    "short": "watched {watched} of {window} h"
+  }
+}

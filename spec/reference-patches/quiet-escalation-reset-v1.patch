@@ -1,0 +1,24 @@
+diff --git a/nexthopd/daemon.py b/nexthopd/daemon.py
+index ddf8aa6..3908909 100644
+--- a/nexthopd/daemon.py
++++ b/nexthopd/daemon.py
+@@ -622,6 +622,11 @@ class LegArbiter:
+         # `since` is when the silence began; the row carries the onset, not
+         # the tick that crossed the threshold.
+         began = int(since if since is not None else now)
++        # Silence beyond is the open row's to time. Left from an earlier
++        # row, it escalated a later quiet row on its first silent tick,
++        # closed it before it opened and dated the outage hours back
++        # (HopSense, 2026-10-14).
++        self._beyond_silent_since = None
+         if beyond_ok:
+             self.kind = self.QUIET_KIND
+             self.event_id = self.store.open_event(
+@@ -686,6 +691,7 @@ class LegArbiter:
+         self.kind = None
+         self._notify_at = None
+         self._notified = False
++        self._beyond_silent_since = None
+ 
+ 
+ class WanEventArbiter(LegArbiter):

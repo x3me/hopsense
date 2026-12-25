@@ -1,0 +1,268 @@
+{
+  "cases": [
+    {
+      "name": "agent",
+      "report": {
+        "agent": {
+          "arch": "x86_64",
+          "events": [
+            {
+              "component": "upload",
+              "kind": "upload_failed",
+              "level": "warn",
+              "ts": 1799999940
+            }
+          ],
+          "files": [
+            {
+              "name": "logs",
+              "status": "included"
+            }
+          ],
+          "live": {
+            "fresh": true,
+            "last_upload": 1799999880,
+            "local_p50": 3.0,
+            "local_p95": 12.0,
+            "paused": false,
+            "queue_len": 7,
+            "revoked": false,
+            "state": "ok",
+            "too_old": true,
+            "ts": 1800000000,
+            "upload_failures": 2
+          },
+          "os": "windows",
+          "panic": {
+            "component": "agent",
+            "line": 42,
+            "source": "daemon",
+            "ts": 1799999970
+          },
+          "spec_version": "1.1.0",
+          "version": "0.1.8"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "browser",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": true
+    },
+    {
+      "name": "arbitrary_attachment",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "private_key": "SECRET",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "unsupported_version",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 2
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid_id",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "../report",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "too_old",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1799308800,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "oversized_window",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799913599,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "empty_description",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "support"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "arbitrary_browser_page",
+      "report": {
+        "browser": {
+          "build": "index-test",
+          "errors": [
+            {
+              "kind": "request",
+              "request_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": 503,
+              "ts": 1799999990
+            }
+          ],
+          "page": "https://secret.example"
+        },
+        "category": "app",
+        "created_at": 1800000000,
+        "description": "The app stopped unexpectedly",
+        "device_id": "d_ABC123",
+        "from": 1799996400,
+        "id": "sr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "to": 1800000000,
+        "version": 1
+      },
+      "valid": false
+    }
+  ],
+  "max_bytes": 262144,
+  "now": 1800000000
+}

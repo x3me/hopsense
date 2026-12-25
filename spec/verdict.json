@@ -1,0 +1,406 @@
+{
+  "version": "1.23.0",
+  "note": "The verdict sentence and its rule, written by hand and read by every implementation. The agent's tray and the sink's device page must say the same words about the same three legs; keeping them here rather than in code is what stops the two drifting. behavior-spec.json is generated from the reference implementation and this file is not: a sentence is a product decision, not a measured constant. 1.1.0 adds `pillars`, the sentence that names which of the three components pulled the index down; nothing was changed or removed. 1.2.0 adds the phone-hotspot forms (`tether`): on a tethered connection the stop is the phone, everything past it is the phone's mobile connection and the internet behind it, which no instrument on the device can split, so no sentence names the subscriber's ISP; nothing was changed or removed. 1.3.0 adds two forms. `beyond_no_edge`: without an ISP-edge instrument the leg past the router is everything past it, the ISP and the internet together, so it is never called the ISP's or \"beyond your ISP\" (a MacBook Air on 2026-09-13 said \"Beyond your ISP is slow\" where the device page said \"everything past your router\"). And the VPN forms (`tunnel_outage`, `route.vpn`, `vpn_note`): through a VPN the leg past the router is the tunnel and whatever is behind it, worded from spec/vpn.json; nothing was changed or removed. 1.4.0 removes `checks_paused.short`, the speed row's form in the tray menu: the menu carries no speed results on any platform since 2026-09-14, and the tooltip keeps the long forms; nothing else was changed. 1.5.0 adds the name-lookup forms (`lookups_failing`, the `lookups` block): the router and the internet answer and fresh names do not resolve, so most websites will not open while every leg reads healthy (design/dns.md); nothing was changed or removed. 1.6.0 adds the sign-in page forms (`captive`, `captive_unknown`, the `captive` block): a network answering our probes while a fetch of the trace page cannot prove the real internet answered, two checks running, is a captive portal (design/sign-in-pages.md, a port of Nexthop's CaptiveWatch); nothing was changed or removed. 1.7.0 adds the degraded forms (`degraded`, `degraded_unsplit`, their short forms) and the silent-router route lines (`wifi_silent`, `wired_silent`, `round_trip`): an index below the blame floor that no single hop accounts for was worded as healthy (a MacBook Air on an airport's Wi-Fi, 2026-09-19: Score 29 · poor beside \"Your connection is fine\"), and a router that answers no ping was a dash with no reason; nothing was changed or removed. 1.8.0 adds the pillar forms (`speed_low`, `speed_low_usual`, `speed_low_band`, `unreliable`, their short forms, which carry no figure because no menu row carries a speed result since 2026-09-14): an index below the blame floor whose lowest pillar is Speed or Reliability says which, with the figure, instead of \"no single hop accounts for it\", which points at the path when the path is fine (a MacBook Air, 2026-09-23: Score 27 with Wi-Fi 3.6 ms and 2.7 ms past the router, pulled down by Speed); nothing was changed or removed. 1.9.0 adds `pillars.short` and `pillars.hop_short`, the pillar answer as a word and a place rather than a sentence: the device page drew \"Across the 11 minutes the score fell below good, responsiveness is what pulled it down, and no one hop held enough of the tail to name. Reliability and speed held.\" as its headline, and nobody reads forty words (decided 2026-09-24). The page now heads with the word and the minutes and draws the pillars and the hop as marks; the sentence stays for the text report and the hover; nothing was changed or removed. 1.10.0 adds `degraded_withheld` and its short form: the router answers and the leg past it is withheld (the router's median above the internet's, or too few pairs for the paired leg), so the delay cannot be split. Since 2026-09-23 that case was worded with `degraded_unsplit`, and a MacBook Air's panel on 2026-09-26 said \"the router does not answer pings\" beside a router answering in 55.7 ms. `degraded_unsplit` is now only a router that answers no ping; no words were changed or removed. 1.11.0 adds `no_network` and its short form, and rewords `unknown` (design/blocked-and-no-network.md). `no_network` is the state `no-route`, which no sentence covered: no route at all, or every probe refused as unreachable with no Wi-Fi associated (with the Wi-Fi still associated it is the router behind the access point down, worded as `local_outage`). When a mesh router rebooted, three machines in one house were asked for a permission they already had, and a MacBook Air's panel then said \"Your connection is fine\" with nothing measured. That was `unknown`, the headline with no index, which said the words of `healthy` since 1.0.0: it now says the agent is measuring. A result nobody measured is not a reassurance. 1.12.0 adds the `check` block: the web check's headline, measured end to end from a browser, which has no router reading by design, so none of its sentences names a hop; `speed_low` and `healthy` are the app's own `sentences` word for word, `speed_low_upload` is the check's own, naming the upload when its curve is what pulled Speed down (`speed_low` would quote the fast direction), and what the check watched is said in the app's first-hour words (`score::watched_words`); nothing was changed or removed. 1.13.0 adds `check.blocked`: ten probes made and none answered used to read as `measuring`, a known gap, even once a transfer had crossed and proved the browser could still reach the network; the check now says so itself (decided 2026-10-02), so none answered beside a crossed transfer is now its own case, `blocked`, withholding the index and band exactly as `measuring` and `unreachable` do; nothing was changed or removed. 1.14.0 shortens the check's headlines to one clause each and adds `check.details`, the one explanation a headline keeps, shown behind an (i) beside it (decided 2026-10-03: fewer words, more drawn, and what must stay behind an (i)). `unreachable`, `blocked` and `degraded` were reworded (the caveat that only the app tells the Wi-Fi from the ISP is drawn by the page's path now, not said); nothing was removed. 1.15.0 adds `notices`, the desktop's quality alerts (decided 2026-10-04: alerts that say where the trouble is): the tray's case held long enough (the Wi-Fi's ten minutes, the internet's fifteen, failing lookups' five) becomes one notification, and its end a second, said in the case's own place: the Wi-Fi, or the network on a cable, the phone on a hotspot, the tunnel through a VPN, and never the ISP on a hotspot or through a VPN, as every other sentence here. Each form is a title and a body, short, since a notification is read in a glance; nothing was changed or removed. 1.16.0 adds `own_traffic`, `sentences.busy`, `sentences.busy_tether` and `sentences_short.busy` (design/own-traffic.md; decided 2026-10-04: showing this computer's own traffic, holding the alerts it explains and naming it as the cause): this computer's own traffic over the last twelve seconds, against the newest speed check Speed would still count, said under This machine on the panel and in the tooltip while it is busy, and named as the cause when the delay has risen with this computer using most of the line for a minute. It is a sentence, never a re-score: the index and its band are untouched; nothing was changed or removed. 1.17.0 adds the `removed` block and `sentences_short.removed` (decided 2026-10-09): the sink now deletes a machine it has not heard from in a long time, or one its household's owner or its provider removes, and answers that machine's next signed request `410 device_removed` with a reason. The agent then leaves as a completed leave does, and until it is enrolled again the panel and the tray say why in one sentence instead of the generic `not_enrolled`, which a person who never asked to leave could not explain; nothing was changed or removed. 1.18.0 adds `degraded_unprobed` and its short form, the route lines `wifi_unprobed` and `wired_unprobed`, and `route.unprobed_notice`, the panel's note: a router the agent is not asking at all, because its own address routes into a tunnel and it cannot be probed on its link (design/vpn.md, 2026-10-11). A laptop whose tailnet routed the LAN it stood on said \"Wi-Fi · router silent\" for a day while the agent had not sent the router one echo; a router never asked is not silent, so these say it is not measured. They apply to every router the agent does not ask because its address routes into a tunnel, not only that laptop's: an exit node without LAN access, a full or split VPN, a pin this machine cannot apply, each said \"router silent\" before; nothing was changed or removed. 1.19.0 adds the `local_loss` block and its forms `local_loss`, `local_loss_wired` and `tether_local_loss`, long and short (design/wifi-loss.md; decided 2026-10-14): two Macs lost 2 to 4 % of their packets on one home's Wi-Fi through a night while their trays said \"Your connection is fine\", because no case looked at loss. The near leg's loss over the last ten minutes on this network now takes the place of `healthy` once it reaches amber, said in the past tense with its window, because a drop that has ended still leaves its lost packets in the window. The index is untouched; nothing was changed or removed. 1.20.0 adds `lookups.causes`, which DNS server fails (design/dns.md, *Which DNS server*; decided 2026-11-04): while names fail the agent asks this machine's resolvers and two public ones directly (`probe::dns_check`), and where their answers settle it the tray, the panel and the notification say whose server is down instead of only that names fail. A VPN that set a resolver nothing could reach (a test laptop, 2026-11-04) read \"Name lookups failing\" and no more. The public servers are named only behind the panel's (i), never in a headline, a menu line or a notification; the event's detail at close is one of seven sentences with no address, which a sink may show as its own; nothing was changed or removed. 1.21.0 adds `internet_blocked`, long and short (design/blocked-and-no-network.md): this computer refusing every probe to the internet while its router answers, as a firewall that filters by app does. A refused send records no sample, so the internet leg has none and there is no Response; the index from Speed and Reliability alone said \"Your connection is fine · 94\" about a line nothing measured. The index is withheld on the agent and the sink, as for no route, and the case is said below no network, a sign-in page, an outage and failing lookups, and above any blame and `healthy`; no notification is raised for it; nothing was changed or removed. 1.22.0 changes when `local_loss`'s forms are said (decided 2026-11-15): below the blame floor they were not, and a Wi-Fi losing 4 % with no added delay pulled the index to 79 and was blamed by the delay's tail on the leg past the router (\"Everything past your router is slow\", and after fifteen minutes \"It is not your Wi-Fi\") beside a near leg drawn red for that loss. Below the floor, after this computer's own traffic and before any hop is chosen by the delay, the loss case is said when the near leg's loss is amber or worse and accounts for more than half of the Lag the index was scored from (`score::local_loss_share_of_lag`: that loss, never more than the window's own, priced as the Lag priced loss), and the Wi-Fi's alert follows it; the device page's pillar answer names the near leg for such minutes too. In place of `healthy` nothing changed, and no alert is raised there; no words were changed or removed. 1.23.0 adds `part_unreachable`, long and short, the `part` block and the `part` and `part_wired` notices (decided 2026-11-15, with no new destinations for now): every destination of one network the agent already asks stopped answering for a minute while another network answered, or the upload and the far target both failed while the scored internet answered. One of the two scored networks gone took the index to about 31 and the tray said \"Everything past your router is slow\" until the bench seated a standby that answered, then \"Your connection is fine\" with that network as unreachable as before. It is said below no network, a sign-in page, an outage, failing lookups and this computer blocking the probes, and above any blame and `healthy`; the index is untouched, and the desktop alert has the websites alert's timing and switch. The event's detail names no host, address or company; nothing was changed or removed.",
+  "dominance": {
+    "blame_below_index": 80,
+    "blame_note": "A hop is named only when the experience is actually degraded — an index below this, the spec's `good` floor. On a healthy line the internet leg naturally holds most of a small round trip (7.7 ms of a 12 ms total is 64%), so apportioning blame there would tell a person with a fine connection that the internet is slow. Nothing to explain, nothing to blame.",
+    "min_share_of_total": 0.45,
+    "note": "A hop is named only when its own latency at p95 is at least this share of the legs' p95s summed, over the window the index's delay is scored from (the last flushed minute's row while it is fresh, as the per-app verdicts read it; the live window before the first minute or after a gap), AND it is the only hop that reaches the threshold: `apps.json`'s blame rule, by which the per-app verdicts and the device page's pillar answer name a hop. The tail is what makes the index low, and a Wi-Fi that retries moves its tail and not its median; the figures the tray shows stay the live window's medians. A leg whose median is known and whose tail is withheld leaves the split unmade. Below the threshold, or in a tie (two hops at 45% or more, which 45/45/10 allows), the split does not single anything out and the degraded sentence says so: a verdict wrong about which hop is worse than no verdict."
+  },
+  "local_loss": {
+    "window_minutes": 10,
+    "min_minutes": 8,
+    "warn": 0.005,
+    "bad": 0.03,
+    "title": "{loss} of packets lost in the last 10 minutes",
+    "note": "The near leg's loss, said where the index says nothing (design/wifi-loss.md, `score::local_loss`): the smaller of two shares of the paired probe's pairs (the minute row's `pairs`), those that lost the router's echo and those that lost the anchor's, over the last `window_minutes` on this network, with at least `min_minutes` of them holding pairs; a minute whose router answered no pair is no reading. The two echoes of a pair cross the link in the same instant, so a packet lost on the link is lost to the anchor too and the anchor's loss bounds the link's; a router that drops only echoes to itself is never called a lossy link. `warn` and `bad` are apps.json's video-call anchors (Microsoft's Optimal loss, ITU-T G.1010's limit for conversational voice), decided on the share as computed. The sentence takes the place of `healthy`, and below the blame floor it is said before any hop is chosen by the delay when this loss accounts for more than half of the Lag the index was scored from (1.22.0); otherwise the existing cases stand there. The near leg's colour on the panel and the device page is the worse of its latency band and this band, whatever the sentence says, and `title` is that leg's hover, which says why a figure of a few milliseconds is amber. The words name the place as every other form does: the Wi-Fi, the home network on a cable, the link to the phone on a hotspot, never the ISP. Pinned by probe/spec/local-loss-vectors.json."
+  },
+  "pillars": {
+    "note": "The index is a weakest-link fold: 0.92 of the lowest of the three components plus 0.08 of the mean of the rest (`score.index`). So the component that pulled a low index down is the one that was lowest, minute by minute, and this block words that answer. It exists because a page can show three figures and a chart of medians and still leave a reader unable to say what happened: an evening of Wi-Fi retries moves responsiveness and nothing else, and neither the round trip's median nor the index alone says so.",
+    "min_share_of_degraded": 0.45,
+    "share_note": "A component is named only when it is the lowest in at least this share of the degraded minutes AND it is the only component that reaches the threshold. Two at 0.45 is a coin flip and the page says the honest thing instead. Deliberately the same number as `dominance.min_share_of_total`, and deliberately a separate key: it is a share of minutes rather than a share of a round trip, and the two may need to move apart.",
+    "min_degraded_minutes": 10,
+    "coverage_note": "Fewer degraded minutes than this and there is no sentence at all. The same coverage floor the per-app verdicts use (`apps.json` coverage.min_basis_minutes): an attribution over four minutes is noise wearing a sentence.",
+    "lead": {
+      "responsiveness": "responsiveness is what pulled it down",
+      "reliability": "reliability is what pulled it down",
+      "speed": "speed is what pulled it down",
+      "none": "no single one of the three accounts for it"
+    },
+    "prefix": "Across the {minutes} {minutes_word} the score fell below good, ",
+    "blame": {
+      "local": ", and the slow tail was in your Wi-Fi",
+      "local_wired": ", and the slow tail was in your home network",
+      "isp": ", and the slow tail was in your ISP's network",
+      "beyond": ", and the slow tail was in the internet beyond your ISP",
+      "beyond_no_edge": ", and the slow tail was past your router",
+      "tether_local": ", and the slow tail was on the link to your phone",
+      "tether": ", and the slow tail was past your phone",
+      "none": ", and no one hop held enough of the tail to name"
+    },
+    "blame_note": "Only responsiveness can name a hop. Reliability is outages counted in time and speed is a throughput figure; neither has a hop split, which is the same rule `apps.json` states as blame.metric = latency_p95_ms. The hop itself is chosen by the dominance rule above, over the degraded minutes' derived legs at p95.",
+    "short": {
+      "responsiveness": "Laggy",
+      "reliability": "Dropping out",
+      "speed": "Slow speed",
+      "none": "Below good"
+    },
+    "short_note": "The headline's word for the pillar that pulled the index down, said beside the count of minutes below good (\"Laggy · 11 min\"). `none` when no one pillar is singled out: the word then says only that it was below good, never guesses which.",
+    "hop_short": {
+      "local": "in your Wi-Fi",
+      "local_wired": "in your home network",
+      "isp": "in your ISP's network",
+      "beyond": "past your ISP",
+      "beyond_no_edge": "past your router",
+      "tether_local": "on the link to your phone",
+      "tether": "past your phone"
+    },
+    "hop_short_note": "Where the slow tail was, drawn as a mark beside the pillars, by the same rule and keys as `blame`. `none` has no short form on purpose: a hop nobody can name is not drawn, rather than drawn as a sentence saying so.",
+    "held": " {pillars} held.",
+    "held_note": "Only a component measured in EVERY degraded minute and at or above the good floor throughout may be said to have held. A component that was absent held nothing; saying otherwise would turn a gap into a reassurance.",
+    "tether_note": "On a tether the local leg is the link to the phone and every derived leg past it is the phone's mobile connection plus the internet, whatever the tenant's edge instrument measures: the edge is the subscriber's ISP's, reached through somebody else's network. So `isp`, `beyond` and `beyond_no_edge` all become `tether`. A stretch that mixes tethered and home minutes names no hop past the first: their legs describe two different networks."
+  },
+  "sentences": {
+    "local": "Your Wi-Fi is the problem",
+    "local_wired": "Your home network is the problem",
+    "isp": "Your ISP's network is slow",
+    "beyond": "The internet beyond your ISP is slow",
+    "beyond_no_edge": "Everything past your router is slow",
+    "local_outage": "Your router is unreachable",
+    "wan_outage": "No internet since {since}",
+    "wan_outage_unknown": "No internet",
+    "tether_local": "The link to your phone is the problem",
+    "tether": "The connection past your phone is slow",
+    "tether_local_outage": "Your phone is unreachable",
+    "local_loss": "Your Wi-Fi lost {loss} of packets in the last 10 minutes",
+    "local_loss_wired": "Your home network lost {loss} of packets in the last 10 minutes",
+    "tether_local_loss": "The link to your phone lost {loss} of packets in the last 10 minutes",
+    "tunnel_outage": "VPN down · router OK",
+    "lookups_failing": "Name lookups failing since {since}: most websites won't open",
+    "lookups_failing_unknown": "Name lookups failing: most websites won't open",
+    "captive": "Sign-in required since {since}: this network answers for the internet",
+    "captive_unknown": "Sign-in required: this network answers for the internet",
+    "degraded": "Your connection is degraded; no single hop accounts for it",
+    "degraded_unsplit": "Your connection is degraded; the router does not answer pings, so which side is unknown",
+    "degraded_unprobed": "Your connection is degraded; the router is not measured, so which side is unknown",
+    "degraded_withheld": "Your connection is degraded; the lag can't be split at the router, so which side is unknown",
+    "speed_low": "Your speed is low: {down} Mbps",
+    "speed_low_usual": "Your speed is low: {down} Mbps, usually {usual}",
+    "speed_low_band": "Your speed is low on {wifi_band}: {down} Mbps, usually {usual}",
+    "unreliable": "Your connection has been dropping out",
+    "busy": "Slow because this computer is using most of your line",
+    "busy_tether": "Slow because this computer is using most of the phone's connection",
+    "no_network": "No network: this computer can't reach the router or the internet",
+    "internet_blocked": "The internet is not measured: this computer blocks the probes to it",
+    "part_unreachable": "Part of the internet isn't answering",
+    "healthy": "Your connection is fine",
+    "unknown": "Measuring your connection"
+  },
+  "lookups": {
+    "event": "Name lookups failed while the router and the internet answered",
+    "notice": "Name lookups have been failing for {elapsed}. The router and the internet still answer, so most websites won't open until names resolve again.",
+    "notice_untimed": "Name lookups are failing. The router and the internet still answer, so most websites won't open until names resolve again.",
+    "note": "The `dns` instrument's fresh names stopped resolving through this machine's resolver while neither leg was in a confirmed outage (`probe::dns::FailWatch`): three failed lookups in a row spanning ten seconds, on a network where lookups had answered before. A confirmed outage outranks it, since nothing past the router answering already says why names fail. The index and its pillars are unchanged: the index is a port of the reference and closed, so the words, the tray's mark and the `dns-failing` event carry it instead. The mark turns amber while it lasts (a ring with a centre dot), because a green score beside websites that will not open is the complaint this was added for (2026-09-14); amber rather than the outage red since 2026-09-15, the colour Nexthop gives the same state, so the two products say it alike.",
+    "causes": {
+      "note": "Said only where `probe::dns_check::diagnose` settles it: `silent`, this machine's DNS server does not answer and a public one resolves; `refused`, it answers without resolving (an error code, no record, another address) and a public one resolves; `blocked`, it and both public servers are silent while the router and the internet answer. A configured server that answers directly, or public servers that answer with an error, settle nothing and leave the 1.5.0 words. `whose` is `vpn` when the question to the server leaves through a tunnel that is not the physical default route, `router` when the server is the router's own address, else `server`: an address on the network, the provider's, or one set by hand, which this machine cannot tell apart. `{resolver}` is the server's address, said in the panel's note; `{list}` the public servers, said only behind its (i).",
+      "whose": {
+        "vpn": "Your VPN's DNS server",
+        "router": "Your router's DNS server",
+        "server": "Your DNS server"
+      },
+      "whose_short": {
+        "vpn": "VPN DNS",
+        "router": "Router DNS",
+        "server": "DNS server"
+      },
+      "sentence": {
+        "silent": "{whose} isn't answering: most websites won't open",
+        "refused": "{whose} is refusing lookups: most websites won't open",
+        "blocked": "No DNS server answers on this network: most websites won't open"
+      },
+      "short": {
+        "silent": "{whose} not answering",
+        "refused": "{whose} refusing lookups",
+        "blocked": "DNS blocked on this network"
+      },
+      "notice": {
+        "silent": "{whose} ({resolver}) hasn't answered for {elapsed}. The router and the internet still answer, so most websites won't open until it does.",
+        "refused": "{whose} ({resolver}) has refused lookups for {elapsed}. The router and the internet still answer, so most websites won't open until it resolves names again.",
+        "blocked": "No DNS server has answered for {elapsed}, neither this computer's ({resolver}) nor a public one, though the router and the internet answer."
+      },
+      "alert": {
+        "silent": "{whose} isn't answering.",
+        "refused": "{whose} is refusing lookups.",
+        "blocked": "No DNS server answers on this network."
+      },
+      "tip": {
+        "public": "Public DNS answers from this computer: {list}.",
+        "blocked": "Public DNS did not answer either: {list}.",
+        "tunnel": "{resolver} is reached through the VPN ({iface})."
+      },
+      "event": {
+        "silent_vpn": "Name lookups failed while the router and the internet answered: the VPN's DNS server did not answer, and public DNS did",
+        "silent_router": "Name lookups failed while the router and the internet answered: the router's DNS server did not answer, and public DNS did",
+        "silent_server": "Name lookups failed while the router and the internet answered: this computer's DNS server did not answer, and public DNS did",
+        "refused_vpn": "Name lookups failed while the router and the internet answered: the VPN's DNS server refused lookups, and public DNS answered",
+        "refused_router": "Name lookups failed while the router and the internet answered: the router's DNS server refused lookups, and public DNS answered",
+        "refused_server": "Name lookups failed while the router and the internet answered: this computer's DNS server refused lookups, and public DNS answered",
+        "blocked": "Name lookups failed while the router and the internet answered: no DNS server answered, public DNS neither"
+      }
+    }
+  },
+  "captive": {
+    "event": "A sign-in page answered for the internet",
+    "notice": "This network wants you to sign in. Something here has been answering for the internet for {elapsed}, so these figures are the sign-in page's, not your connection's; they will count again once you are signed in.",
+    "notice_untimed": "This network wants you to sign in. Something here answers for the internet, so these figures are the sign-in page's, not your connection's; they will count again once you are signed in.",
+    "withheld": "withheld: a sign-in page answered our probes, not the internet",
+    "note": "A port of Nexthop's CaptiveWatch (design/sign-in-pages.md): a probe reply proves a packet came back, not what sent it, so the claim needs both halves — something IS answering the probes, and a fetch of the trace page cannot prove the real internet answered (a body that is not a trace, nothing at all, or a name that will not resolve on a network where names never have) — twice in a row, and not explained by names alone. It outranks the leg verdicts because it explains them: on a portal the gateway often refuses pings and something answers for the anchor. Unlike the reference, which keeps its index and turns its bar, HopSense withholds the index and Reliability for those minutes, on the sink and on the device: a 10 ms round trip to a sign-in gateway on an aircraft (a MacBook Air, 2026-09-19 04:46 IST, index 89) is a result wrong in direction, and a fleet average must not carry it. Amber, as for failing lookups: a gate, not a fault."
+  },
+  "part": {
+    "event": "Part of the internet did not answer — some destinations could not be reached while others answered",
+    "notice": "Some services can't be reached from this network right now; others answer normally. The fault is past your router.",
+    "note": "Every destination of one network the agent already asks has not answered for a minute, each asked at least three times in it (one asked once a minute, two failures in a row), while another network answers (`hopsense_core::partial`): all of Cloudflare's or all of Google's, or the upload and the far target together, both of the service's operator, while a scored destination answers; never the far target or the upload alone, whose being down is ours. Only a destination that has answered on this network since the agent joined it counts; a name that did not resolve was not asked, and nothing is said while names fail, which `lookups` says. `event` is the interval's detail on the wire, with no host, address or company in it; `notice` is the panel's note under the path. The index and its pillars are unchanged."
+  },
+  "vpn_note": "Through a VPN (spec/vpn.json) the near stop is still the router, measured on the LAN, and everything past it is the tunnel, its server and the internet behind them, which no instrument on the device can split: `isp`, `beyond` and `beyond_no_edge` all become `beyond_no_edge`, the long forms carry vpn.json's `band_suffix`, and a confirmed outage past the router is `tunnel_outage` (vpn.json `state_tunnel_down`), never the ISP's. A VPN over a phone hotspot keeps the hotspot's forms, with the suffix.",
+  "healthy_suffix": " · {index}",
+  "since_format": "HH:MM local time, from the device's own clock",
+  "sparkline": {
+    "window_minutes": 60,
+    "buckets": 20,
+    "minutes_per_bucket": 3,
+    "blocks": [
+      "▁",
+      "▂",
+      "▃",
+      "▄",
+      "▅",
+      "▆",
+      "▇",
+      "█"
+    ],
+    "empty_bucket": " ",
+    "caption": "last hour",
+    "caption_with_event": "last hour · {events} at {at}",
+    "event_words": {
+      "one_drop": "one drop",
+      "drops": "{n} drops",
+      "one_outage": "one outage",
+      "outages": "{n} outages"
+    },
+    "flat_within": 0.1,
+    "note": "The tallest block is the highest round trip in the window (each minute's internet median, the figure on the round trip line above; the minute's Lag until 2026-10-13) and the scale runs from zero, so the shape is relative to the hour it draws, never to an absolute scale; the absolute level is on the round trip line above. A window whose values all sit within `flat_within` of the worst has no shape to show and is drawn flat at the lowest block, so a steady hour does not read as a wall of full bars and a 10-to-12 ms drift does not read as a climb. A bucket with no minute row is a space: unmonitored is not zero."
+  },
+  "menu_budget": {
+    "max_chars": 23,
+    "note": "Menu labels are truncated by the host at about this width, so every label the tray can produce is kept inside it and no label of ours contains an ellipsis: a truncation a person sees is then always the host's, never ours. Omarchy's shell draws its tray menu 232 px wide and cuts a longer label (Tray.qml, 2026-10-13). One exception: where the host draws the menu as wide as its widest row (macOS, a Win32 menu), the round trip line keeps its loss past the budget. The long forms live on: the tooltip and the dashboard use `sentences`, the menu uses `sentences_short`."
+  },
+  "sentences_short": {
+    "local": "Your Wi-Fi is slow",
+    "local_wired": "Your network is slow",
+    "isp": "Your ISP is slow",
+    "beyond": "Beyond your ISP is slow",
+    "beyond_no_edge": "Past router is slow",
+    "local_outage": "Router unreachable",
+    "wan_outage": "No internet since {since}",
+    "wan_outage_unknown": "No internet",
+    "tether_local": "Link to phone is slow",
+    "tether": "Past your phone is slow",
+    "tether_local_outage": "Phone unreachable",
+    "local_loss": "Wi-Fi packet loss",
+    "local_loss_wired": "Network packet loss",
+    "tether_local_loss": "Phone link packet loss",
+    "tunnel_outage": "VPN down · router OK",
+    "lookups_failing": "Name lookups failing",
+    "captive": "Sign-in required",
+    "degraded": "Connection degraded",
+    "degraded_unsplit": "Degraded, side unknown",
+    "degraded_unprobed": "Degraded, side unknown",
+    "degraded_withheld": "Degraded, side unknown",
+    "speed_low": "Low speed",
+    "unreliable": "Dropping out",
+    "busy": "This computer is busy",
+    "no_network": "No network",
+    "internet_blocked": "Internet not measured",
+    "part_unreachable": "Part of internet down",
+    "healthy": "Your connection is fine",
+    "unknown": "Measuring",
+    "not_enrolled": "Not enrolled",
+    "removed": "Removed from service",
+    "no_data": "No data yet",
+    "paused": "Paused"
+  },
+  "route": {
+    "wifi": "Wi-Fi {ms} ms",
+    "wired": "Router {ms} ms",
+    "isp": "ISP {ms} ms",
+    "internet": "Internet {ms} ms",
+    "phone": "Phone {ms} ms",
+    "past_phone": "Past phone {ms} ms",
+    "past_router": "Past router {ms} ms",
+    "wifi_silent": "Wi-Fi · router silent",
+    "wired_silent": "Router · silent",
+    "wifi_unprobed": "Wi-Fi · router not measured",
+    "wired_unprobed": "Router · not measured",
+    "unprobed_notice": "Router not measured: its address goes into a VPN tunnel.",
+    "round_trip": "Round trip {ms} ms",
+    "vpn": "Via VPN {ms} ms",
+    "vpn_partial": "Partly via VPN {ms} ms",
+    "note": "One hop per line, the shape of the panel design and short enough for a menu. The first line names what the near leg crosses, so it is Wi-Fi on a wireless interface and Router on a wire; the hop is to the router either way. The ISP line is omitted entirely when no edge instrument is configured, and the last line is then everything past the router (`past_router`), never `internet` alone, which would read as the part past the ISP; a withheld hop is an em dash rather than a number.",
+    "vpn_note": "Through a VPN the last line is the tunnel and everything behind it (`vpn`, or `vpn_partial` on a split tunnel), and there is no ISP line.",
+    "tether_note": "On a tether the near line names the phone on a wire (USB) and stays Wi-Fi on a wireless hotspot; there is no ISP line, whatever edge instrument is configured, and the last line is everything past the phone."
+  },
+  "checks_paused": {
+    "tether": "Speed checks paused on a phone hotspot",
+    "metered": "Speed checks paused on a metered connection",
+    "note": "The hourly content check is skipped, not shrunk, while the connection is a phone hotspot or the platform marks it metered: someone's data plan pays for it. The tooltip's speed line says so instead of a dash that reads as a fault."
+  },
+  "check": {
+    "note": "The web check measures the whole path from a browser, end to end; it never has a router reading, by design, so no sentence here names a hop. The app's own sentences (`sentences`) are used where they say nothing about a hop; `speed_low_upload` is the check's own, said when Speed is the lowest pillar and the upload's curve scores below the download's. What the check watched is said in the app's first-hour words, from the model's `score::watched_words` (pinned by reliability-vectors.json), so they are not repeated here. Each headline is one short clause (1.14.0); `details` holds the one explanation a headline keeps, keyed by the session's `case`, which the model returns as `headline_detail` for the page to show behind an (i) beside the headline, so the page never holds its own words.",
+    "measuring": "Checking your connection",
+    "unreachable": "Can't reach the internet",
+    "blocked": "Round-trip test blocked",
+    "degraded": "Your connection is slow",
+    "speed_low": "Your speed is low: {down} Mbps",
+    "speed_low_upload": "Your upload is low: {up} Mbps",
+    "healthy": "Your connection is fine",
+    "details": {
+      "blocked": "Something on this network or in this browser stops it. Speed was still measured."
+    }
+  },
+  "own_traffic": {
+    "note": "This computer's own traffic beside the line (design/own-traffic.md). The agent counts this computer's bytes each way over the last twelve seconds on the interface the default route leaves by (the physical one, so a VPN's traffic is counted once), takes no reading while its own speed check runs, and compares them with the line: the newest passed speed check on this network that Speed would still count (the last three hours, since the last band change). A direction is busy at a tenth of its line (never under a megabit), or at 5 Mbps when there is no line; `most_share` of the line in either direction is most of it, which needs a line. While busy the panel says it under This machine (`rate` per busy direction, beside an arrow drawn as an icon, and `most` at most of the line) with the exact figures behind an (i) (`tip_*`), and the tooltip adds a line (`tooltip`, `tooltip_most`, `down`, `up`). The tray names this computer as the cause (`sentences.busy`, `sentences_short.busy`) only when the delay is what made the index low, the same gate that lets it blame a hop, and most of the line has held for `sustained_s`, the minute the index's delay is read from; the mark keeps the index's band. While it is most of the line the Wi-Fi, internet and speed alerts wait. Every word says this computer, never the household: the agent sees no other device. On a phone hotspot the line is the phone's connection (`most_tether`, `sentences.busy_tether`), and no word names the ISP anywhere.",
+    "most_share": 0.7,
+    "sustained_s": 60,
+    "rate": "{mbps} Mbps",
+    "most": "most of your line",
+    "most_tether": "most of the phone's connection",
+    "down": "{mbps} Mbps down",
+    "up": "{mbps} Mbps up",
+    "tooltip": "This computer: {rates}",
+    "tooltip_most": "This computer: {rates} · {most}",
+    "tip_rates": "This computer, last {window} s: {down} · {up}",
+    "tip_share": "{rate} ({pct}%)",
+    "tip_line": "Speed check {ago} ago: {down} · {up}",
+    "tip_no_line": "No recent speed check to compare with"
+  },
+  "removed": {
+    "note": "Said once the sink has removed this computer (`410 device_removed`) and the agent has left the way a completed leave does: one sentence on the panel and in the tray's tooltip, and `sentences_short.removed` as the menu's line, until the computer is enrolled again. Chosen by the answer's `reason`: `silent` (no contact for long enough that the sink deleted it), `owner` (the household's owner removed it) and `operator` (the provider removed it); no reason, `left`, or one this file has no form for is `plain`. `{service}` is the service as the person knew it, the provider's name, else the sink's host, as a leave names it. None names a brand.",
+    "silent": "Removed from {service} after a long time without contact. Connect it again with a new code.",
+    "owner": "Removed from its home by the home's owner. Connect it again with a new code.",
+    "operator": "Removed by your provider. Connect it again with a new code.",
+    "plain": "Removed from {service}. Connect it again with a new code."
+  },
+  "notices": {
+    "note": "The desktop's quality alerts, one per form: `alert` when the tray's case has held for its time, `recovered` once it has been gone two minutes after an alert that was shown. Each is [title, body]. `wifi` is the tray's `local` case on Wi-Fi, `wifi_wired` on a cable, `wifi_tether` the link to a phone; `internet` is `isp` or `beyond`, the slowdown past the router, `internet_wired` the same on a cable, `internet_tether` past a phone and `internet_vpn` through a VPN, neither of which names the ISP (past a phone is the phone's mobile network; through a tunnel the line and the tunnel are one leg); `speed` is `speed_low`, which blames no hop because a 2.4 GHz link can be what holds Speed down; `websites` is `lookups_failing`. `part` is `part_unreachable` on Wi-Fi or a phone's hotspot, `part_wired` on a cable: some websites and apps cannot be reached while others work, with the websites alert's timing and switch.",
+    "wifi": {
+      "alert": [
+        "Your Wi-Fi is slowing things down",
+        "The line past your router is fine."
+      ],
+      "recovered": [
+        "Your Wi-Fi is back to normal",
+        "It is no longer slowing things down."
+      ]
+    },
+    "wifi_wired": {
+      "alert": [
+        "Your network is slowing things down",
+        "The line past your router is fine."
+      ],
+      "recovered": [
+        "Your network is back to normal",
+        "It is no longer slowing things down."
+      ]
+    },
+    "wifi_tether": {
+      "alert": [
+        "The link to your phone is slow",
+        "The connection past the phone is fine."
+      ],
+      "recovered": [
+        "The link to your phone is back to normal",
+        "It is no longer slowing things down."
+      ]
+    },
+    "internet": {
+      "alert": [
+        "Your internet is struggling",
+        "It is not your Wi-Fi: the slowdown is past your router."
+      ],
+      "recovered": [
+        "Your internet is back to normal",
+        "It is no longer struggling."
+      ]
+    },
+    "internet_wired": {
+      "alert": [
+        "Your internet is struggling",
+        "It is not your network: the slowdown is past your router."
+      ],
+      "recovered": [
+        "Your internet is back to normal",
+        "It is no longer struggling."
+      ]
+    },
+    "internet_tether": {
+      "alert": [
+        "The connection past your phone is slow",
+        "The link to your phone is fine."
+      ],
+      "recovered": [
+        "The connection past your phone is back to normal",
+        "It is no longer slow."
+      ]
+    },
+    "internet_vpn": {
+      "alert": [
+        "Your connection through the VPN is slow",
+        "The slowdown is in the VPN or past it."
+      ],
+      "recovered": [
+        "Your connection through the VPN is back to normal",
+        "It is no longer slow."
+      ]
+    },
+    "speed": {
+      "alert": [
+        "Your speed is low",
+        "Recent speed checks came in low."
+      ],
+      "recovered": [
+        "Your speed is back to normal",
+        "It is no longer low."
+      ]
+    },
+    "websites": {
+      "alert": [
+        "Websites may not load",
+        "Name lookups are failing while the connection answers."
+      ],
+      "recovered": [
+        "Websites are loading again",
+        "Name lookups answer again."
+      ]
+    },
+    "part": {
+      "alert": [
+        "Some websites and apps can't be reached",
+        "Others work normally. The fault is past your router, not in your Wi-Fi."
+      ],
+      "recovered": [
+        "Websites and apps can be reached again",
+        "The part of the internet that wasn't answering is back."
+      ]
+    },
+    "part_wired": {
+      "alert": [
+        "Some websites and apps can't be reached",
+        "Others work normally. The fault is past your router, not in your network."
+      ],
+      "recovered": [
+        "Websites and apps can be reached again",
+        "The part of the internet that wasn't answering is back."
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "version": "1.0.0",
+  "note": "Measured through a VPN: the words and the colour rule every surface uses when the probes' routes leave through a tunnel. Written by hand, like verdict.json, and shared with the reference implementation (agreed by both on 2026-09-13). The agent's tray and panel, the sink's pages and report, and the portal read these strings or are drift-tested against them. Canonical strings are sentence case; a surface that uppercases a band does so itself. design/vpn.md is the decision record.",
+  "strings": {
+    "band_suffix": " · via VPN",
+    "state_tunnel_down": "VPN down · router OK",
+    "down_notice": "Down {elapsed}. The router answers; the VPN tunnel does not. Charged to this connection, not to your ISP.",
+    "node_vpn_title": "VPN",
+    "node_vpn_detail": "{iface} · {country}",
+    "node_vpn_detail_no_country": "{iface}",
+    "node_vpn_partial": "partly · {n} of {m} probes",
+    "leg_local": "LOCAL",
+    "leg_tunnel": "TUNNEL",
+    "leg_exit": "EXIT",
+    "notify_tunnel_down_title": "No connection through the VPN",
+    "notify_tunnel_down_body": "The router answers; the tunnel or its server does not.",
+    "notify_tunnel_recovered_title": "VPN connection recovered",
+    "notify_tunnel_recovered_body": "Replies through the tunnel again.",
+    "event_tunnel_outage_sentence": "No connection through the VPN. The router still answered, so the tunnel or its server was silent — not evidence about your ISP.",
+    "report_vpn_span": "{start}–{end} measured through a VPN ({iface}): figures in this span describe the tunnel, not the ISP line.",
+    "speed_caption": "{mbps} Mbps · via VPN",
+    "event_vpn": "Measured through a VPN ({iface})",
+    "event_vpn_partial": "Partly measured through a VPN ({iface})",
+    "event_tether": "Measured through a hotspot ({label})",
+    "event_tunnel_outage_detail": "VPN tunnel silent; the router answered",
+    "event_tunnel_disruption_detail": "Brief interruption through the VPN, recovered on its own",
+    "through_a_vpn": "through a VPN"
+  },
+  "strings_note": "`band_suffix` is appended to the verdict or band line whenever a VPN carries the probes. `leg_exit` is drawn dotted and never carries a figure: nothing measures the hop past the VPN server separately. `node_vpn_partial` replaces the node detail on a split tunnel, n = scored internet instruments whose route uses the tunnel, m = scored internet instruments whose route was read. `event_*_detail` are the stored event details (leg `tunnel`); `event_tunnel_outage_sentence` is how a page words such an outage. `through_a_vpn` is the household card and fleet column label.",
+  "colour": {
+    "baseline_window_s": 86400,
+    "baseline_min_minutes": 30,
+    "spread_factor": 2,
+    "amber_excess_ms": 10,
+    "red_excess_ms": 30,
+    "note": "The tunnel leg is coloured against its own recent level, never the 15/50 ms leg bands (many VPNs add 100–200 ms). Baseline = median of the per-minute tunnel-leg p50 over the last `baseline_window_s` of watched minutes through the same tunnel (same interface, same exit when both are known); spread = p90 − p50 of those minutes, both percentiles the reference's nearest rank (`probes.nearest_rank`, half to even); fewer than `baseline_min_minutes` minutes and there is no judgement (the VPN mode colour). Excess = the figure the connector prints minus the baseline: amber at ≥ amber_excess_ms + spread_factor·spread, red at ≥ red_excess_ms + spread_factor·spread, the outage colour when down. The two excess figures are behavior-spec.json's PRESSURE_BUSY_MS and PRESSURE_CONGESTED_MS (aliased, drift-tested). Colour only: the Responsiveness pillar still scores the latency the tunnel adds. The LOCAL leg keeps 15/50 ms."
+  },
+  "detection_note": "A scored probe's route is through a tunnel when it leaves by a different interface than the physical default route and that interface is a tunnel by its link type (Linux ARPHRD 65534, 512, 768; macOS IFT_PPP, IFT_GIF, IFT_STF, or IFT_OTHER with IFF_POINTOPOINT; Windows IfType 23, 53, 131). Names only label the type, and stand in only where no link type could be read. A tunnel interface that carries no probe route is not a VPN."
+}

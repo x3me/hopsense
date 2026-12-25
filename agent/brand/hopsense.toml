@@ -1,0 +1,37 @@
+# Build-time brand pack: the default, neutral build. The desktop agent is
+# neutral-branded; an ISP badge is added after enrolment from the sink's
+# tenant name, never from here. A white-label build swaps this file with
+# HOPSENSE_BRAND=<name> (this directory) or HOPSENSE_BRAND_FILE=<path> (a
+# private pack may carry a default sink).
+name = "HopSense"
+# The directory name under the platform's state root and the tray label.
+slug = "hopsense"
+tagline = "Is it the Wi-Fi or the ISP?"
+publisher = "Extreme Labs"
+# A sink the installer offers by default; empty here, the code carries it.
+default_sink = ""
+# The brand's own website, an https origin and nothing after it. The
+# panel's Settings link to its home page and its AI-assistant page; never
+# fetched by the agent or the panel. Empty: no links.
+website = "https://hopsense.net"
+# Where an agent with no account asks whether a newer release exists
+# (2026-12-24): an https origin and nothing after it, serving the sinks'
+# own update paths (`/updates/<brand>/<platform>/<arch>/latest.json` and
+# `/updates/assets/<sha256>`). An enrolled agent never asks it: its sink
+# decides. The website's download page is offered from it only when the
+# two are one origin. Empty: an agent with no account never updates.
+updates = "https://hopsense.net"
+# The services that keep homes, where Connect's "Sign in" takes a person
+# who has no link (2026-10-24): each an https origin and nothing after it,
+# with the region a person picks it by and the computer time zones it is
+# suggested for (the website proposes Europe for the European Economic
+# Area, the United Kingdom and Switzerland, India for everywhere else).
+# Empty: Connect takes a link or code only.
+home_services = [
+  { region = "India", url = "https://in.hopsense.net" },
+  { region = "Europe", url = "https://eu.hopsense.net", zones = [
+    "Europe/", "Atlantic/Azores", "Atlantic/Canary", "Atlantic/Faroe",
+    "Atlantic/Madeira", "Atlantic/Reykjavik", "Arctic/Longyearbyen",
+    "Asia/Nicosia", "Asia/Famagusta", "Africa/Ceuta",
+  ] },
+]

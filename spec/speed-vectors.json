@@ -1,0 +1,1903 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": null,
+        "samples": 0,
+        "score": null,
+        "scored": false,
+        "up_mbps": null
+      },
+      "link_since": null,
+      "name": "nothing measured yet",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [],
+      "window": []
+    },
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": 310.0,
+        "samples": 1,
+        "score": 95.7,
+        "scored": false,
+        "up_mbps": 210.0
+      },
+      "link_since": null,
+      "name": "one check is shown and cannot set the index",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 310.0,
+          "ts": 8636400.0,
+          "up_mbps": 210.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 310.0,
+          "ts": 8636400.0,
+          "up_mbps": 210.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": 300.0,
+        "samples": 2,
+        "score": 95.5,
+        "scored": true,
+        "up_mbps": 200.0
+      },
+      "link_since": null,
+      "name": "two checks can set it, and there is no normal yet",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 310.0,
+          "ts": 8636400.0,
+          "up_mbps": 210.0
+        },
+        {
+          "down_mbps": 300.0,
+          "ts": 8632800.0,
+          "up_mbps": 200.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 310.0,
+          "ts": 8636400.0,
+          "up_mbps": 210.0
+        },
+        {
+          "down_mbps": 300.0,
+          "ts": 8632800.0,
+          "up_mbps": 200.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": 20.0,
+        "samples": 2,
+        "score": 54.6,
+        "scored": true,
+        "up_mbps": 15.0
+      },
+      "link_since": null,
+      "name": "of two checks the lower is taken, never the better",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 300.0,
+          "ts": 8636400.0,
+          "up_mbps": 200.0
+        },
+        {
+          "down_mbps": 20.0,
+          "ts": 8632800.0,
+          "up_mbps": 15.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 300.0,
+          "ts": 8636400.0,
+          "up_mbps": 200.0
+        },
+        {
+          "down_mbps": 20.0,
+          "ts": 8632800.0,
+          "up_mbps": 15.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 190.0,
+        "samples": 3,
+        "score": 91.1,
+        "scored": true,
+        "up_mbps": 80.0
+      },
+      "link_since": null,
+      "name": "a steady line",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 11.0,
+        "samples": 3,
+        "score": 11.7,
+        "scored": true,
+        "up_mbps": 11.0
+      },
+      "link_since": null,
+      "name": "the median ignores a fourth check however good",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 10.0,
+          "ts": 8636400.0,
+          "up_mbps": 10.0
+        },
+        {
+          "down_mbps": 12.0,
+          "ts": 8632800.0,
+          "up_mbps": 11.0
+        },
+        {
+          "down_mbps": 11.0,
+          "ts": 8629200.0,
+          "up_mbps": 12.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 8625600.0,
+          "up_mbps": 900.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 18.9,
+        "samples": 3,
+        "score": 26.0,
+        "scored": true,
+        "up_mbps": 23.8
+      },
+      "link_since": null,
+      "name": "a line at a tenth of its normal is charged for it",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 132.4,
+          "ts": 8638200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 18.9,
+          "ts": 8634600.0,
+          "up_mbps": 23.8
+        },
+        {
+          "down_mbps": 6.6,
+          "ts": 8631000.0,
+          "up_mbps": 21.7
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8614800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 80.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 132.4,
+          "ts": 8638200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 18.9,
+          "ts": 8634600.0,
+          "up_mbps": 23.8
+        },
+        {
+          "down_mbps": 6.6,
+          "ts": 8631000.0,
+          "up_mbps": 21.7
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8614800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": 50.0,
+        "samples": 2,
+        "score": 73.0,
+        "scored": true,
+        "up_mbps": 20.0
+      },
+      "link_since": null,
+      "name": "a normal older than the window is forgotten",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 50.0,
+          "ts": 8636400.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 50.0,
+          "ts": 8632800.0,
+          "up_mbps": 20.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 900.0,
+          "ts": 5961600.0,
+          "up_mbps": 300.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 5875200.0,
+          "up_mbps": 300.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 5788800.0,
+          "up_mbps": 300.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 5702400.0,
+          "up_mbps": 300.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 5616000.0,
+          "up_mbps": 300.0
+        },
+        {
+          "down_mbps": 900.0,
+          "ts": 5529600.0,
+          "up_mbps": 300.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": null,
+        "down_mbps": 40.0,
+        "samples": 3,
+        "score": 68.5,
+        "scored": true,
+        "up_mbps": 20.0
+      },
+      "link_since": null,
+      "name": "four checks are not a normal and five are",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 40.0,
+          "ts": 8636400.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8632800.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8629200.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8625600.0,
+          "up_mbps": 20.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 40.0,
+          "ts": 8636400.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8632800.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8629200.0,
+          "up_mbps": 20.0
+        },
+        {
+          "down_mbps": 40.0,
+          "ts": 8625600.0,
+          "up_mbps": 20.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 190.0,
+        "samples": 3,
+        "score": 91.1,
+        "scored": false,
+        "up_mbps": 80.0
+      },
+      "link_since": null,
+      "name": "a fresh saturating test withdraws a figure it contradicts",
+      "now": 8640000.0,
+      "peak_down": 600.0,
+      "recent": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 200.0,
+        "samples": 3,
+        "score": 91.7,
+        "scored": true,
+        "up_mbps": 80.0
+      },
+      "link_since": null,
+      "name": "an upload missing from a check does not sink the median",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 200.0,
+          "ts": 8636400.0,
+          "up_mbps": null
+        },
+        {
+          "down_mbps": 200.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 200.0,
+          "ts": 8629200.0,
+          "up_mbps": 82.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": null,
+        "samples": 0,
+        "score": null,
+        "scored": false,
+        "up_mbps": null
+      },
+      "link_since": null,
+      "name": "checks older than three hours are not the line now",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8614800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 80.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 15.0,
+        "samples": 3,
+        "score": 20.5,
+        "scored": true,
+        "up_mbps": 25.0
+      },
+      "link_since": null,
+      "name": "a night of checks on the other band still counts until the band changes",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 195.0,
+        "samples": 1,
+        "score": 92.1,
+        "scored": false,
+        "up_mbps": 97.0
+      },
+      "link_since": 8639100.0,
+      "name": "after a band change one check is shown and cannot set the index",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 195.0,
+          "ts": 8639280.0,
+          "up_mbps": 97.0
+        },
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 195.0,
+          "ts": 8639280.0,
+          "up_mbps": 97.0
+        },
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": 188.0,
+        "samples": 2,
+        "score": 91.6,
+        "scored": true,
+        "up_mbps": 95.0
+      },
+      "link_since": 8639100.0,
+      "name": "two checks on the new band set it",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 188.0,
+          "ts": 8639640.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 195.0,
+          "ts": 8639280.0,
+          "up_mbps": 97.0
+        },
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 188.0,
+          "ts": 8639640.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 195.0,
+          "ts": 8639280.0,
+          "up_mbps": 97.0
+        },
+        {
+          "down_mbps": 4.0,
+          "ts": 8637840.0,
+          "up_mbps": 15.0
+        },
+        {
+          "down_mbps": 15.0,
+          "ts": 8633880.0,
+          "up_mbps": 30.0
+        },
+        {
+          "down_mbps": 21.0,
+          "ts": 8630640.0,
+          "up_mbps": 25.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8611200.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8607600.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8604000.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8600400.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8596800.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8593200.0,
+          "up_mbps": 90.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 190.0,
+        "down_mbps": null,
+        "samples": 0,
+        "score": null,
+        "scored": false,
+        "up_mbps": null
+      },
+      "link_since": 8638200.0,
+      "name": "a band change with no check since withholds the figure, not the normal",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ],
+      "window": [
+        {
+          "down_mbps": 190.0,
+          "ts": 8636400.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8632800.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8629200.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8625600.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8622000.0,
+          "up_mbps": 80.0
+        },
+        {
+          "down_mbps": 190.0,
+          "ts": 8618400.0,
+          "up_mbps": 80.0
+        }
+      ]
+    },
+    {
+      "band_now": 5180,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 240.0,
+        "samples": 2,
+        "score": 93.3,
+        "scored": true,
+        "up_mbps": 90.0
+      },
+      "link_since": 8639700.0,
+      "name": "back on the band its checks were made on, they count again",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 5745,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 240.0,
+        "samples": 2,
+        "score": 93.3,
+        "scored": true,
+        "up_mbps": 90.0
+      },
+      "link_since": 8639580.0,
+      "name": "back through a disconnection the newest band change still names the other band",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 2412,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": null,
+        "samples": 0,
+        "score": null,
+        "scored": false,
+        "up_mbps": null
+      },
+      "link_since": 8639640.0,
+      "name": "a link that moved to the other band and stayed counts none of the first's checks",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 5180,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 240.0,
+        "samples": 2,
+        "score": 93.3,
+        "scored": true,
+        "up_mbps": 90.0
+      },
+      "link_since": 8639928.0,
+      "name": "a check made on the other band does not count back on the first",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 2437,
+          "down_mbps": 40.0,
+          "ts": 8639820.0,
+          "up_mbps": 20.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 2437,
+          "down_mbps": 40.0,
+          "ts": 8639820.0,
+          "up_mbps": 20.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 5180,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 240.0,
+        "samples": 1,
+        "score": 93.3,
+        "scored": false,
+        "up_mbps": 90.0
+      },
+      "link_since": 8636400.0,
+      "name": "a check that does not say its band falls under the newest band change",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 240.0,
+        "samples": 1,
+        "score": 93.3,
+        "scored": false,
+        "up_mbps": 90.0
+      },
+      "link_since": 8636400.0,
+      "name": "with no band now every check falls under the newest band change",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 5180,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": 200.0,
+        "samples": 2,
+        "score": 91.7,
+        "scored": true,
+        "up_mbps": 80.0
+      },
+      "link_since": null,
+      "name": "the bands part where a band change parts them",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5955,
+          "down_mbps": 300.0,
+          "ts": 8639640.0,
+          "up_mbps": 100.0
+        },
+        {
+          "band_mhz": 4899,
+          "down_mbps": 10.0,
+          "ts": 8639280.0,
+          "up_mbps": 5.0
+        },
+        {
+          "band_mhz": 4900,
+          "down_mbps": 200.0,
+          "ts": 8638920.0,
+          "up_mbps": 80.0
+        },
+        {
+          "band_mhz": 5954,
+          "down_mbps": 210.0,
+          "ts": 8638560.0,
+          "up_mbps": 85.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    },
+    {
+      "band_now": 5180,
+      "expect": {
+        "baseline_down": 260.0,
+        "down_mbps": null,
+        "samples": 0,
+        "score": null,
+        "scored": false,
+        "up_mbps": null
+      },
+      "link_since": null,
+      "name": "on the same band a check older than three hours is still too old",
+      "now": 8640000.0,
+      "peak_down": null,
+      "recent": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8628840.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8625600.0,
+          "up_mbps": 95.0
+        }
+      ],
+      "window": [
+        {
+          "band_mhz": 5180,
+          "down_mbps": 240.0,
+          "ts": 8639100.0,
+          "up_mbps": 90.0
+        },
+        {
+          "band_mhz": 5180,
+          "down_mbps": 250.0,
+          "ts": 8635500.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8622000.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8618400.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8614800.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8611200.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8607600.0,
+          "up_mbps": 95.0
+        },
+        {
+          "down_mbps": 260.0,
+          "ts": 8604000.0,
+          "up_mbps": 95.0
+        }
+      ]
+    }
+  ],
+  "note": "Speed from a line's own history. Written by probe/core/tests/speed_vectors.rs; verified by the Go sink. Regenerate with tools/gen-speed-vectors.sh.",
+  "version": "1.3.5"
+}

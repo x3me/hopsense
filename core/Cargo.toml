@@ -1,0 +1,95 @@
+[package]
+name = "hopsense-core"
+description = "Internet-quality probe core: two-leg split, instrument bench, outage arbitration, scoring, signed uploads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# Ask NetworkManager over D-Bus instead of running `nmcli` (Linux). The
+# agent's `tray-linux` turns it on, which is what a release builds.
+networkmanager = ["dep:async-io", "dep:zbus"]
+
+[dependencies]
+hopsense-model = { path = "../model" }
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+thiserror.workspace = true
+ed25519-dalek = "2"
+rand = "0.8"
+sha2 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+flate2 = "1"
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "platform-verifier"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+quinn-proto = { version = "0.11", default-features = false, features = ["rustls-ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rustls-platform-verifier = "0.7"
+bytes = "1"
+dirs = "6"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+# The ICMP datagram sockets and the paired probe (`probe::icmp_unix`,
+# `probe::pair`); Windows sends its echoes through IcmpSendEcho2.
+socket2 = { version = "0.6", features = ["all"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# NetworkManager over the system bus (`platform::nm`), with `networkmanager`
+# only: the zbus the agent's tray already brings, at its features.
+# `async-io` is the reactor zbus runs on, here for the limit on a question.
+async-io = { version = "2", optional = true }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# Feature gates audited against windows 0.61.3: IcmpSendEcho2 needs
+# Win32_System_IO (PIO_APC_ROUTINE), CreateEventW needs Win32_Security
+# (SECURITY_ATTRIBUTES), GetBestRoute2 / GetIpNetTable2 / MIB_* need Ndis and
+# WinSock together, MoveFileExW (identity.rs, claiming the key file without
+# MOVEFILE_REPLACE_EXISTING) needs Win32_Storage_FileSystem.
+windows = { version = "0.61.3", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_System_Time",
+    "Networking_Connectivity",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.4"
+objc2-core-wlan = { version = "0.3.2", default-features = false, features = ["std", "CWInterface", "CWWiFiClient", "CWChannel", "CoreWLANTypes"] }
+# The delegate's one callback takes the interface's name as an NSString
+# (`platform::macos_wifi::ap_watch`); already in the build through the tray.
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+# Network.framework's path monitor (`platform::macos_path`) takes a block and
+# a dispatch queue. Both crates are already in the macOS build through the
+# tray (tao, ctrlc), at these versions.
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+
+# `platform::nm` is tested against the other end of a socket pair, which zbus
+# serves only with `p2p`. Tests alone: nothing shipped has it.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api", "p2p"] }
+
+[dev-dependencies]
+tempfile = "3"
+proptest = "1"
+regex = "1"
+rcgen = "0.13"
+# `weburl`'s tests hold its narrow grammar to the WHATWG parser browsers
+# use. Test-only: the shipped check needs no URL library.
+url = "2"

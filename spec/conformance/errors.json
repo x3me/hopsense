@@ -1,0 +1,113 @@
+{
+  "source": "protocol-v1.md",
+  "error_codes": {
+    "agent_too_old": 426,
+    "code_invalid": 404,
+    "database": 503,
+    "device_removed": 410,
+    "device_revoked": 403,
+    "forbidden": 403,
+    "internal": 500,
+    "invalid_request": 400,
+    "key_enrolled": 409,
+    "last_admin": 409,
+    "no_release": 404,
+    "not_configured": 503,
+    "not_found": 404,
+    "operator_exists": 409,
+    "overloaded": 503,
+    "protocol_retired": 410,
+    "rate_limited": 429,
+    "signature_invalid": 401,
+    "test_limit": 429,
+    "test_pending": 409,
+    "test_turned_off": 409,
+    "test_unavailable": 409,
+    "too_large": 413,
+    "too_many_days": 400,
+    "unauthorized": 401
+  },
+  "rejection_reasons": {
+    "envelope_repeated": true,
+    "json": true,
+    "kind": true,
+    "schema": true,
+    "ts": true,
+    "unknown_type": true
+  },
+  "enumerations": {
+    "away_reasons": [
+      "agent-stop",
+      "shutdown",
+      "sleep",
+      "unknown"
+    ],
+    "blocked_legs": [
+      "edge",
+      "internet",
+      "local"
+    ],
+    "event_kinds": [
+      "agent-update",
+      "associate",
+      "away",
+      "band-change",
+      "captive",
+      "channel-change",
+      "disassociate",
+      "disruption",
+      "dns-failing",
+      "gateway-quiet",
+      "icmp-quiet",
+      "info",
+      "network-change",
+      "no-route",
+      "outage",
+      "part-unreachable",
+      "rate-drop",
+      "reassociate",
+      "roam",
+      "tether",
+      "vpn"
+    ],
+    "instrument_kinds": [
+      "dns",
+      "dns-common",
+      "http",
+      "icmp",
+      "quic",
+      "tcp"
+    ],
+    "legs": [
+      "edge",
+      "local",
+      "tunnel",
+      "wan"
+    ],
+    "link_kinds": [
+      "ethernet",
+      "other",
+      "wifi"
+    ],
+    "load": [
+      "check",
+      "idle",
+      "loaded",
+      "mixed"
+    ],
+    "module_kinds": [
+      "capacity",
+      "trace"
+    ],
+    "network_kinds": [
+      "private",
+      "public",
+      "tether"
+    ],
+    "test_kinds": [
+      "content",
+      "peak"
+    ]
+  },
+  "undocumented_error_codes": {}
+}

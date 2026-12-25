@@ -1,0 +1,200 @@
+{
+  "scheme": "hopsense-code-v1",
+  "alphabet": "ACDEFHJKLMNPQRTUWXY23456789",
+  "length": 8,
+  "group": 4,
+  "hash_prefix": "hopsense-code-v1:",
+  "bits": 38,
+  "separators_ignored": [
+    "-",
+    " "
+  ],
+  "cases": [
+    {
+      "input": "H7K2-9QWD",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "the display form"
+    },
+    {
+      "input": "H7K29QWD",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "no separator"
+    },
+    {
+      "input": "h7k2-9qwd",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "lower case"
+    },
+    {
+      "input": "h7k29qwd",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "lower case, no separator"
+    },
+    {
+      "input": " H7K2-9QWD ",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "surrounding whitespace"
+    },
+    {
+      "input": "H7K2 9QWD",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "a space where the hyphen goes"
+    },
+    {
+      "input": "H7K2-9Q-WD",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "grouped some other way"
+    },
+    {
+      "input": "H 7 K 2 9 Q W D",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "spaces between every character"
+    },
+    {
+      "input": "----H7K29QWD",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "leading separators"
+    },
+    {
+      "input": "H7K29QWD\t",
+      "normalised": "H7K29QWD",
+      "accepted": true,
+      "why": "a trailing tab"
+    },
+    {
+      "input": "",
+      "normalised": "",
+      "accepted": false,
+      "why": "empty"
+    },
+    {
+      "input": "H7K2-9QW",
+      "normalised": "",
+      "accepted": false,
+      "why": "one character short"
+    },
+    {
+      "input": "H7K2-9QWDD",
+      "normalised": "",
+      "accepted": false,
+      "why": "one character too long"
+    },
+    {
+      "input": "H7K2_9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "an underscore is not a separator"
+    },
+    {
+      "input": "H7K2/9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "a slash is not a separator"
+    },
+    {
+      "input": "H0K2-9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "zero: excluded, reads as O"
+    },
+    {
+      "input": "H1K2-9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "one: excluded, reads as I"
+    },
+    {
+      "input": "HIK2-9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "capital I: excluded, reads as 1"
+    },
+    {
+      "input": "HOK2-9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "capital O: excluded, reads as 0"
+    },
+    {
+      "input": "H7K2-9QWS",
+      "normalised": "",
+      "accepted": false,
+      "why": "S: excluded 2026-09-09, reads as 5"
+    },
+    {
+      "input": "H7K2-9QWZ",
+      "normalised": "",
+      "accepted": false,
+      "why": "Z: excluded 2026-09-09, reads as 2"
+    },
+    {
+      "input": "H7K2-9QWB",
+      "normalised": "",
+      "accepted": false,
+      "why": "B: excluded 2026-09-09, reads as 8"
+    },
+    {
+      "input": "H7K2-9QWG",
+      "normalised": "",
+      "accepted": false,
+      "why": "G: excluded 2026-09-09, reads as 6"
+    },
+    {
+      "input": "H7K2-9QWV",
+      "normalised": "",
+      "accepted": false,
+      "why": "V: excluded 2026-09-09, reads as U"
+    },
+    {
+      "input": "H7K2-9QWÀ",
+      "normalised": "",
+      "accepted": false,
+      "why": "outside ASCII"
+    },
+    {
+      "input": "H7K29QWı",
+      "normalised": "",
+      "accepted": false,
+      "why": "dotless i upper-cases to I, which is not in the alphabet"
+    },
+    {
+      "input": "H7K29QWſ",
+      "normalised": "",
+      "accepted": false,
+      "why": "long s upper-cases to S, which is not in the alphabet"
+    },
+    {
+      "input": "ﬀﬀﬀﬀ",
+      "normalised": "",
+      "accepted": false,
+      "why": "four ff ligatures are not eight F's"
+    },
+    {
+      "input": "H7K2\n9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "a newline is not a separator"
+    },
+    {
+      "input": "https://sink.example/e/H7K2-9QWD",
+      "normalised": "",
+      "accepted": false,
+      "why": "a whole link is not a code; extracting one is the caller's job"
+    },
+    {
+      "input": "H7K2-9QWD --state-dir /x",
+      "normalised": "",
+      "accepted": false,
+      "why": "an argument smuggled after the code"
+    }
+  ]
+}

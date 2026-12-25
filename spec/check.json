@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "note": "The web check's own parameters (design/web-check.md): what a browser times, and the peak speed test. Values shared with behavior-spec.json (PEAK_STREAMS, PEAK_TARGET_S, CONTENT_STREAM_FLOOR, CONTENT_DOWN_STREAM_CAP, CONTENT_UP_STREAM_CAP, MIN_LOAD_SPLIT_SAMPLES) are held equal to it by a test, and `retransmit_margin_s` to the agent's TCP instrument's margin the same way.",
+  "sampler": {
+    "interval_s": 0.5,
+    "lost_after_note": "a probe unanswered after interval × 2.5 + 1 s is lost (behavior-spec series rule)",
+    "retransmit_margin_s": 0.9,
+    "retransmit_note": "an idle answer later than its target's idle median plus this margin is lost, as the agent's TCP instrument counts a retransmitted handshake, once the target has min_basis_samples idle answers; before that, an idle answer at or past the margin is neither latency nor loss (unclassified, as the agent records an unknown handshake) and still shows the target answered; a loaded answer is lost only past the lost-after bound, because the peak test can build seconds of queue and those answers are delay, not loss",
+    "slot_slip_max_s": 0.25,
+    "idle_window_s": 10,
+    "targets": [
+      {"id": "cloudflare-1111", "agent": "tcp 1.1.1.1:443", "url": "https://1.1.1.1/dns-query?name=one.one.one.one&type=A", "accept": "application/dns-json"},
+      {"id": "cloudflare-1001", "agent": "tcp 1.0.0.1:443", "url": "https://1.0.0.1/dns-query?name=one.one.one.one&type=A", "accept": "application/dns-json"},
+      {"id": "google-dns", "agent": "tcp dns.google:443", "url": "https://dns.google/resolve?name=dns.google&type=A", "accept": "application/dns-json"},
+      {"id": "cloudflare-trace", "agent": "http-trace one.one.one.one", "url": "https://one.one.one.one/cdn-cgi/trace", "accept": "text/plain"}
+    ]
+  },
+  "peak": {
+    "host": "https://speed.cloudflare.com",
+    "first_bytes": 1024,
+    "estimate_down_bytes": 8000000,
+    "estimate_up_bytes": 2000000,
+    "streams_down": 4,
+    "streams_up": 2,
+    "up_rounds": 3,
+    "target_s": 10,
+    "floor_bytes": 500000,
+    "budget_down_bytes": 1000000000,
+    "budget_up_bytes": 400000000,
+    "transfer_timeout_s": 30
+  },
+  "coverage": {"min_basis_samples": 10}
+}

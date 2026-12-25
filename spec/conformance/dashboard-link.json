@@ -1,0 +1,20 @@
+{
+  "scheme": "hopsense-dashboard-v1",
+  "hash_prefix": "hopsense-dashboard-v1:",
+  "token_length": 32,
+  "hash_bytes": 32,
+  "cases": [
+    {
+      "token": "0123456789abcdef0123456789abcdef",
+      "hash": "f10443c589ba299f39a6427c8691f3d18c152a677b9501af8b929268f19e246d"
+    },
+    {
+      "token": "ffffffffffffffffffffffffffffffff",
+      "hash": "0d3ce76c0c0a5bdf8cff5358a108059dd0da687cd594ea70d9db69269fb6c338"
+    },
+    {
+      "token": "9c1f5e0a7b3d2c4e6f8a0b1c2d3e4f50",
+      "hash": "9a11527039d55ee2ec8bea94179a3426bae672545daa5594f0c959942576eea7"
+    }
+  ]
+}

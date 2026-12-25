@@ -1,0 +1,26 @@
+diff --git a/nexthopd/daemon.py b/nexthopd/daemon.py
+index df9e67e..ddf8aa6 100644
+--- a/nexthopd/daemon.py
++++ b/nexthopd/daemon.py
+@@ -117,10 +117,17 @@ MIN_PLAUSIBLE_INFLATION = 0.95
+ TCP_PROBE_INTERVAL_S = 1.0
+ TCP_PROBE_PORT = 443
+ # The rest of the instrument pool (see instruments.py). Cloudflare edge
+-# is a host the daemon already fetches from; dns.google is the one
+-# probe target outside Cloudflare, so a Cloudflare incident cannot
+-# silence the whole pool. TCP handshakes only — no payload.
+-CF_EDGE_HOST = "speed.cloudflare.com"
++# is Cloudflare's second resolver address; dns.google is the one probe
++# target outside Cloudflare, so a Cloudflare incident cannot silence the
++# whole pool. TCP handshakes only — no payload.
++#
++# Not speed.cloudflare.com, which it was until 2026-09-25 (HopSense
++# probe-pool-v1): that host is the speed check's, its __down answers 429 on
++# a quota held per source address, and a standby handshake every ten
++# seconds (a seated one every second) from every machine behind a shared
++# address is traffic to it that is not the check. 1.0.0.1 is the same edge,
++# a host meant to be reached often.
++CF_EDGE_HOST = "1.0.0.1"
+ DIVERSITY_HOST = "dns.google"
+ # A benched instrument idles at a tenth of its seated cadence: enough
+ # to stay rankable, cheap enough to keep around.

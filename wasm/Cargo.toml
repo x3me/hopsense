@@ -1,0 +1,35 @@
+# The model compiled to WebAssembly is its own workspace, like the panel.
+#
+# It builds for `wasm32-unknown-unknown` only, with its own release profile
+# (whole-program LTO, size first), and nothing in the agent's build or its
+# `Cargo.lock` has any business knowing about it. `hopsense-model` is the
+# same source, by path, so a browser runs the one model.
+[workspace]
+
+[package]
+name = "hopsense-wasm"
+description = "The HopSense scoring model compiled to WebAssembly: one JSON entry point"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/x3me/hopsense"
+rust-version = "1.85"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopsense-model = { path = "../model" }
+serde_json = "1"
+
+# Size first, measured 2026-10-03 (raw / gzip -9): "s" 453,095 / 156,711;
+# "z" alone 453,547 / 157,329; "s" stripped 382,989 / 146,913; "z" stripped
+# 369,167 / 144,662, kept. `strip` drops the function names a trap's stack
+# would show in a browser's console; the fuzz (core/tests/json_fuzz.rs)
+# holds every function to an answer rather than a trap.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

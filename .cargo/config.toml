@@ -1,0 +1,5 @@
+# A per-user install must run on a clean Windows machine without a separate
+# Visual C++ redistributable installation. This also applies to the panel's
+# own workspace when built from probe/ or probe/panel/.
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

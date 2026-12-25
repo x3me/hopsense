@@ -1,0 +1,232 @@
+{
+  "served": {
+    "household": {
+      "content_check": {
+        "enabled": true,
+        "interval_min": 60,
+        "engine": "cloudflare"
+      },
+      "dns_server": "whose",
+      "edge": [],
+      "gateway": {
+        "icmp": true
+      },
+      "internet": [
+        {
+          "key": "icmp-anchor",
+          "kind": "icmp",
+          "target": "1.1.1.1"
+        },
+        {
+          "key": "tcp-anchor",
+          "kind": "tcp",
+          "target": "1.1.1.1",
+          "port": 443
+        },
+        {
+          "key": "tcp-cf",
+          "kind": "tcp",
+          "target": "1.0.0.1",
+          "port": 443
+        },
+        {
+          "key": "tcp-google",
+          "kind": "tcp",
+          "target": "dns.google",
+          "port": 443
+        },
+        {
+          "key": "quic-google",
+          "kind": "quic",
+          "target": "dns.google",
+          "port": 443,
+          "sni": "dns.google",
+          "observed": true
+        },
+        {
+          "key": "quic-anchor",
+          "kind": "quic",
+          "target": "1.1.1.1",
+          "port": 443,
+          "sni": "1.1.1.1",
+          "observed": true
+        },
+        {
+          "key": "dns-resolver",
+          "kind": "dns",
+          "target": "dns.hopsense.net",
+          "observed": true
+        },
+        {
+          "key": "dns-common",
+          "kind": "dns-common",
+          "observed": true
+        },
+        {
+          "key": "http-trace",
+          "kind": "http",
+          "target": "one.one.one.one",
+          "observed": true,
+          "path": "/cdn-cgi/trace"
+        }
+      ],
+      "probe_interval_ms": 500,
+      "upload_interval_s": 60,
+      "version": 1
+    },
+    "isp": {
+      "content_check": {
+        "enabled": true,
+        "interval_min": 60,
+        "engine": "cloudflare"
+      },
+      "dns_server": "address",
+      "edge": [],
+      "gateway": {
+        "icmp": true
+      },
+      "internet": [
+        {
+          "key": "icmp-anchor",
+          "kind": "icmp",
+          "target": "1.1.1.1"
+        },
+        {
+          "key": "tcp-anchor",
+          "kind": "tcp",
+          "target": "1.1.1.1",
+          "port": 443
+        },
+        {
+          "key": "tcp-cf",
+          "kind": "tcp",
+          "target": "1.0.0.1",
+          "port": 443
+        },
+        {
+          "key": "tcp-google",
+          "kind": "tcp",
+          "target": "dns.google",
+          "port": 443
+        },
+        {
+          "key": "quic-google",
+          "kind": "quic",
+          "target": "dns.google",
+          "port": 443,
+          "sni": "dns.google",
+          "observed": true
+        },
+        {
+          "key": "quic-anchor",
+          "kind": "quic",
+          "target": "1.1.1.1",
+          "port": 443,
+          "sni": "1.1.1.1",
+          "observed": true
+        },
+        {
+          "key": "dns-resolver",
+          "kind": "dns",
+          "target": "dns.hopsense.net",
+          "observed": true
+        },
+        {
+          "key": "dns-common",
+          "kind": "dns-common",
+          "observed": true
+        },
+        {
+          "key": "http-trace",
+          "kind": "http",
+          "target": "one.one.one.one",
+          "observed": true,
+          "path": "/cdn-cgi/trace"
+        }
+      ],
+      "probe_interval_ms": 500,
+      "upload_interval_s": 60,
+      "version": 1
+    }
+  },
+  "whose": [
+    "public",
+    "router",
+    "server",
+    "vpn"
+  ],
+  "public": [
+    {
+      "address": "1.0.0.1",
+      "operator": "Cloudflare"
+    },
+    {
+      "address": "1.1.1.1",
+      "operator": "Cloudflare"
+    },
+    {
+      "address": "1.1.1.2",
+      "operator": ""
+    },
+    {
+      "address": "149.112.112.112",
+      "operator": "Quad9"
+    },
+    {
+      "address": "192.168.1.1",
+      "operator": ""
+    },
+    {
+      "address": "198.51.100.53",
+      "operator": ""
+    },
+    {
+      "address": "2001:4860:4860::8844",
+      "operator": "Google"
+    },
+    {
+      "address": "2001:4860:4860::8888",
+      "operator": "Google"
+    },
+    {
+      "address": "2001:4860:4860::8889",
+      "operator": ""
+    },
+    {
+      "address": "2606:4700:4700::1001",
+      "operator": "Cloudflare"
+    },
+    {
+      "address": "2606:4700:4700::1111",
+      "operator": "Cloudflare"
+    },
+    {
+      "address": "2620:fe::9",
+      "operator": "Quad9"
+    },
+    {
+      "address": "2620:fe::fe",
+      "operator": "Quad9"
+    },
+    {
+      "address": "8.8.4.4",
+      "operator": "Google"
+    },
+    {
+      "address": "8.8.8.8",
+      "operator": "Google"
+    },
+    {
+      "address": "8.8.8.9",
+      "operator": ""
+    },
+    {
+      "address": "9.9.9.10",
+      "operator": ""
+    },
+    {
+      "address": "9.9.9.9",
+      "operator": "Quad9"
+    }
+  ]
+}

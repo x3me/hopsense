@@ -1,0 +1,382 @@
+{
+ "cases": [
+  {
+   "expected": 99.3,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.006944444444444444,
+    "window_s": 86400
+   },
+   "name": "ten-minute outage"
+  },
+  {
+   "expected": 99.5,
+   "input": {
+    "disruption_fraction": 0.0005208333333333333,
+    "disruptions": 3,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "three blips totalling 45 s"
+  },
+  {
+   "expected": 95.8,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.041666666666666664,
+    "window_s": 86400
+   },
+   "name": "one hour down"
+  },
+  {
+   "expected": 75.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.25,
+    "window_s": 86400
+   },
+   "name": "six hours down"
+  },
+  {
+   "expected": 96.8,
+   "input": {
+    "disruption_fraction": 0.005902777777777778,
+    "disruptions": 17,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "seventeen blips"
+  },
+  {
+   "expected": 99.7,
+   "input": {
+    "disruption_fraction": 0.003472222222222222,
+    "disruptions": 1,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "one 300 s blip"
+  },
+  {
+   "expected": 98.1,
+   "input": {
+    "disruption_fraction": 0.003472222222222222,
+    "disruptions": 10,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "ten blips totalling 300 s"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 1.0,
+    "window_s": 86400
+   },
+   "name": "fully down"
+  },
+  {
+   "expected": 100.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "clean"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 1.5,
+    "window_s": 86400
+   },
+   "name": "fraction above one clamps"
+  },
+  {
+   "expected": 100.0,
+   "input": {
+    "disruption_fraction": -0.2,
+    "disruptions": -3,
+    "outage_fraction": -0.1,
+    "window_s": 86400
+   },
+   "name": "negative inputs clamp"
+  },
+  {
+   "expected": 83.3,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.16666666666666666,
+    "window_s": 3600.0
+   },
+   "name": "one-hour window, 10 min down"
+  },
+  {
+   "expected": 95.4,
+   "input": {
+    "disruption_fraction": 0.008333333333333333,
+    "disruptions": 1,
+    "outage_fraction": 0.0,
+    "window_s": 3600.0
+   },
+   "name": "one-hour window, one blip of 30 s"
+  },
+  {
+   "expected": 99.8,
+   "input": {
+    "disruption_fraction": 0.00034722222222222224,
+    "disruptions": 1,
+    "outage_fraction": 0.0,
+    "window_s": null
+   },
+   "name": "window None is the whole day"
+  },
+  {
+   "expected": 75.0,
+   "input": {
+    "disruption_fraction": 0.5,
+    "disruptions": 200,
+    "outage_fraction": 0.0,
+    "window_s": 86400
+   },
+   "name": "penalty cap reached"
+  },
+  {
+   "expected": null,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.0,
+    "window_s": 3599.0
+   },
+   "name": "a window one second short of the floor is withheld"
+  },
+  {
+   "expected": null,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 5,
+    "outage_fraction": 0.0,
+    "window_s": 0
+   },
+   "name": "a window of nothing watched is withheld, not perfect"
+  },
+  {
+   "expected": 100.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.0,
+    "window_s": 3600.0
+   },
+   "name": "a window of exactly the floor is scored"
+  },
+  {
+   "expected": 99.0,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.01,
+    "window_s": 3600.0
+   },
+   "name": "the thinnest scored window: 36 s down is one point"
+  },
+  {
+   "expected": 91.7,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.08333333333333333,
+    "window_s": 21600.0
+   },
+   "name": "half an hour down in six hours watched is a twelfth"
+  },
+  {
+   "expected": 97.9,
+   "input": {
+    "disruption_fraction": 0.0,
+    "disruptions": 0,
+    "outage_fraction": 0.020833333333333332,
+    "window_s": 86400
+   },
+   "name": "the same half hour against a day nobody watched"
+  },
+  {
+   "expected": 97.8,
+   "input": {
+    "disruption_fraction": 0.002777777777777778,
+    "disruptions": 1,
+    "outage_fraction": 0.0,
+    "window_s": 7200.0
+   },
+   "name": "a blip in two hours watched carries its recovery"
+  },
+  {
+   "expected": 98.8,
+   "input": {
+    "disruption_fraction": 0.003158,
+    "disruptions": 2,
+    "outage_fraction": 0.007087,
+    "window_s": 86400
+   },
+   "name": "random #0"
+  },
+  {
+   "expected": 98.2,
+   "input": {
+    "disruption_fraction": 0.007885,
+    "disruptions": 2,
+    "outage_fraction": 0.010203,
+    "window_s": 86400
+   },
+   "name": "random #1"
+  },
+  {
+   "expected": 98.7,
+   "input": {
+    "disruption_fraction": 0.004297,
+    "disruptions": 0,
+    "outage_fraction": 0.011231,
+    "window_s": 3600.0
+   },
+   "name": "random #2"
+  },
+  {
+   "expected": 97.7,
+   "input": {
+    "disruption_fraction": 0.006682,
+    "disruptions": 0,
+    "outage_fraction": 0.019209,
+    "window_s": 5400.0
+   },
+   "name": "random #3"
+  },
+  {
+   "expected": 99.9,
+   "input": {
+    "disruption_fraction": 0.001999,
+    "disruptions": 0,
+    "outage_fraction": 0,
+    "window_s": 21600.0
+   },
+   "name": "random #4"
+  },
+  {
+   "expected": null,
+   "input": {
+    "disruption_fraction": 0.001526,
+    "disruptions": 12,
+    "outage_fraction": 0,
+    "window_s": 3599.0
+   },
+   "name": "random #5"
+  },
+  {
+   "expected": 97.4,
+   "input": {
+    "disruption_fraction": 0.009401,
+    "disruptions": 12,
+    "outage_fraction": 0,
+    "window_s": 86400
+   },
+   "name": "random #6"
+  },
+  {
+   "expected": 99.7,
+   "input": {
+    "disruption_fraction": 0.003429,
+    "disruptions": 1,
+    "outage_fraction": 0,
+    "window_s": 86400
+   },
+   "name": "random #7"
+  },
+  {
+   "expected": 91.3,
+   "input": {
+    "disruption_fraction": 0.006465,
+    "disruptions": 2,
+    "outage_fraction": 0,
+    "window_s": 3600.0
+   },
+   "name": "random #8"
+  },
+  {
+   "expected": 86.0,
+   "input": {
+    "disruption_fraction": 0.001712,
+    "disruptions": 5,
+    "outage_fraction": 0,
+    "window_s": 5400.0
+   },
+   "name": "random #9"
+  }
+ ],
+ "function": "score.reliability",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

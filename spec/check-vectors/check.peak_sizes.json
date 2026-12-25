@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "rounds": 1,
+        "stream_bytes": 31250000,
+        "streams": 4
+      },
+      "input": {
+        "direction": "down",
+        "estimate_mbps": 100.0
+      },
+      "name": "100 Mbps down: ten seconds over four streams"
+    },
+    {
+      "expected": {
+        "rounds": 3,
+        "stream_bytes": 6250000,
+        "streams": 2
+      },
+      "input": {
+        "direction": "up",
+        "estimate_mbps": 30.0
+      },
+      "name": "30 Mbps up: a third of ten seconds over two uploads"
+    },
+    {
+      "expected": {
+        "rounds": 1,
+        "stream_bytes": 500000,
+        "streams": 4
+      },
+      "input": {
+        "direction": "down",
+        "estimate_mbps": 0.1
+      },
+      "name": "a slow estimate down: the floor"
+    },
+    {
+      "expected": {
+        "rounds": 3,
+        "stream_bytes": 500000,
+        "streams": 2
+      },
+      "input": {
+        "direction": "up",
+        "estimate_mbps": 0.1
+      },
+      "name": "a slow estimate up: the floor"
+    },
+    {
+      "expected": {
+        "rounds": 1,
+        "stream_bytes": 500000,
+        "streams": 4
+      },
+      "input": {
+        "direction": "down",
+        "estimate_mbps": 0.0
+      },
+      "name": "nothing measured: the floor"
+    },
+    {
+      "expected": {
+        "rounds": 1,
+        "stream_bytes": 250000000,
+        "streams": 4
+      },
+      "input": {
+        "direction": "down",
+        "estimate_mbps": 10000.0
+      },
+      "name": "a very fast estimate down: the budget's share"
+    },
+    {
+      "expected": {
+        "rounds": 3,
+        "stream_bytes": 66666666,
+        "streams": 2
+      },
+      "input": {
+        "direction": "up",
+        "estimate_mbps": 10000.0
+      },
+      "name": "a very fast estimate up: the budget's share"
+    }
+  ],
+  "function": "check.peak_sizes",
+  "generated_by": "probe/model/tests/check_vectors.rs via tools/gen-check-vectors.sh",
+  "note": "The web check's rules for one session (design/web-check.md). Written by the Rust model and verified by it, and through the WebAssembly build by probe/wasm/tests/vectors.mjs, which answers every case through the module's one JSON entry point. Hand-built cases, each named for the rule it pins.",
+  "tolerance": 1e-9
+}

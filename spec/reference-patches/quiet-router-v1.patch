@@ -1,0 +1,69 @@
+diff --git a/nexthopd/daemon.py b/nexthopd/daemon.py
+index 29b893d..7ca2e00 100644
+--- a/nexthopd/daemon.py
++++ b/nexthopd/daemon.py
+@@ -570,8 +570,13 @@ class LegArbiter:
+ 
+     Escalation is one-way. If the far side goes quiet too during a quiet
+     spell, the quiet event closes and a real outage opens, because an outage
+-    that begins mid-spell must still alarm. Nothing walks back the other
+-    way: flapping between verdicts would teach people to ignore both.
++    that begins mid-spell must still alarm. And it walks back (HopSense
++    2026-09-19): an outage with something beyond answering again is a quiet
++    leg, not an unreachable one — until then an outage closed only on the
++    leg's own reply, which a gateway that never answers pings never gives,
++    so "router unreachable" stood over a working internet at an airport.
++    The evidence is the same both ways: a leg is down only while nothing
++    beyond it answers.
+ 
+     The two legs differ only in wording — which kind, which detail, which
+     notification — so those are class attributes and the mechanism is shared.
+@@ -587,6 +592,8 @@ class LegArbiter:
+     OUTAGE_DETAIL = None
+     ALARM = None          # (summary, body) when a real outage is declared
+     RECOVERED = None      # (summary, body) when a real outage recovers
++    QUIET_RECOVERED = None  # (summary, body) when an alarmed outage turns
++                            # out to be a quiet leg: traffic beyond it again
+ 
+     def __init__(self, store, notify):
+         self.store = store
+@@ -617,6 +624,21 @@ class LegArbiter:
+         self._notified = False
+ 
+     def tick(self, now, beyond_ok: bool):
++        if self.kind == "outage" and beyond_ok:
++            # The reverse move: something beyond this leg answered, so the
++            # outage ends here — its end is observed, this is the second
++            # traffic was heard past the leg — and the quiet row opens in
++            # its place, dated from now. An alarm that fired gets its
++            # recovery, in words that do not claim the leg itself answered.
++            self.store.close_event(self.event_id, int(now))
++            if self._notified:
++                self.notify(self.QUIET_RECOVERED[0], self.QUIET_RECOVERED[1])
++            self.kind = self.QUIET_KIND
++            self.event_id = self.store.open_event(
++                int(now), self.QUIET_KIND, "warn", self.LEG, self.QUIET_DETAIL)
++            self._notify_at = None
++            self._notified = False
++            return
+         if self.kind == self.QUIET_KIND and not beyond_ok:
+             self.store.close_event(self.event_id, int(now))
+             self.down(now, False)
+@@ -654,6 +676,7 @@ class WanEventArbiter(LegArbiter):
+              "The router answers but nothing past it does — "
+              "the fault is on the ISP side.")
+     RECOVERED = ("Internet recovered", "Replies from the internet again.")
++    QUIET_RECOVERED = RECOVERED
+ 
+ 
+ class LocalEventArbiter(LegArbiter):
+@@ -672,6 +695,9 @@ class LocalEventArbiter(LegArbiter):
+              "Nothing on the local network is answering.")
+     RECOVERED = ("Local network recovered",
+                  "The router is answering again.")
++    QUIET_RECOVERED = ("Internet back through the router",
++                       "Traffic flows through the router again; it still "
++                       "does not answer pings.")
+ 
+ 
+ class CaptiveWatch:

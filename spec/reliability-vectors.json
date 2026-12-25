@@ -1,0 +1,446 @@
+{
+  "cases": [
+    {
+      "events": [
+        [
+          8622000,
+          8623800,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 1441,
+        "outage_fraction": 0.020833333333333332,
+        "outages": 1,
+        "score": 97.9,
+        "seconds": 86400.0,
+        "watched_s": 86400.0,
+        "words": null
+      },
+      "here": "home",
+      "name": "one network all day is the day itself",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8640000,
+          "home"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8618400,
+          8622000,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 180,
+        "outage_fraction": 0.0,
+        "outages": 0,
+        "score": 100.0,
+        "seconds": 604800.0,
+        "watched_s": 10800.0,
+        "words": "watched 3 of 24 h"
+      },
+      "here": "office",
+      "name": "an outage on another network is not charged to this one",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8629200,
+          "home"
+        ],
+        [
+          8629200,
+          8640000,
+          "office"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8568000,
+          8569800,
+          "outage"
+        ],
+        [
+          8625600,
+          8625603,
+          "disruption"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 1441,
+        "outage_fraction": 0.020833333333333332,
+        "outages": 1,
+        "score": 97.9,
+        "seconds": 121800.0,
+        "watched_s": 86400.0,
+        "words": null
+      },
+      "here": "home",
+      "name": "back on a network its own day is there at once",
+      "now": 8640000,
+      "runs": [
+        [
+          8496000,
+          8604000,
+          "home"
+        ],
+        [
+          8604000,
+          8639400,
+          "office"
+        ],
+        [
+          8639400,
+          8640000,
+          "home"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8496000,
+          8496003,
+          "disruption"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 1441,
+        "outage_fraction": 0.0,
+        "outages": 0,
+        "score": 100.0,
+        "seconds": 136800.0,
+        "watched_s": 86400.0,
+        "words": null
+      },
+      "here": "home",
+      "name": "a night asleep does not thin the day: the window reaches past it",
+      "now": 8640000,
+      "runs": [
+        [
+          8460000,
+          8582400,
+          "home"
+        ],
+        [
+          8632800,
+          8640000,
+          "home"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8550000,
+          8550003,
+          "disruption"
+        ],
+        [
+          8639400,
+          8639403,
+          "disruption"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0025,
+        "disruptions": 1,
+        "minutes": 20,
+        "outage_fraction": 0.0,
+        "outages": 0,
+        "score": null,
+        "seconds": 604800.0,
+        "watched_s": 1200.0,
+        "words": "1 dropout · 20 min"
+      },
+      "here": "cafe",
+      "name": "a new network's first twenty minutes are withheld and count their blip",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8638800,
+          "home"
+        ],
+        [
+          8638800,
+          8640000,
+          "cafe"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8632800,
+          8632860,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 12,
+        "outage_fraction": 0.0,
+        "outages": 0,
+        "score": null,
+        "seconds": 604800.0,
+        "watched_s": 720.0,
+        "words": "no dropouts so far · 12 min"
+      },
+      "here": "cafe",
+      "name": "a new network with nothing seen says so",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8639280,
+          "home"
+        ],
+        [
+          8639280,
+          8640000,
+          "cafe"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8638000,
+          8638003,
+          "disruption"
+        ],
+        [
+          8638500,
+          8638560,
+          "outage"
+        ],
+        [
+          8639100,
+          8639102,
+          "disruption"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0020833333333333333,
+        "disruptions": 2,
+        "minutes": 40,
+        "outage_fraction": 0.025,
+        "outages": 1,
+        "score": null,
+        "seconds": 604800.0,
+        "watched_s": 2400.0,
+        "words": "3 dropouts · 40 min"
+      },
+      "here": "cafe",
+      "name": "three dropouts in a network's first hour are counted as three",
+      "now": 8640000,
+      "runs": [
+        [
+          8637600,
+          8640000,
+          "cafe"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8125200,
+          8125800,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 420,
+        "outage_fraction": 0.023809523809523808,
+        "outages": 1,
+        "score": 97.6,
+        "seconds": 604800.0,
+        "watched_s": 25200.0,
+        "words": "watched 7 of 24 h"
+      },
+      "here": "office",
+      "name": "less than a day of a network in a week is the whole week",
+      "now": 8640000,
+      "runs": [
+        [
+          8121600,
+          8132400,
+          "office"
+        ],
+        [
+          8380800,
+          8388000,
+          "office"
+        ],
+        [
+          8388000,
+          8632800,
+          "home"
+        ],
+        [
+          8632800,
+          8640000,
+          "office"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          7866000,
+          7869600,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 80,
+        "outage_fraction": 0.0,
+        "outages": 0,
+        "score": 100.0,
+        "seconds": 604800.0,
+        "watched_s": 4800.0,
+        "words": "watched 1 of 24 h"
+      },
+      "here": "office",
+      "name": "nothing older than a week is read",
+      "now": 8640000,
+      "runs": [
+        [
+          7862400,
+          7948800,
+          "office"
+        ],
+        [
+          8635200,
+          8640000,
+          "office"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8632200,
+          8633400,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 120,
+        "outage_fraction": 0.08333333333333333,
+        "outages": 1,
+        "score": 91.7,
+        "seconds": 604800.0,
+        "watched_s": 7200.0,
+        "words": "watched 2 of 24 h"
+      },
+      "here": "office",
+      "name": "an event is charged only where it overlapped this network's minutes",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8632800,
+          "home"
+        ],
+        [
+          8632800,
+          8640000,
+          "office"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8604000,
+          8604600,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 1441,
+        "outage_fraction": 0.006944444444444444,
+        "outages": 1,
+        "score": 99.3,
+        "seconds": 93600.0,
+        "watched_s": 86400.0,
+        "words": null
+      },
+      "here": null,
+      "name": "minutes with no network are a network of their own",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8632800,
+          null
+        ],
+        [
+          8632800,
+          8640000,
+          "home"
+        ]
+      ]
+    },
+    {
+      "events": [
+        [
+          8638200,
+          null,
+          "outage"
+        ]
+      ],
+      "expect": {
+        "disruption_fraction": 0.0,
+        "disruptions": 0,
+        "minutes": 1441,
+        "outage_fraction": 0.020833333333333332,
+        "outages": 1,
+        "score": 97.9,
+        "seconds": 86400.0,
+        "watched_s": 86400.0,
+        "words": null
+      },
+      "here": "home",
+      "name": "an outage still open is charged to now",
+      "now": 8640000,
+      "runs": [
+        [
+          8532000,
+          8640000,
+          "home"
+        ]
+      ]
+    }
+  ],
+  "note": "Reliability on the network the machine is on (design/reliability-per-network.md). `runs` are [from, to, network]: a minute row every 60 s in [from, to). Rows in [now - 7 d - 60, now] are read. Written by probe/core/tests/reliability_vectors.rs; verified by the Go sink. Regenerate with tools/gen-reliability-vectors.sh.",
+  "version": "1.3.5"
+}

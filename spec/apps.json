@@ -1,0 +1,218 @@
+{
+  "version": "1.4.0",
+  "note": "Per-app verdicts: the answer to 'will my call drop', beside the index rather than instead of it. Hand-written, like verdict.json and unlike behavior-spec.json: these numbers are product decisions about what applications need, not constants measured from the reference implementation. Read by the Rust core through include_str! and asserted against the Go sink's table by a spec test, so the two runtimes cannot drift. The reasoning behind every number is in each dimension's `source`. 1.1.0 adds `words`: the evidence line and the withheld reasons, so the device page and the web check say the same sentences from one place, with a `_samples` form beside each reason a check's one session can reach (its basis is counted in samples, not minutes, and its download is its own speed test, not the hourly content check); nothing else here changed or was removed. 1.2.0 classifies the headroom unrounded and keeps no sentence that contradicts its verdict or its own figures (2026-10-03): rounded to two places before it was classified, a call at 61 ms read good against its 60 ms anchor, worded \"61 ms delay when the line was busy, comfortably under the 60 ms this needs\". The two good forms now read true at the anchor itself (\"within\", \"at least\"), and an at-risk figure that would read equal to an anchor is quoted one decimal finer; verdicts within half a percent of an ok anchor moved from good to at-risk. 1.3.0 (2026-10-14) adds the load tag `check`, a minute in which the agent's own speed check ran, which is in neither the quiet nor the busy basis (decided 2026-10-14): on one laptop a third of a week's busy minutes sat beside a check, and the busy basis is all that the video-call and gaming verdicts read. It also corrects the bases' account of what \"carrying traffic\" means, which still gave the reference's floor (and in the wrong unit) after the agent replaced it on 2026-09-10; no figure or rule here changed with that correction. 1.4.0 (2026-12-05) picks a mixed window's hop split from whichever shape has more minutes in the basis (three-hop on `n3 >= n2`, otherwise two-hop), instead of letting any single three-hop minute override a mostly two-hop window.",
+  "levels": {
+    "order": [
+      "good",
+      "at-risk",
+      "bad"
+    ],
+    "note": "Three levels, worst-first when they are counted. `good` means the network is not what limits this application; `bad` means it is, badly enough that the application will not work; `at-risk` is between the two. There is no per-profile 0-100 number on purpose: an index is a summary and we already publish one. A verdict is an answer."
+  },
+  "headroom": {
+    "formula": "(fail - measured) / (fail - ok)",
+    "decimals": 2,
+    "good_at_or_above": 1.0,
+    "bad_at_or_below": 0.0,
+    "note": "One formula for every dimension, in both directions. The anchor pair carries the direction: for latency and loss `ok` is below `fail` and the denominator is positive; for throughput `ok` is above `fail` and both differences flip sign, so the same expression still reads 1.0 at the ok anchor and 0.0 at the fail anchor. Nothing in the code branches on 'higher is better', which is how the wrong-direction class of bug is kept out. The level is decided on the value as computed, unrounded (1.2.0): rounding first made every value within half a hundredth of an anchor land on it, so a call at 61 ms against 60 ms was good. Both runtimes compute it with the same two IEEE operations on the same mean, so they still agree. A verdict reports the value rounded to `decimals` (half to even, the model's rule); the weakest dimension is chosen on the unrounded values, a tie by declaration order. It is not clamped: a headroom of 3.1 says the line has three times the margin the application needs, and a headroom of -0.4 says it is well past the point of failing."
+  },
+  "composition": {
+    "rule": "weakest dimension",
+    "tie_break": "declaration order",
+    "note": "A profile's verdict is its worst dimension, and the output names which one and what it measured. Not a weighted mean: a video call does not care that throughput was ample when one packet in twenty was lost, and a mean would let an ample dimension pay for a failing one. This is the same weakest-link choice the index makes, for the same reason. It also removes a whole class of argument — there are no weights to disagree about, only anchors, and an anchor is one number with one source."
+  },
+  "coverage": {
+    "min_basis_minutes": 10,
+    "min_basis_minutes_note": "A basis with fewer measured minutes than this yields nothing, and every profile that reads it yields nothing. Carried over from MIN_LOAD_SPLIT_SAMPLES in the reference's bufferbloat fold, which is the existing rule for 'may I say anything about an idle/loaded split at all'; the unit changes from samples to minutes because the aggregation level does. Ten is also the point at which one anomalous minute can no longer be more than a tenth of the mean.",
+    "window_share": null,
+    "window_share_note": "Deliberately absent. A busy basis is SUPPOSED to be a minority of the window — most households are idle most of the time — so requiring a share of the window would withhold verdicts from exactly the households whose line is busy. The honesty is carried instead by publishing the minute count with every verdict, so a reader is never misled about how much was measured.",
+    "outage_minutes": "excluded",
+    "outage_minutes_note": "A minute whose state is `local-down` or `wan-down` feeds no basis, by the same rule that withholds the index there (score.scored_now). A latency percentile taken from a minute in which nothing answered is not a latency.",
+    "missing_input": "withhold",
+    "missing_input_note": "If any dimension a profile declares has no measured input, the profile yields NO verdict at all — not a verdict computed from the dimensions that are present, and not a renormalised weighting. A verdict from a partial measurement is exactly the invented number the model refuses everywhere else."
+  },
+  "bases": {
+    "quiet": "minutes whose load tag is `idle`: fewer than MIN_LOAD_SPLIT_SAMPLES of the minute's probes landed while the link was carrying traffic above the busy floor (see note).",
+    "busy": "minutes whose load tag is `loaded` or `mixed`: the link was carrying traffic above the busy floor when at least MIN_LOAD_SPLIT_SAMPLES of the minute's probes landed. `mixed` counts as busy because the per-minute figure a basis reads is p95 — the tail of the minute — and in a mixed minute that tail is the loaded part, which is what the application met.",
+    "any": "every measured minute, whatever the load tag.",
+    "note": "The load tag is the agent's: a probe is `loaded` when rx_bps + tx_bps over the three-second throughput window is at or above the busy floor at the moment the sample lands, the larger of 125 kB/s and a tenth of the line's capacity, the median download of this network's last three speed checks (`load::busy_floor_bps`). The reference's floor, 25 kB/s, made almost every minute busy on a modern line and the idle/loaded split a coin flip, so it was replaced on 2026-09-10; it still decides when the radio counts as carrying traffic. That is a floor for 'the link was carrying enough to queue', NOT for 'the link was saturated', and no verdict here should be read as 'under full load'. A minute in which the agent's own speed check ran is tagged `check` and belongs to neither basis (1.3.0): its traffic is ours, not the household's, and its tail is the queue our own check built. What `busy` buys is that the application in question was sharing the line with the household's other traffic, which is the condition every one of these complaints is actually about.",
+    "figures": "latency_p95_ms is the arithmetic mean of the basis minutes' own internet-leg p95; loss_pct is the mean of their internet-leg loss, as a percentage. A mean of per-minute p95s is not the window's p95, and every consumer of these figures labels them the way the plain-text report and the hourly rollups already do."
+  },
+  "blame": {
+    "min_share_of_total": 0.45,
+    "metric": "latency_p95_ms",
+    "split": "p95",
+    "note": "A verdict may name the hop that caused it, but only when the decision is safe. Three conditions, all required: the deciding dimension is latency (loss is measured end to end and its per-leg subtraction is soft; throughput has no hop split at all, so neither can be apportioned honestly); one hop holds at least `min_share_of_total` of the round trip and is the ONLY hop that does; and the verdict is not `good`, because there is nothing to blame for a working application. The threshold is verdict.json's `min_share_of_total` unchanged — one blame rule in the product rather than two that can disagree on the same page — but it is applied to the derived legs at p95 rather than at p50, because p95 is the statistic the verdict itself is decided by. A verdict about the tail must be blamed on the tail: a hop can own most of a 12 ms median and none of a 400 ms p95, and naming it would be a verdict wrong in direction."
+  },
+  "words": {
+    "note": "The per-app explanations: the evidence line (`because`) and the reason a profile is blank (`withheld_text`). Ported verbatim from the sink's Go (api/apps.go: appBecause, appWithheldText, appUnit), which held every one of these phrases as a string literal before 1.1.0. Read by the Rust core (apps.rs); the Go sink keeps its own copy of the same words rather than reading this file (the binary ships without the spec directory), and probe/spec/apps-vectors.json's `sentences` is what holds the two equal, the same arrangement the verdicts themselves already use. `anchor` reads the direction off the dimension's own ok/fail pair, never a second table of which metric runs which way; each of its six entries already carries `{measured}` and `{what}`, so composing the evidence line is one lookup and one substitution rather than a second template layered on top. `unit` is `decimals` (half to even, formatted the way every other figure in this model is) and a `suffix`, which is what the sink's printf verbs (`%.0f ms`, `%.2f%%`, `%.0f Mbps`) encode. `withheld.thin_none`/`thin_some`, `no_content_check` and `no_measurement_latency` are for a basis counted in minutes, the device page's unit; the `_samples` form beside each is the same sentence for a browser check's one session, whose basis is counted in samples and whose download comes from its own speed test. `speed_not_scored` and `no_measurement_default` have no such form because a check cannot reach them: its own download always sets Speed, and its loss is measured whenever its basis is. The good forms read true at the anchor itself, which `good_at_or_above` counts as good (1.2.0: \"within\", \"at least\", where they said \"comfortably under\" and \"comfortably above\"). An at-risk figure that would read equal to the anchor it is past or short of (60.4 ms quoted as \"60 ms\" beside \"past the 60 ms\") is quoted with one more decimal than its unit, and if it still reads equal there (60.04 ms), as one step of that precision past the anchor, so the line never reads equal to the number it says it passed; like the choice of template, that rule is code on both sides, held equal by the vectors' `sentences`.",
+    "metric": {
+      "latency_p95_ms": "delay when the line was busy",
+      "loss_pct": "packet loss",
+      "down_mbps": "download",
+      "up_mbps": "upload"
+    },
+    "metric_quiet_latency": "delay on a quiet line",
+    "anchor": {
+      "good_less_is_better": "{measured} {what}, within the {ok} this needs",
+      "good_more_is_better": "{measured} {what}, at least the {ok} this needs",
+      "at_risk_less_is_better": "{measured} {what}, past the {ok} it wants, short of the {fail} where it fails",
+      "at_risk_more_is_better": "{measured} {what}, under the {ok} it wants, above the {fail} where it fails",
+      "bad_less_is_better": "{measured} {what}, at or past the {fail} where this stops working",
+      "bad_more_is_better": "{measured} {what}, at or below the {fail} where this stops working"
+    },
+    "withheld": {
+      "basis": {
+        "quiet": "quiet",
+        "busy": "busy",
+        "any": "measured"
+      },
+      "thin_none": "no {basis} minutes in this period yet",
+      "thin_none_samples": "no {basis} samples in this check yet",
+      "thin_some": "only {minutes} {basis} minutes so far, {needed} needed",
+      "thin_some_samples": "only {samples} {basis} samples in this check, {needed} needed",
+      "no_content_check": "no content check on this network yet",
+      "no_content_check_samples": "no download figure from this check yet",
+      "speed_not_scored": "the speed figure is shown but not counted, so it sets no verdict",
+      "no_measurement_latency": "nothing came back on the {basis} minutes, so there is no delay to judge",
+      "no_measurement_latency_samples": "nothing came back on the {basis} samples in this check, so there is no delay to judge",
+      "no_measurement_default": "not measured in this period"
+    },
+    "unit": {
+      "latency_p95_ms": { "decimals": 0, "suffix": " ms" },
+      "loss_pct": { "decimals": 2, "suffix": "%" },
+      "default": { "decimals": 0, "suffix": " Mbps" }
+    }
+  },
+  "profiles": [
+    {
+      "id": "video-calls",
+      "name": "Video calls",
+      "question": "Will a video call hold while the rest of the house is online?",
+      "rationale": "The complaint this exists to answer is never 'my call was bad at 3 a.m.', it is 'my call breaks when someone else is using the internet', so the basis is busy minutes. Latency and loss decide it and throughput does not appear: the published requirement for a call is single-digit megabits (Microsoft asks 1.5 Mbit/s for HD Teams video, Zoom 1.2 Mbit/s for 720p and 3.8 Mbit/s for 1080p, Google Meet about 1 Mbit/s each way per person on the call), which is under the fail anchor of the streaming profile and so is already covered; and a line that genuinely cannot carry a call shows it as latency and loss on the busy minutes anyway. That is the advantage of measuring continuously under the household's own traffic rather than manufacturing thirty seconds of load.",
+      "sentences": {
+        "good": "Video calls should hold",
+        "at-risk": "Video calls will wobble",
+        "bad": "Video calls will not hold"
+      },
+      "dimensions": [
+        {
+          "metric": "latency_p95_ms",
+          "basis": "busy",
+          "ok": 60.0,
+          "fail": 400.0,
+          "source": "`ok` is verified: Microsoft publishes an Optimal/Poor table for its own real-time media stack (Skype for Business Online, 'Media Quality and Network Connectivity Performance') whose first row is Round Trip Time, Optimal < 60 ms, Poor > 500 ms, sampled as 'the 90th percentile measurement value'. 60 ms round trip is therefore a published point below which the vendor that carries more of these calls than anyone says the network is not what limits them — which is exactly what an `ok` anchor means. `fail` is a JUDGEMENT, bracketed rather than cited, and the bracket is written down because the honest answer is that no primary source states where a call stops working. The lower bracket: ITU-T G.114 puts one-way mouth-to-ear delay under 150 ms in the range where interactivity is 'essentially transparent', and Y.1541 Appendix VII splits that budget as 100 ms of network and 50 ms of terminal, so the network's whole transparency share is 200 ms round trip. The upper bracket: G.114's own general planning limit is 400 ms one way mouth-to-ear, which after the same 50-80 ms of terminal delay is roughly 680 ms round trip. 400 ms sits between them. Two things push it toward the lower half of that bracket: our figure is a mean of per-minute p95s, a tail statistic that sits above the mean round trip Microsoft's 500 ms classifies, and the minutes it is taken over are the busy ones, which is when the call happens."
+        },
+        {
+          "metric": "loss_pct",
+          "basis": "busy",
+          "ok": 0.5,
+          "fail": 3.0,
+          "source": "Both verified. `ok` 0.5 %: the same Microsoft Optimal/Poor table gives Optimal average packet loss < 0.5 %, and Cisco's Enterprise QoS SRND asks a service provider's own segment to hold 0.5 % where the end-to-end budget is 1 %. `fail` 3 %: ITU-T G.1010 Table I.1 puts conversational voice's information loss at < 3 % packet loss ratio — the standards limit for the application, not a design target. Note that this figure counts a loss in EITHER direction, because it comes from a round-trip probe; that makes it conservative against any one-way benchmark rather than flattering."
+        }
+      ]
+    },
+    {
+      "id": "competitive-gaming",
+      "name": "Competitive gaming",
+      "question": "Will a fast-reaction game be playable while the rest of the house is online?",
+      "rationale": "The same busy basis as a video call, differentiated by much tighter anchors, because that is the honest difference: a game and a call lose packets alike, but a game is decided by the time between an input and the world reacting and a call is not. The anchors are deliberately not the tightest numbers a competitive player would quote, for a reason that limits what this profile may claim: our probe measures a general internet anchor, not the game's own server, so our round trip is a LOWER BOUND on the round trip the game will see. A `good` here means the household's line is not what is stopping them; it cannot promise a good ping to a server we never measured.",
+      "sentences": {
+        "good": "Fast games should feel fine",
+        "at-risk": "Fast games will feel laggy",
+        "bad": "Fast games will be unplayable"
+      },
+      "dimensions": [
+        {
+          "metric": "latency_p95_ms",
+          "basis": "busy",
+          "ok": 50.0,
+          "fail": 150.0,
+          "source": "Verified, from the standing academic reference: Claypool and Claypool, 'Latency and Player Actions in Online Games', Communications of the ACM 49(11), November 2006, pp. 40-45. Their table gives first-person avatar games (shooters, racing) a latency threshold of 100 ms, and the text reports 'a sharp drop (about 35%) in accuracy at 100msec of latency' and 'a significantly steeper increase above 50msec and again above 150msec'. `ok` is the first of those two steepening points and `fail` the second, which puts the paper's own 100 ms threshold squarely in the at-risk band between them — where a verdict should say neither 'fine' nor 'unplayable'. Corroboration on the achievable side: Riot Games' published VALORANT netcode goal is 35 ms ping to 70 % of its players, and its engineers report players identifying changes of about 10 ms. ITU-T G.1010 puts interactive games at under 200 ms ONE WAY, which is a looser bound than this in round-trip terms and does not contradict it."
+        },
+        {
+          "metric": "loss_pct",
+          "basis": "busy",
+          "ok": 0.1,
+          "fail": 2.0,
+          "source": "`ok` is verified: ITU-T Y.1541 Class 0 sets an IP loss ratio objective of 1e-3, and its Note 4 records that this figure comes from studies showing high-quality voice essentially unaffected at that rate — the standards floor for real-time media. `fail` is a JUDGEMENT and is bracketed: ITU-T G.1010 Table I.2 puts interactive games in the zero-information-loss column, which cannot be used as an anchor because nothing would ever be `good`, and conversational voice's published limit is 3 %. A real-time game sits below voice because it neither retransmits nor conceals loss the way a voice codec does, so 2 % is placed under the 3 % voice limit and well above the standards floor. No published percentage for games exists to cite instead; that is stated rather than hidden."
+        }
+      ]
+    },
+    {
+      "id": "web-browsing",
+      "name": "Web browsing",
+      "question": "Do pages open quickly on this line at rest?",
+      "rationale": "Scored on quiet minutes, unlike the others: clicking a link is a short burst on an otherwise idle line, and this is the profile that isolates 'even with nothing else running, this line is slow'. Page load time is dominated by round trips rather than by bandwidth — the measured result Grigorik reports from Belshe's study is that beyond about 5 Mbit/s more bandwidth buys single-digit percentages while every 20 ms of latency removed buys a linear improvement — which is why latency and loss decide this profile and throughput does not appear at all.",
+      "sentences": {
+        "good": "Pages should open quickly",
+        "at-risk": "Pages will feel slow",
+        "bad": "Pages will crawl"
+      },
+      "dimensions": [
+        {
+          "metric": "latency_p95_ms",
+          "basis": "quiet",
+          "ok": 100.0,
+          "fail": 400.0,
+          "source": "Arithmetic over three published human-facing limits, and the arithmetic is the same in both anchors: a page costs on the order of ten sequential round trips before it is usable (DNS, TCP, TLS, the document, then its dependent objects). `ok` 100 ms: ten round trips is 1 s, which is Nielsen's classic limit for the user's flow of thought to stay uninterrupted (Nielsen, 'Response Times: The 3 Important Limits', 1993, after Miller 1968). `fail` 400 ms: ten round trips is 4 s, and two independent sources put a page's failure boundary there — ITU-T G.1010 Table I.2 gives web browsing 'preferred < 2 s/page, acceptable < 4 s/page', and Google's Core Web Vitals classify a Largest Contentful Paint above 4.0 s as poor (with 2.5 s as good, measured at the 75th percentile of page loads). A standards body in 2001 and a browser vendor's field data twenty years later landing on the same four seconds is the strongest agreement in this table. The ten-round-trip figure is the modelling assumption and is ours, not theirs."
+        },
+        {
+          "metric": "loss_pct",
+          "basis": "quiet",
+          "ok": 1.0,
+          "fail": 5.0,
+          "source": "`ok` 1 % is verified and is the regulator's: TRAI's Standards of Quality of Service of Access (Wireline and Wireless) and Broadband (Wireline and Wireless) Service Regulations, 2024 (06 of 2024, in force 1 October 2024), Regulation 9, sets the wireline-broadband Packet Drop Rate benchmark at 1 % — so a line at or under this anchor is one the Indian regulator calls compliant, and our `good` agrees with it. `fail` 5 % is OUR ARITHMETIC over a verified bound, not a quoted figure: Mathis, Semke, Mahdavi and Ott (ACM SIGCOMM Computer Communication Review 27(3), July 1997) bound a classic TCP flow at MSS/(RTT*sqrt(loss)), so raising loss from 1 % to 5 % divides the throughput of a single flow by sqrt(5), and on a 30 ms path that takes a flow from a few megabits to under two — below the point where Grigorik's measurements say page load stops being latency-bound and becomes bandwidth-starved, with every stall additionally costing a retransmit timeout this model already prices at LOSS_RTO_FLOOR_MS (200 ms) or three round trips, whichever is larger. Two caveats stated rather than buried: TRAI's benchmark is a 90th-percentile one-way figure measured to an internet exchange while ours is a mean of per-minute round-trip loss to a general anchor, so the two are not the same estimator and no verdict here is a compliance statement; and a round-trip probe counts a loss in either direction, which makes our figure the conservative one."
+        }
+      ]
+    },
+    {
+      "id": "video-streaming",
+      "name": "Video streaming",
+      "question": "Will a stream hold its quality without buffering?",
+      "rationale": "The only throughput-led profile, and the only one that will not answer at all until a content check has run: 'can this line carry a stream' is a throughput question, and refusing to answer it without a throughput measurement is the point. Latency does not appear — a player's buffer is seconds deep and absorbs round-trip time that would ruin a call, and the measured determinants of a viewer abandoning a stream are startup delay and rebuffering, not round trip (Krishnan and Sitaraman, IMC 2012, over 23 million views: viewers begin abandoning after 2 s of startup delay, each further second adding 5.8 % to the abandonment rate, and a rebuffer delay of 1 % of the video's duration costs 5 % of the video watched). Loss does appear, because sustained loss collapses TCP throughput and that is what a player shows as a quality drop rather than as a delay.",
+      "sentences": {
+        "good": "HD streaming should hold",
+        "at-risk": "Streaming will drop quality",
+        "bad": "Streaming will keep buffering"
+      },
+      "dimensions": [
+        {
+          "metric": "down_mbps",
+          "basis": "any",
+          "ok": 25.0,
+          "fail": 5.0,
+          "source": "Both verified, and the two publishers agree. Netflix's recommended internet speeds are 3 Mbit/s or higher for 720p, 5 Mbit/s or higher for 1080p and 15 Mbit/s or higher for 4K; YouTube's recommended sustained speeds are 2.5 Mbit/s at 720p, 5 Mbit/s at 1080p and 20 Mbit/s at 4K. `fail` 5 Mbit/s is exactly the published requirement of a SINGLE 1080p stream on both services, so at or below it not even one can be held. `ok` 25 Mbit/s clears the higher of the two 4K figures with headroom, or carries four to five 1080p streams — which is the real household case, since a household streams on more than one screen. Measured as the line's own download figure from the content check, not per stream."
+        },
+        {
+          "metric": "loss_pct",
+          "basis": "busy",
+          "ok": 1.0,
+          "fail": 5.0,
+          "source": "Both verified, and both are specifically about video rather than borrowed from voice. `ok` 1 %: ITU-T G.1010 Table I.1 gives one-way video an information-loss figure of under 1 % packet loss ratio. `fail` 5 %: Cisco's Enterprise QoS Solution Reference Network Design Guide gives streaming video a loss target of no more than 5 % (against 1 % for interactive video and voice), which is the design guidance that already assumes a deep player buffer. Taken on busy minutes rather than quiet ones because a stream IS traffic on the line: it never runs in the quiet state."
+        }
+      ]
+    }
+  ],
+  "cuts": {
+    "note": "Profiles deliberately NOT shipped, recorded here so the argument is not had twice. Each has a condition that would make it measurable.",
+    "large-downloads": "Cut. Without the subscriber's plan speed, a verdict on large downloads is an opinion about how fast broadband ought to be, and the model already publishes that opinion once, as the Speed pillar's absolute curve. Publishing it a second time under an application name would make an opinion look like a measurement. Becomes measurable as 'Getting the speed you pay for' the day a plan figure is configured per device.",
+    "uploads-and-backup": "Cut. The only profile that would read the upload figure, and the upload figure is not trustworthy enough to hang a verdict on: the content check uploads 2 MB, which on a fast line finishes before the transfer has left its ramp-up, so it measures the start of a transfer rather than the capacity of the line. Becomes measurable when the upload sample is long enough to reach steady state.",
+    "work-from-home-vpn": "Cut. The experience of a VPN is dominated by the tunnel and the concentrator at the far end, neither of which this probe can see. A profile here would be Video calls with different numbers and no measurement behind the difference."
+  },
+  "sources": {
+    "note": "Where the anchors come from, and what each source actually measures. The unit mismatches in this list are the reason every anchor carries its own `source` string rather than a bare citation: 'latency' means a different thing in each of these documents and reading one number as another is exactly the wrong-direction failure the model exists to avoid.",
+    "ITU-T G.114 (05/2003)": "One-way transmission time. Under 150 ms one way MOUTH TO EAR most applications experience essentially transparent interactivity; 400 ms one way is the general planning limit. Mouth to ear includes codec, packetisation, de-jitter buffer, network and render — it is NOT a network round trip. Appendix II records reference terminals contributing 50 ms (10 ms packets) or 80 ms (20 ms packets) of that budget.",
+    "ITU-T Y.1541 (12/2011)": "Class 0: one-way IP transfer delay 100 ms, delay variation 50 ms, loss ratio 1e-3. Appendix VII states the split explicitly: 100 ms network plus 50 ms terminal is the 150 ms of G.114. Suggests a one-minute evaluation interval and that any minute observed should meet the objectives — which is the aggregation level this model already uses.",
+    "ITU-T G.1010 (11/2001)": "End-user multimedia QoS categories. Conversational voice and videophone under 150 ms one way preferred and under 400 ms limit, voice loss under 3 %, videophone loss under 1 %; web browsing preferred under 2 s a page and acceptable under 4 s; interactive games under 200 ms one way with zero loss.",
+    "Microsoft, Media Quality and Network Connectivity Performance": "The Optimal/Poor table for Microsoft's real-time media stack, in ROUND TRIP time: RTT optimal under 60 ms and poor over 500 ms; average packet loss optimal under 0.5 % and poor over 10 %; jitter optimal under 3 ms and poor over 30 ms. Sampling guidance is the 90th percentile measurement, every ten minutes, over at least a week.",
+    "Claypool and Claypool, CACM 49(11), 2006": "Latency and player actions in online games. First-person avatar games threshold 100 ms; accuracy drops about 35 % at 100 ms; degradation steepens significantly above 50 ms and again above 150 ms. Third-person 500 ms, omnipresent 1000 ms.",
+    "Netflix and YouTube published speeds": "Netflix: 3 Mbit/s or higher for 720p, 5 for 1080p, 15 for 4K. YouTube recommended sustained speed: 2.5 Mbit/s at 720p, 5 at 1080p, 20 at 4K.",
+    "Krishnan and Sitaraman, ACM IMC 2012": "Video stream quality impacts viewer behaviour, over 23 million views: abandonment begins after 2 s of startup delay and each further second adds 5.8 %; a rebuffer delay of 1 % of the video's duration costs 5 % of the video watched. Why streaming is scored on throughput and loss rather than on round trip.",
+    "Mathis, Semke, Mahdavi and Ott, ACM SIGCOMM CCR 27(3), 1997": "The macroscopic behaviour of the TCP congestion avoidance algorithm. The bound this file uses is their Equation 4, BW < MSS/(RTT*sqrt(loss)): throughput falls as one over the square root of the loss rate. Any megabit figure quoted from it in this file is our own arithmetic over that bound, not a number the paper states. RFC 9438 keeps it applicable to a modern stack: CUBIC is a loss-based algorithm and is designed to behave very similarly to Reno at the small bandwidth-delay products and short round trips of a broadband access line.",
+    "Cisco Enterprise QoS SRND v3.3 (2005)": "Voice and interactive video: loss no more than 1 %, one-way latency no more than 150 ms, average one-way jitter under 30 ms. Streaming video: loss no more than 5 %. A provider's own segment held to 60 ms one way, 20 ms jitter, 0.5 % loss where the end-to-end budget is 150/30/1.",
+    "Nielsen (1993), after Miller (1968)": "Response-time limits: 0.1 s feels instantaneous, 1 s keeps the flow of thought uninterrupted, 10 s is the limit of attention.",
+    "Google Core Web Vitals": "Largest Contentful Paint good at or under 2.5 s and poor above 4.0 s, assessed at the 75th percentile of page loads.",
+    "TRAI 06 of 2024, Regulation 9": "The Standards of Quality of Service of Access (Wireline and Wireless) and Broadband (Wireline and Wireless) Service Regulations, 2024, in force 1 October 2024. Wireline broadband: latency 50 ms, packet drop rate 1 %, jitter 40 ms, bandwidth utilisation 80 %, assessed quarterly. IMPORTANT: the 50 ms latency is a ONE-WAY MEDIAN of UDP samples from a probe at the subscriber's premises to a server at an internet exchange, per ITU-T G.1051, and the 1 % drop rate is a 90th percentile. Only the loss benchmark is used as an anchor here, and even that is a different estimator from ours; no verdict in this file is a compliance statement."
+  }
+}

@@ -1,0 +1,32 @@
+diff --git a/nexthopd/score.py b/nexthopd/score.py
+index 575b815..ecf88fe 100644
+--- a/nexthopd/score.py
++++ b/nexthopd/score.py
+@@ -441,18 +441,23 @@ def wan_from(total: dict, local: dict) -> dict:
+         v = max(prev, max(0.0, t - (l or 0.0)))
+         out[key] = round(v, 2)
+         prev = v
++    # The same rule for the rest of the leg as for its percentiles above:
++    # without the router's reading, unknown, not zero. Substituting 0 for a
++    # missing local `last`, jitter or loss put the whole round trip's figure
++    # under the leg past the router, so a gateway that refuses pings showed
++    # the Wi-Fi's loss as the ISP's (HopSense, 2026-09-23).
+     t, l = total.get("last"), local.get("last")
+-    if t is None or (l is not None and l > t + WAN_INVERSION_TOLERANCE_MS):
++    if t is None or l is None or l > t + WAN_INVERSION_TOLERANCE_MS:
+         out["last"] = None
+     else:
+-        out["last"] = round(max(0.0, t - (l or 0.0)), 2)
++        out["last"] = round(max(0.0, t - l), 2)
+     # Jitter does not subtract: variance on the local link propagates into
+     # the total, so the honest reading is "no less than the total's jitter
+     # minus the local's", floored at zero.
+     tj, lj = total.get("jitter"), local.get("jitter")
+-    out["jitter"] = None if tj is None else round(max(0.0, tj - (lj or 0.0)), 2)
++    out["jitter"] = None if tj is None or lj is None else round(max(0.0, tj - lj), 2)
+     tl, ll = total.get("loss"), local.get("loss")
+-    out["loss"] = None if tl is None else max(0.0, tl - (ll or 0.0))
++    out["loss"] = None if tl is None or ll is None else max(0.0, tl - ll)
+     return out
+ 
+ 

@@ -1,0 +1,97 @@
+{
+  "version": "1.0.0",
+  "note": "Why the Wi-Fi dropped, as a person reads it (2026-12-25, design/wifi-drops.md): the words for the 802.11 reason code a deauthentication or disassociation frame carries, and the sentences for who sent it. `reasons` holds a code's words whoever sent the frame; `ap_reasons` and `this_computer_reasons` hold the three codes whose meaning depends on the sender, and win over `reasons` for that sender. A code in none of them is said by its number alone. The agent puts the sentence on the `roam` or `disassociate` event it already writes; the sink says the same words from the code, never from text the agent sent. Every code's meaning is IEEE Std 802.11-2020's Reason Code field (9.4.1.7), with Linux's name for it; the words are ours, and the side-specific ones are how Linux's mac80211 and wpa_supplicant use the code when they are the sender. A frame this computer sent with the next authentication under way within a second is a roam it chose, and its event keeps the roam's own sentence.",
+  "by": {
+    "ap": "kicked by the access point",
+    "link": "dropped by this computer"
+  },
+  "rejoined": "rejoined another access point",
+  "reason": "reason {code}: {words}",
+  "reason_bare": "reason {code}",
+  "reasons": {
+    "1": {
+      "words": "unspecified",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 1: Unspecified reason; Linux include/linux/ieee80211.h WLAN_REASON_UNSPECIFIED"
+    },
+    "2": {
+      "words": "previous authentication no longer valid",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 2: Previous authentication no longer valid; Linux include/linux/ieee80211.h WLAN_REASON_PREV_AUTH_NOT_VALID"
+    },
+    "5": {
+      "words": "the access point is full",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 5: Disassociated because AP is unable to handle all currently associated STAs; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_AP_BUSY"
+    },
+    "6": {
+      "words": "class 2 frame from an unauthenticated station",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 6: Class 2 frame received from nonauthenticated STA; Linux include/linux/ieee80211.h WLAN_REASON_CLASS2_FRAME_FROM_NONAUTH_STA"
+    },
+    "7": {
+      "words": "class 3 frame from an unassociated station",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 7: Class 3 frame received from nonassociated STA; Linux include/linux/ieee80211.h WLAN_REASON_CLASS3_FRAME_FROM_NONASSOC_STA"
+    },
+    "9": {
+      "words": "not authenticated",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 9: STA requesting (re)association is not authenticated with responding STA; Linux include/linux/ieee80211.h WLAN_REASON_STA_REQ_ASSOC_WITHOUT_AUTH"
+    },
+    "12": {
+      "words": "steered to another access point",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 12: Disassociated due to BSS transition management; Linux include/linux/ieee80211.h WLAN_REASON_BSS_TRANSITION_DISASSOC (hostapd's name; not in Linux's enum)"
+    },
+    "14": {
+      "words": "MIC failure",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 14: Message integrity code (MIC) failure; Linux include/linux/ieee80211.h WLAN_REASON_MIC_FAILURE"
+    },
+    "15": {
+      "words": "4-way handshake timeout",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 15: 4-way handshake timeout; Linux include/linux/ieee80211.h WLAN_REASON_4WAY_HANDSHAKE_TIMEOUT"
+    },
+    "16": {
+      "words": "group key handshake timeout",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 16: Group key handshake timeout; Linux include/linux/ieee80211.h WLAN_REASON_GROUP_KEY_HANDSHAKE_TIMEOUT"
+    },
+    "17": {
+      "words": "IE mismatch in the 4-way handshake",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 17: Element in 4-way handshake different from (Re)Association Request/Probe Response/Beacon frame; Linux include/linux/ieee80211.h WLAN_REASON_IE_DIFFERENT"
+    },
+    "23": {
+      "words": "802.1X authentication failed",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 23: IEEE 802.1X authentication failed; Linux include/linux/ieee80211.h WLAN_REASON_IEEE8021X_FAILED"
+    },
+    "34": {
+      "words": "poor channel conditions",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 34: Disassociated because of excessive frames not acknowledged due to AP transmissions and/or poor channel conditions; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_LOW_ACK"
+    },
+    "39": {
+      "words": "timeout",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 39: Requested from peer STA due to timeout; Linux include/linux/ieee80211.h WLAN_REASON_QSTA_TIMEOUT"
+    }
+  },
+  "ap_reasons": {
+    "3": {
+      "words": "the access point is leaving",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 3: Deauthenticated because sending STA is leaving (or has left) IBSS or ESS; Linux include/linux/ieee80211.h WLAN_REASON_DEAUTH_LEAVING"
+    },
+    "4": {
+      "words": "inactivity",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 4: Disassociated due to inactivity; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_DUE_TO_INACTIVITY"
+    },
+    "8": {
+      "words": "the access point is leaving the network",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 8: Disassociated because sending STA is leaving (or has left) BSS; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_STA_HAS_LEFT"
+    }
+  },
+  "this_computer_reasons": {
+    "3": {
+      "words": "leaving",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 3: Deauthenticated because sending STA is leaving (or has left) IBSS or ESS; Linux include/linux/ieee80211.h WLAN_REASON_DEAUTH_LEAVING; sent by wpa_supplicant when this computer disconnects or moves on"
+    },
+    "4": {
+      "words": "beacon loss",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 4: Disassociated due to inactivity; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_DUE_TO_INACTIVITY; sent by Linux's mac80211 when the access point's beacons stop (ieee80211_sta_connection_lost)"
+    },
+    "8": {
+      "words": "leaving the network",
+      "source": "IEEE Std 802.11-2020, 9.4.1.7 (Reason Code field), code 8: Disassociated because sending STA is leaving (or has left) BSS; Linux include/linux/ieee80211.h WLAN_REASON_DISASSOC_STA_HAS_LEFT; this computer leaving the network"
+    }
+  }
+}

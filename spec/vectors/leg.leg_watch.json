@@ -1,0 +1,7422 @@
+{
+ "cases": [
+  {
+   "init": {},
+   "name": "1 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "2 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "3 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1000.0,
+       1001.5
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "4 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1000.0,
+       1002.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "8 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 8,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 8,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1000.0,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "9 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 8,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 8,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 9,
+      "move": "down",
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 9,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "12 losses at 500 ms then a reply",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 8,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 8,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 9,
+      "move": "down",
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 9,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 10,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 10,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 11,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 11,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 12,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 12,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "thresholds are seconds, not ticks (5x tick rate)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.1,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.1
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.2,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.2
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.3,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.3
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.4,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.4
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.6,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.6
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.7,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.7
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.8,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.8
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.9,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.9
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.1,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.1
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.2,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.2
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.3,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.3
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.4,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.4
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1000.0,
+       1001.5
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "one lost probe is never an event at any cadence",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 2,
+      "move": "down",
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "a two-second blip seen end to end",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1000.0,
+       1002.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "an earlier run start is kept when a later state reports a later one",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1000.5,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 7,
+      "move": "down",
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1000.5,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "down then a second outage without a reply in between stays down",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 9,
+      "move": "down",
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 9,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1000.0,
+      "lost": 121,
+      "move": null,
+      "run_since": 1000.0
+     },
+     "input": {
+      "now": 1060.0,
+      "state": {
+       "lost": 121,
+       "ok": false,
+       "run_since": 1000.0,
+       "ts": 1060.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1061.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1061.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1061.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1061.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #0 n=60 lost_run=(5, 15)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 8,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 8,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 9,
+      "move": "down",
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 9,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 10,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 10,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 11,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 11,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 12,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 12,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 13,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 13,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 14,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 14,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 15,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 15,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #1 n=60 lost_run=(5, 9)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 8,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 8,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": 1002.5,
+      "lost": 9,
+      "move": "down",
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 9,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": "up",
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #2 n=30 lost_run=(5, 3)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #3 n=60 lost_run=(5, 7)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 4,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 4,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 5,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 5,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 6,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 6,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 7,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 7,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1006.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #4 n=60 lost_run=(5, 3)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1015.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1015.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1016.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1016.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1017.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1017.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1018.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1018.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1019.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1019.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1020.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1020.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1021.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1021.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1022.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1022.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1023.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1023.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1024.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1024.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1025.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1025.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1026.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1026.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1027.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1027.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1028.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1028.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1029.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1029.5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {},
+   "name": "random stream #5 n=30 lost_run=(5, 3)",
+   "steps": [
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1000.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1000.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1001.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1001.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1002.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1002.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 1,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1002.5,
+      "state": {
+       "lost": 1,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1002.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 2,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.0,
+      "state": {
+       "lost": 2,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": null,
+      "down_since": null,
+      "lost": 3,
+      "move": null,
+      "run_since": 1002.5
+     },
+     "input": {
+      "now": 1003.5,
+      "state": {
+       "lost": 3,
+       "ok": false,
+       "run_since": 1002.5,
+       "ts": 1003.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": "disruption",
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1004.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1004.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1005.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1005.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1006.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1006.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1007.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1007.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1008.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1008.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1009.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1009.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1010.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1010.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1011.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1011.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1012.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1012.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1013.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1013.5
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.0,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.0
+      }
+     }
+    },
+    {
+     "expected": {
+      "blip": [
+       1002.5,
+       1004.0
+      ],
+      "down_since": null,
+      "lost": 0,
+      "move": null,
+      "run_since": null
+     },
+     "input": {
+      "now": 1014.5,
+      "state": {
+       "lost": 0,
+       "ok": true,
+       "run_since": null,
+       "ts": 1014.5
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "function": "leg.leg_watch",
+ "notes": "one LegWatch per case; each step feeds a LegState and a clock; expected is {move, down_since, run_since, lost, blip} after the step (blip is [began, ended] or null and is NOT consumed between steps).",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

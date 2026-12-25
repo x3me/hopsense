@@ -1,0 +1,425 @@
+name: ci
+
+# The probe's checks, with this directory as the repository's root. Every
+# job runs on a GitHub-hosted runner, reads no secret, and signs, notarizes,
+# publishes or deploys nothing: releases are built and signed elsewhere, from
+# the same source this workflow tests.
+#
+# Two gates run where the releases are made rather than here, before a tree
+# is exported: the check that keeps material that is not ours out of it,
+# and the half of each Rust-written vector set that the server verifies
+# (the server is not in this repository). Every other check of this tree's
+# own files runs here. The egress check, every destination in the sources
+# declared in EGRESS.md, is a test in the agent's own suite
+# (core/tests/egress.rs) and runs with `cargo test` in every Rust job.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only: no job here writes to the repository, its packages or its
+# releases.
+permissions:
+  contents: read
+
+# One run per branch; a push that replaces another cancels it. A run on main
+# is the record of whether that commit is good, so it is never cancelled.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tools:
+    # Reads: this tree only. The shell scripts parse (the macOS packaging
+    # script runs only on a Mac, so a typo in it would otherwise wait for
+    # the macOS job), and the third-party tool's own tests.
+    name: scripts parse, tool tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: every shell script parses
+        shell: bash
+        run: |
+          n=0
+          while IFS= read -r f; do
+            bash -n "$f" || exit 1
+            n=$((n + 1))
+          done < <(find . -name '*.sh' -not -path './.git/*' -not -path '*/node_modules/*')
+          echo "$n scripts parse"
+      - run: python3 -m unittest tools/tests/test_gen_third_party.py
+
+  probe-linux:
+    # Reads: this tree only.
+    name: probe (linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      # The Linux tray (StatusNotifierItem over D-Bus through ksni, no
+      # system libraries) is a cargo feature the release turns on; it is
+      # built and tested here rather than in the default build.
+      - run: cargo clippy --all-targets --features tray-linux -- -D warnings
+      - run: cargo test --features tray-linux
+      - run: cargo build --features tray-linux
+      # `autostart install` on Linux writes a systemd user unit, a desktop
+      # entry and the icons under the XDG directories, and says in words
+      # when there is no user manager to enable the unit with. The files are
+      # the contract; `remove` takes them out. The runner's user does have a
+      # manager, so the no-manager path is forced here by hiding the session
+      # bus and the runtime directory; the reachable-manager path is a unit
+      # test.
+      - name: autostart install and remove into a fresh HOME
+        run: |
+          export HOME=$(mktemp -d) XDG_CONFIG_HOME= XDG_DATA_HOME=
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
+          unset DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR
+          # The no-manager sentence goes to stderr; capture both streams.
+          ./target/debug/hopsense-agent autostart install 2>&1 | tee install.out
+          grep -q 'not reachable in this session' install.out
+          unit=$XDG_CONFIG_HOME/systemd/user/hopsense-agent.service
+          test -s "$unit"
+          test -s "$XDG_DATA_HOME/icons/hicolor/64x64/apps/hopsense.png"
+          # verify loads the unit offline in user mode; it still wants a runtime
+          # directory to exist, so give it an empty one rather than the session's.
+          if command -v systemd-analyze >/dev/null; then XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$unit"; fi
+          ./target/debug/hopsense-agent autostart status || true
+          ./target/debug/hopsense-agent autostart remove 2>&1 | tee remove.out
+          test ! -e "$unit"
+          test ! -e "$XDG_DATA_HOME/icons/hicolor/64x64/apps/hopsense.png"
+          ./target/debug/hopsense-agent autostart remove 2>&1 | grep -q 'not installed'
+      - name: install.sh does what the README says
+        run: sh agent/packaging/linux/test-install.sh ./target/debug/hopsense-agent
+      # The one-line installer under dash, Ubuntu's sh, as `curl | sh` runs
+      # it: a code, a re-run, an update, the questions a person answers, a
+      # tampered download.
+      - name: the one-line installer installs, connects and refuses what it should
+        run: sh agent/packaging/test-web-install.sh ./target/debug/hopsense-agent
+      - name: the tray build stays up without a bar
+        # 124 is timeout's "still running": the agent must keep measuring
+        # when no StatusNotifierWatcher answers, headless.
+        run: |
+          set +e
+          timeout 10 ./target/debug/hopsense-agent run --state-dir "$(mktemp -d)"
+          code=$?
+          set -e
+          [ "$code" -eq 124 ] || { echo "the agent exited with $code within ten seconds"; exit 1; }
+
+  probe-linux-arm64:
+    # Reads: this tree only. The build the release ships for 64-bit ARM
+    # Linux, compiled, linted and tested where it runs. The installer
+    # scripts are one shell script for both and stay on x86_64 above.
+    name: probe (linux arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets --features tray-linux -- -D warnings
+      - run: cargo test --features tray-linux
+      - name: the tray build stays up without a bar
+        run: |
+          cargo build --features tray-linux
+          set +e
+          timeout 10 ./target/debug/hopsense-agent run --state-dir "$(mktemp -d)"
+          code=$?
+          set -e
+          [ "$code" -eq 124 ] || { echo "the agent exited with $code within ten seconds"; exit 1; }
+
+  panel:
+    # Reads: this tree only. A workspace of its own (panel/Cargo.toml
+    # declares `[workspace]`), so that Tauri and a webview toolkit stay out
+    # of the agent's build and lock file; `cargo test` at the root never
+    # sees it, so it gets a job.
+    name: panel (linux)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: panel } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - name: webview build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libgtk-3-dev librsvg2-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: panel }
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+
+  panel-web:
+    # Reads: this tree only.
+    name: panel report editor (browser)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: panel/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x', cache: npm, cache-dependency-path: panel/web/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      # A release builds the panel with cargo only, so it embeds this
+      # *committed* dist/, not a fresh build. The browser tests above just
+      # built it fresh (Playwright's webServer runs npm run build, which
+      # empties dist/ first); restore the four fixtures that wipes, then
+      # fail on anything that build left different from what is committed.
+      - name: the committed panel bundle matches this build
+        run: |
+          git checkout -- dist/healthy.json dist/localonly.json dist/noagent.json dist/outage.json
+          if ! git diff --exit-code -- dist || ! test -z "$(git status --porcelain -- dist)"; then
+            echo "panel/web/dist does not match a fresh build: run npm run build in panel/web, restore dist/{healthy,localonly,noagent,outage}.json by name, and commit dist/"
+            exit 1
+          fi
+
+  third-party:
+    # Reads: this tree only. THIRD-PARTY-LICENSES.txt is the text every
+    # licence in the tree asks to travel with a binary copy, generated and
+    # committed; a dependency that changed without the file fails here. The
+    # same run stops on a licence nobody has weighed and on a licence file
+    # inside a package that nobody has read. It reads all four workspaces
+    # for every system they are built for, so it compiles nothing.
+    name: third-party notices (generated, every licence weighed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x', cache: npm, cache-dependency-path: panel/web/package-lock.json }
+      - name: the web packages the details window ships
+        working-directory: panel/web
+        run: npm ci --omit=dev --ignore-scripts
+      - run: python3 tools/gen-third-party.py --check
+
+  model-wasm:
+    # Reads: this tree only. The scoring model compiled to WebAssembly, as
+    # the web check runs it, answers every golden vector it lists exactly
+    # as the agent's build does. Its own workspace (wasm/Cargo.toml).
+    name: model (WebAssembly, the vectors)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # tools/build-wasm.sh keeps a laptop's builds off a small /tmp unless
+      # TMPDIR says otherwise; here it is the runner's own. A job's `env`
+      # cannot read the `runner` context, so it is set for the later steps.
+      - name: temporary files in the runner's temp directory
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown, components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: wasm }
+      - run: cargo fmt --manifest-path wasm/Cargo.toml --check
+      - run: cargo clippy --manifest-path wasm/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+      - run: tools/build-wasm.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.x' }
+      - run: node wasm/tests/vectors.mjs
+
+  probe-windows-cross:
+    # Reads: this tree only. Lints the Windows and shared-desktop code,
+    # which the Linux clippy never sees (`#[cfg(windows)]`, the tray backend
+    # behind `not(target_os = "linux")`).
+    name: probe (windows-gnu cross)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-pc-windows-gnu }
+      - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - run: cargo build --release --target x86_64-pc-windows-gnu
+
+  updater-policy:
+    # Reads: this tree only. The macOS update helper's policy, which is
+    # plain Rust, tested on Linux; the helper itself is built and tested on
+    # a Mac below.
+    name: macOS updater policy (Linux)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: updater } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: updater }
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  probe-windows-native:
+    # Reads: this tree only.
+    name: probe (windows-msvc native)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Temporary files on the runner's own fast disk. The workspace is on
+      # D:, but %TEMP% is on C:, a remote managed disk that
+      # actions/runner-images#8755 measures as far slower, and the agent's
+      # tests write a state directory per test durably. Rust's temp_dir()
+      # and PowerShell's GetTempPath() both read TMP first.
+      - name: temporary files on the workspace disk
+        shell: pwsh
+        run: |
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Windows diagnostic safety (PowerShell 5.1)
+        shell: powershell
+        run: ./tools/tests/windows-check.Tests.ps1
+      - name: Windows diagnostic safety (PowerShell 7)
+        shell: pwsh
+        run: ./tools/tests/windows-check.Tests.ps1
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Fail on the real Task Scheduler/file-sharing boundary before running
+      # the slower native daemon tests. Fakes and cross-builds cannot prove it.
+      - name: native startup registration
+        run: cargo test -p hopsense-agent autostart::tests
+      - name: runtime packaging gate rejects missing prerequisites
+        run: ./agent/installer/test-runtime.ps1
+      - run: cargo test
+      - run: cargo build --release
+      - name: agent runs without the Visual C++ redistributable
+        run: ./agent/installer/check-runtime.ps1 -Path target/release/hopsense-agent.exe
+
+  probe-macos-native:
+    # Reads: this tree only. On GitHub's hosted Apple silicon runner. The
+    # bundle every release ships, built unsigned (ad hoc): no credentials
+    # exist here, and package.sh signs, notarizes and signs the update only
+    # when its environment names them.
+    name: probe (macos native)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ". -> target\npanel -> target\nupdater -> target" }
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: native enrolment paste and typing
+        timeout-minutes: 2
+        run: cargo run --locked --example macos-enrol-dialog-smoke
+      - run: cargo build --release
+      # The panel and the update helper ship inside the bundle, and each is
+      # a workspace of its own, so neither the test nor the build above
+      # touches them.
+      - run: cargo fmt --all --check --manifest-path panel/Cargo.toml
+      - run: cargo clippy --manifest-path panel/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path panel/Cargo.toml
+      - run: cargo build --release --manifest-path panel/Cargo.toml
+      - run: cargo fmt --all --check --manifest-path updater/Cargo.toml
+      - run: cargo clippy --locked --manifest-path updater/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path updater/Cargo.toml
+      - run: python3 updater/tools/smoke-launchd.py
+      - run: cargo build --locked --release --manifest-path updater/Cargo.toml
+      - name: app bundle and DMG (unsigned)
+        run: |
+          agent/packaging/macos/package.sh --out target/macos
+          ls -la target/macos
+          test -f "target/macos/HopSense.app/Contents/Info.plist"
+          test -f "target/macos/HopSense.app/Contents/Resources/icon.icns"
+          # The licences travel with the copy.
+          for f in LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.txt; do
+            cmp "$f" "target/macos/HopSense.app/Contents/Resources/$f"
+          done
+          test -x "target/macos/HopSense.app/Contents/MacOS/hopsense-agent"
+          # Beside the agent, which is where the tray resolves it, and
+          # covered by the bundle's signature: `--deep` fails on a nested
+          # binary that is unsigned or was changed after the seal.
+          test -x "target/macos/HopSense.app/Contents/MacOS/hopsense-panel"
+          test -x "target/macos/HopSense.app/Contents/MacOS/hopsense-updater"
+          codesign --verify --deep --strict --verbose=2 "target/macos/HopSense.app"
+          /usr/libexec/PlistBuddy -c 'Print :LSUIElement' target/macos/HopSense.app/Contents/Info.plist | grep -q true
+
+  agent-installer:
+    # Reads: this tree only. The Windows installer for each brand pack in
+    # agent/brand/, built unsigned.
+    name: agent installers (windows, unsigned)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: temporary files on the workspace disk
+        shell: pwsh
+        run: |
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: choco install innosetup --no-progress -y
+      - name: installer failures return nonzero without starting an unenrolled agent
+        shell: pwsh
+        run: ./agent/installer/test-setup-flow.ps1
+      - name: build and package each brand
+        shell: pwsh
+        run: pwsh agent/installer/build.ps1
+
+  spec-reference:
+    # Reads: the public reference implementation, cloned at the commit
+    # spec/behavior-spec.json pins (`reference.commit`) with
+    # spec/reference-patches/ applied in tools/vectorlib.py's
+    # REFERENCE_PATCHES order (spec/README.md, "Regenerating"). The vector
+    # tools refuse a reference that is not exactly that. Every golden vector
+    # is proved against it, and the spec is regenerated and diffed.
+    name: spec vectors vs the Linux reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: clone the pinned reference commit
+        run: |
+          ref=$(jq -r .reference.commit spec/behavior-spec.json)
+          git clone --quiet https://github.com/x3me/omarchy-nexthop reference/nexthop
+          git -C reference/nexthop checkout --quiet "$ref"
+          for p in drain-bounds-v1 watched-reliability-v1 tunnel-down-v1 measured-lag-v1 \
+                   quiet-router-v1 sustained-download-v1 wan-from-unknown-v1 quiet-escalation-v1 \
+                   wan-from-refused-v1 bench-noise-v1 probe-pool-v1 quiet-escalation-reset-v1; do
+            git -C reference/nexthop apply "../../spec/reference-patches/$p.patch"
+          done
+      - run: python3 tools/check-vectors.py
+      - name: the spec is generated, not edited
+        # git diff reads tracked files only, so a vector file the generator
+        # wrote and nobody committed is asked for by name.
+        run: |
+          python3 tools/gen-vectors.py
+          spec="spec/behavior-spec.json spec/vectors spec/README.md"
+          if ! git diff --exit-code -- $spec || [ -n "$(git status --porcelain -- $spec)" ]; then
+            git status --short -- $spec
+            echo "spec/ is not what tools/gen-vectors.py writes: run it and commit what it wrote, a new vector file included"
+            exit 1
+          fi
+
+  app-vectors:
+    # Reads: this tree only. The per-app, Speed, Reliability and local-loss
+    # vectors have no reference implementation; the Rust core writes them.
+    # Regenerating here and diffing proves the committed files are what the
+    # code produces, and the agent's half runs them read-only. Their other
+    # half, the server's scorer reproducing every case, runs where the
+    # server's code is, before each export of this tree.
+    name: per-app vectors (rust writes, committed files checked)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: the vectors are generated, not edited
+        run: |
+          HOPSENSE_WRITE_APP_VECTORS=1 cargo test -q -p hopsense-core --test apps_vectors
+          HOPSENSE_WRITE_SPEED_VECTORS=1 cargo test -q -p hopsense-core --test speed_vectors
+          HOPSENSE_WRITE_RELIABILITY_VECTORS=1 cargo test -q -p hopsense-core --test reliability_vectors
+          HOPSENSE_WRITE_LOCAL_LOSS_VECTORS=1 cargo test -q -p hopsense-core --test local_loss_vectors
+          git diff --exit-code -- spec/apps-vectors.json spec/speed-vectors.json spec/reliability-vectors.json spec/local-loss-vectors.json
+      - name: the agent's half
+        run: cargo test -q -p hopsense-core --test apps_vectors --test apps_invariants --test speed_vectors --test reliability_vectors --test local_loss_vectors

@@ -1,0 +1,484 @@
+{
+ "bench": {
+  "ACTIVE_N": 2,
+  "CONSECUTIVE_WINS": 2,
+  "DEAD_AT": 1900.0,
+  "DEAD_PENALTY": 2000.0,
+  "FLAP_LIMIT": 3,
+  "FLAP_WINDOW_S": 3600.0,
+  "MARGIN": 0.8,
+  "MERGED_STATS": "each seated instrument weighs 1/n_replies per reply; percentiles are the weighted nearest rank over the pool (cum >= p*n_instruments - 1e-9); jitter is the mean of per-instrument IPDVs; loss is the mean of per-instrument loss rates; one instrument reduces to series.stats exactly; empty lists are dropped first",
+  "MIN_SAMPLES": 8,
+  "PENALTY": "DEAD_PENALTY*loss + (p95 - p50) + 0.1*p50; None below MIN_SAMPLES; p50 None -> DEAD_PENALTY*loss if loss > 0 else None; p95 None -> spread 0",
+  "QUARANTINE_S": 1800.0,
+  "RESELECT_EVERY_S": 300.0,
+  "WINDOW_S": 300.0
+ },
+ "content_check": {
+  "BASELINE_DAYS": 30,
+  "BASELINE_MIN_SAMPLES": 5,
+  "BASELINE_PERCENTILE": 0.9,
+  "BASELINE_SCOPE": "this network only; no cross-network fallback for the degradation penalty",
+  "CHECK_DEFER_MAX_S": 600.0,
+  "CHECK_SETTLE_S": 60.0,
+  "CONTENT_DOWN_STREAM_CAP": 8000000,
+  "CONTENT_RETRY_S": 300.0,
+  "CONTENT_STREAM_FLOOR": 500000,
+  "CONTENT_TARGET_S": 1.5,
+  "CONTENT_UP_STREAM_CAP": 2000000,
+  "INTERVAL_MIN_DEFAULT": 60,
+  "PEAK_FRESH_S": 3600.0,
+  "PEAK_STREAMS": 4,
+  "PEAK_TARGET_S": 10,
+  "SPEED_MEDIAN_OF_LAST": 3,
+  "SPEED_TESTS_CONSIDERED": 12,
+  "STREAMS": 4
+ },
+ "generated_by": "tools/gen-vectors.py",
+ "leg": {
+  "ALARM": {
+   "local": [
+    "Router unreachable",
+    "Nothing on the local network is answering."
+   ],
+   "wan": [
+    "No internet",
+    "The router answers but nothing past it does \u2014 the fault is on the ISP side."
+   ]
+  },
+  "DISRUPTION_AFTER_S": 1.5,
+  "EVENT_KINDS": [
+   "outage",
+   "disruption",
+   "gateway-quiet",
+   "icmp-quiet",
+   "rate-drop",
+   "kick",
+   "drop",
+   "roam",
+   "associate",
+   "info"
+  ],
+  "LEG_STALE_S": 6.0,
+  "LEG_STREAM_WINDOW_S": 12.0,
+  "MIN_LOST_SAMPLES": 2,
+  "NOTIFY_AFTER_S": 5.0,
+  "OUTAGE_AFTER_S": 4.0,
+  "OUTAGE_DETAIL": {
+   "local": "router unreachable",
+   "wan": "router answers, nothing past it does"
+  },
+  "QUIET_DETAIL": {
+   "local": "Router stopped answering pings; traffic through it kept working",
+   "wan": "Scored probes went quiet; another instrument on the same path kept answering"
+  },
+  "QUIET_KIND": {
+   "local": "gateway-quiet",
+   "wan": "icmp-quiet"
+  },
+  "RECOVERED": {
+   "local": [
+    "Local network recovered",
+    "The router is answering again."
+   ],
+   "wan": [
+    "Internet recovered",
+    "Replies from the internet again."
+   ]
+  }
+ },
+ "link_events": {
+  "GAP_SAMPLES": 5,
+  "LOW_FRACTION": 0.4,
+  "RECOVER_FRACTION": 0.6,
+  "ROAM_FOLLOW_S": 1.0,
+  "SUSTAIN_S": 10.0,
+  "scope": "reference only; reason-code attribution does not exist off Linux, keep the timing rule and drop the claim about who ended the association"
+ },
+ "load": {
+  "BUFFERBLOAT_WINDOW_S": 300.0,
+  "LOAD_TAG": "a probe is tagged loaded when rx_bps + tx_bps over the throughput window >= TRAFFIC_FLOOR_BPS at the moment its sample lands",
+  "MIN_LOAD_SPLIT_SAMPLES": 10,
+  "MIN_PLAUSIBLE_INFLATION": 0.95,
+  "THROUGHPUT_WINDOW_S_DEFAULT": 3,
+  "TRAFFIC_FLOOR_BPS": 25000
+ },
+ "minute_row": {
+  "EXTRA_COLUMNS": [
+   "iface",
+   "network",
+   "probes"
+  ],
+  "HOUR_DAYS": 400,
+  "HOUR_ROLLUP": "means of the minute columns; an hourly percentile or max is a mean of sixty and is labelled so; a two-network hour is labelled ''",
+  "MINUTE_DAYS": 7,
+  "OUTAGE_STATS_UNWATCHED": "each outage or disruption is clipped to [now - seconds, now], then loses its overlap with every unwatched gap; one with no length left is skipped (not counted, not charged); both fractions are shares of seconds minus the gaps, 0.0 when that is not positive",
+  "RECORDED_NOT_SCORED": [
+   "local_p75",
+   "local_max",
+   "wan_p75",
+   "wan_max"
+  ],
+  "SAMPLE_COLUMNS": [
+   "local_p50",
+   "local_p95",
+   "local_jitter",
+   "local_loss",
+   "wan_p50",
+   "wan_p95",
+   "wan_jitter",
+   "wan_loss",
+   "local_p75",
+   "local_max",
+   "wan_p75",
+   "wan_max",
+   "lag",
+   "rx_bps",
+   "tx_bps",
+   "signal_dbm",
+   "resp",
+   "rel",
+   "spd",
+   "idx",
+   "lag_idle",
+   "lag_loaded",
+   "lag_icmp"
+  ],
+  "UNWATCHED": "gaps are read off the minute rows with ts in [int(now - seconds) - 60, int(now)], in order, then `now` as a final watched sentinel: edge starts at now - seconds; a timestamp more than UNWATCHED_GAP_S past edge closes a gap (edge, min(ts, now)); then edge = max(edge, ts + 60), so a row proves only its own minute",
+  "UNWATCHED_GAP_S": 120
+ },
+ "probes": {
+  "BENCH_EVAL_EVERY_S": 60.0,
+  "DEFAULT_ANCHOR": "1.1.1.1",
+  "DEFAULT_POOL": [
+   [
+    "icmp-anchor",
+    "icmp",
+    "<anchor>"
+   ],
+   [
+    "tcp-anchor",
+    "tcp",
+    "<anchor>:443"
+   ],
+   [
+    "tcp-1.0.0.1",
+    "tcp",
+    "1.0.0.1:443"
+   ],
+   [
+    "tcp-dns.google",
+    "tcp",
+    "dns.google:443"
+   ]
+  ],
+  "LIVE_STATS_WINDOW_S": 30,
+  "LOOP_TICK_S": 0.5,
+  "MINUTE_STATS_WINDOW_S": 60,
+  "PROBE_INTERVAL_MS_DEFAULT": 500,
+  "PROBE_INTERVAL_MS_RANGE": [
+   250,
+   5000
+  ],
+  "STANDBY_FACTOR": 10.0,
+  "TCP_PROBE_INTERVAL_S": 1.0,
+  "TCP_PROBE_PORT": 443
+ },
+ "reachability": {
+  "CHECK_EVERY_S": 30.0,
+  "CONFIRM_AFTER": 2,
+  "RECHECK_OPEN_S": 3600.0,
+  "scope": "reference only; captive-portal detection is not required by phase 1a"
+ },
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "rules": [
+  "Score None rather than invent one: a component that cannot be measured is left out of the index and said so, never scored 0 or 100.",
+  "A result wrong in DIRECTION is not a result: withhold it and say why (loaded/idle ratio below MIN_PLAUSIBLE_INFLATION, a negative queueing difference, a router slower than the internet behind it).",
+  "wan_from: the ISP leg is total minus local per statistic, floored at the previous statistic so it reads as a distribution; unknown local means unknown wan, never zero; local exceeding total by more than WAN_INVERSION_TOLERANCE_MS voids the subtraction; loss subtraction stays clamped at zero because local loss shows in both probes.",
+  "lag_ms returns ALL_LOST_LAG_MS when everything was lost so Responsiveness lands on zero; that value is a scoring sentinel and lag_band returns None for display.",
+  "The index is withheld while a leg is confirmed down (OUTAGE_STATES); a quiet spell (gateway-quiet, icmp-quiet) is not an outage and leaves it standing.",
+  "A leg is only down if nothing beyond it answered during the run of silence; otherwise it is quiet: logged, warn-toned, excluded from reliability, unnotified. Escalation from quiet to outage is one-way.",
+  "Silence is measured in seconds on the probe stream from the first lost sample; one lost probe is never an event at any cadence (MIN_LOST_SAMPLES); a stale stream (LEG_STALE_S) is a dead probe, not a dead line.",
+  "Reliability charges everything in time: outages by duration, disruptions at DISRUPTION_TIME_WEIGHT plus DISRUPTION_RECOVERY_S each, capped at DISRUPTION_MAX_PENALTY.",
+  "Reliability is charged against the time actually watched: gaps in the minute rows come off every event and off the window, and below RELIABILITY_MIN_WATCHED_S watched the component is None, never 100.",
+  "Speed eligibility, not weight: under MIN_SPEED_SAMPLES the figure is shown but not counted; a fresh peak exceeding it by PEAK_CONTRADICTION_RATIO withdraws it; the peak never becomes the score.",
+  "Each seated instrument counts once in the merged statistic whatever its cadence; jitter is never measured across instruments.",
+  "Rounding is Python round-half-even on the exact binary value; ports implement it by formatting with the required decimals and parsing back.",
+  "Nothing is paired across probes: leg statistics are subtracted distribution by distribution."
+ ],
+ "score": {
+  "ALL_LOST_LAG_MS": 1500.0,
+  "BANDS": [
+   [
+    90,
+    "excellent"
+   ],
+   [
+    80,
+    "good"
+   ],
+   [
+    70,
+    "okay"
+   ],
+   [
+    50,
+    "fair"
+   ],
+   [
+    0,
+    "poor"
+   ]
+  ],
+  "DEGRADATION_MAX_PENALTY": 35.0,
+  "DEGRADATION_THRESHOLD_RATIO": 0.6,
+  "DISRUPTION_MAX_PENALTY": 25.0,
+  "DISRUPTION_RECOVERY_S": 300.0,
+  "DISRUPTION_TIME_WEIGHT": 0.5,
+  "DRAIN_MAX_S": 30.0,
+  "DRAIN_TOLERANCE": 1.25,
+  "INDEX_WORST_WEIGHT": 0.92,
+  "JITTER_WEIGHT": 1.5,
+  "LAG_ANCHORS": [
+   [
+    10,
+    100
+   ],
+   [
+    20,
+    95
+   ],
+   [
+    35,
+    88
+   ],
+   [
+    60,
+    78
+   ],
+   [
+    100,
+    68
+   ],
+   [
+    200,
+    50
+   ],
+   [
+    400,
+    30
+   ],
+   [
+    800,
+    10
+   ],
+   [
+    1500,
+    0
+   ]
+  ],
+  "LOSS_RTO_FLOOR_MS": 200.0,
+  "LOSS_RTT_MULTIPLIER": 3.0,
+  "LOSS_STALL_FACTOR": 5.0,
+  "MIN_SPEED_SAMPLES": 2,
+  "OUTAGE_STATES": [
+   "local-down",
+   "wan-down",
+   "tunnel-down"
+  ],
+  "PEAK_CONTRADICTION_RATIO": 2.0,
+  "PRESSURE_BUSY_MS": 10.0,
+  "PRESSURE_CONGESTED_MS": 30.0,
+  "RELIABILITY_MIN_WATCHED_S": 3600.0,
+  "RELIABILITY_WINDOW_S": 86400,
+  "SPEED_ABS_DOWN": [
+   [
+    0,
+    0
+   ],
+   [
+    5,
+    25
+   ],
+   [
+    25,
+    55
+   ],
+   [
+    50,
+    70
+   ],
+   [
+    100,
+    82
+   ],
+   [
+    200,
+    90
+   ],
+   [
+    300,
+    94
+   ],
+   [
+    500,
+    98
+   ],
+   [
+    750,
+    100
+   ]
+  ],
+  "SPEED_ABS_UP": [
+   [
+    0,
+    0
+   ],
+   [
+    2,
+    30
+   ],
+   [
+    5,
+    55
+   ],
+   [
+    10,
+    70
+   ],
+   [
+    20,
+    82
+   ],
+   [
+    50,
+    92
+   ],
+   [
+    100,
+    100
+   ]
+  ],
+  "SPEED_ANCHORS": [
+   [
+    0.0,
+    0
+   ],
+   [
+    0.1,
+    15
+   ],
+   [
+    0.25,
+    35
+   ],
+   [
+    0.5,
+    60
+   ],
+   [
+    0.7,
+    75
+   ],
+   [
+    0.85,
+    88
+   ],
+   [
+    1.0,
+    96
+   ],
+   [
+    1.15,
+    100
+   ]
+  ],
+  "SPEED_DOWN_WEIGHT": 3.0,
+  "SPEED_UP_WEIGHT": 1.0,
+  "WAN_INVERSION_TOLERANCE_MS": 1.0,
+  "notes": {
+   "ALL_LOST_LAG_MS": "inline literal in lag_ms: p75 None with loss >= 1.0 returns 1500.0, a scoring sentinel never displayed; loss < 1.0 with no p75 returns None",
+   "DEGRADATION_THRESHOLD_RATIO/DEGRADATION_MAX_PENALTY": "inline in degradation_penalty: no penalty at ratio >= 0.6, linear to 35 points at ratio 0",
+   "JITTER_WEIGHT": "inline literal in lag_ms (p75 + 1.5*jitter + loss*loss_cost_ms(p75)); verified behaviourally at generation",
+   "SPEED_DOWN_WEIGHT/SPEED_UP_WEIGHT": "inline weights 3:1 in speed_absolute and the plan basis of speed; upload weight only when up_mbps is known",
+   "index": "worst component owns INDEX_WORST_WEIGHT, the mean of the rest owns the remainder; a single component is itself; missing components are skipped, not scored",
+   "rounding": "lag_ms, lag_band, responsiveness, reliability, speed*, degradation_penalty, pressure.queue_ms round to 1 decimal; wan_from to 2; index is int(round(x)); these use Python round-half-even. drain_after_load.ms rounds upper bounds up and lower bounds down to whole milliseconds"
+  }
+ },
+ "series": {
+  "JITTER": "mean absolute difference between consecutive replies in sample order (RFC 3550 IPDV), lost samples skipped; 0.0 with fewer than two replies",
+  "LAST": "the newest reply's rtt; None when nothing replied",
+  "LOSS": "lost / total over the window; None on an empty window",
+  "MAX": "the largest reply",
+  "P50": "statistics.median over the sorted replies (mean of the two middle values on an even count)",
+  "P75_P95": "nearest_rank(sorted, p) = sorted[min(n-1, max(0, round_half_even(p*(n-1))))]",
+  "PENDING_GRACE_RULE": "interval_s * 2.5 + 1.0 (a pending probe older than this is a loss, stamped at the time it was first seen pending)",
+  "PING_INTERVAL_FLOOR_S": 0.2,
+  "STATS_DECIMALS": 2,
+  "TCP_CONNECT_TIMEOUT_S": 2.0,
+  "TCP_INTERVAL_FLOOR_S": 0.25,
+  "WINDOW_S": 1830.0,
+  "sample": "[t_seconds, rtt_ms_or_null, loaded_bool]; a two-element sample reads as idle"
+ },
+ "socket_timing": {
+  "MAX_PLAUSIBLE_RTT_MS": 10000.0,
+  "MIN_LATENCY_BYTES": 4096,
+  "QUEUE": "queue_ms = srtt - minrtt per socket; raw srtt is never a verdict",
+  "RTT_INVERSION_TOLERANCE_MS": 0.05
+ },
+ "spec_version": "1.3.5"
+}

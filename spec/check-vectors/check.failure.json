@@ -1,0 +1,80 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "words": "last check refused by the test server: too many checks from this address"
+      },
+      "input": {
+        "failure": "down:http-429"
+      },
+      "name": "the endpoint's quota: its own words"
+    },
+    {
+      "expected": {
+        "words": "last check refused by the test server"
+      },
+      "input": {
+        "failure": "down:http-503"
+      },
+      "name": "a status without its own words: any status's"
+    },
+    {
+      "expected": {
+        "words": "last check timed out"
+      },
+      "input": {
+        "failure": "up:timeout"
+      },
+      "name": "an upload that timed out"
+    },
+    {
+      "expected": {
+        "words": "last check could not find the test server"
+      },
+      "input": {
+        "failure": "down:lookup"
+      },
+      "name": "a name that did not resolve"
+    },
+    {
+      "expected": {
+        "words": "last check could not reach the test server"
+      },
+      "input": {
+        "failure": "up:connect"
+      },
+      "name": "a connection that did not open"
+    },
+    {
+      "expected": {
+        "words": "last check failed"
+      },
+      "input": {
+        "failure": "down:reset"
+      },
+      "name": "a word without its own words: other's"
+    },
+    {
+      "expected": {
+        "words": "last check failed"
+      },
+      "input": {
+        "failure": "down:other"
+      },
+      "name": "a fetch the browser gave up on: other"
+    },
+    {
+      "expected": {
+        "words": null
+      },
+      "input": {
+        "failure": "timeout"
+      },
+      "name": "not a failure: no words"
+    }
+  ],
+  "function": "check.failure",
+  "generated_by": "probe/model/tests/check_vectors.rs via tools/gen-check-vectors.sh",
+  "note": "The web check's rules for one session (design/web-check.md). Written by the Rust model and verified by it, and through the WebAssembly build by probe/wasm/tests/vectors.mjs, which answers every case through the module's one JSON entry point. Hand-built cases, each named for the rule it pins.",
+  "tolerance": 1e-9
+}

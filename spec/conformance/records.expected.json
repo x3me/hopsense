@@ -1,0 +1,650 @@
+{
+  "source": "records.ndjson",
+  "lines": [
+    {
+      "line": 1,
+      "type": "envelope",
+      "accept": true
+    },
+    {
+      "line": 2,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 3,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 4,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 5,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 6,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 7,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 8,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 9,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 10,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 11,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 12,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 13,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 14,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 15,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 16,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 17,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 18,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 19,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 20,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 21,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 22,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 23,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 24,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 25,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 26,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 27,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 28,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 29,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 30,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 31,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 32,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 33,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 34,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 35,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 36,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 37,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 38,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 39,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 40,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 41,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 42,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 43,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 44,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 45,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 46,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 47,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 48,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 49,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 50,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 51,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 52,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 53,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 54,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 55,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 56,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 57,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 58,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 59,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 60,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 61,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 62,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 63,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 64,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 65,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 66,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 67,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 68,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 69,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 70,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 71,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 72,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 73,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 74,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 75,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 76,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 77,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 78,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 79,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 80,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 81,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 82,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 83,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 84,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 85,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 86,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 87,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 88,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 89,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 90,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 91,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 92,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 93,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 94,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 95,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 96,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 97,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 98,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 99,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 100,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 101,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 102,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 103,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 104,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 105,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 106,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 107,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 108,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 109,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 110,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 111,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 112,
+      "type": "test",
+      "accept": true
+    },
+    {
+      "line": 113,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 114,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 115,
+      "type": "envelope",
+      "accept": true
+    },
+    {
+      "line": 116,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 117,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 118,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 119,
+      "type": "minute",
+      "accept": true
+    },
+    {
+      "line": 120,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 121,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 122,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 123,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 124,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 125,
+      "type": "envelope",
+      "accept": true
+    },
+    {
+      "line": 126,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 127,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 128,
+      "type": "event",
+      "accept": true
+    },
+    {
+      "line": 129,
+      "type": "event",
+      "accept": true
+    }
+  ]
+}

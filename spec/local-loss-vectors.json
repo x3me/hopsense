@@ -1,0 +1,1890 @@
+{
+  "bad": 0.03,
+  "cases": [
+    {
+      "expect": null,
+      "here": "fp-home",
+      "minutes": [],
+      "name": "nothing measured yet",
+      "now": 8640000.0
+    },
+    {
+      "expect": null,
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            10,
+            10
+          ],
+          "ts": 8639580
+        }
+      ],
+      "name": "seven minutes say nothing, however lossy",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 8,
+        "router": 0.0
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        }
+      ],
+      "name": "eight minutes are enough",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 10,
+        "router": 0.0
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a clean link",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.05,
+        "band": "bad",
+        "loss": 0.0417,
+        "minutes": 10,
+        "router": 0.0417
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            6
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a lossy Wi-Fi is red",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0083,
+        "band": "warn",
+        "loss": 0.0083,
+        "minutes": 10,
+        "router": 0.0083
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "one lost echo a minute is amber",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 10,
+        "router": 0.0333
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a router dropping only its own echoes is not a lossy link",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.05,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 10,
+        "router": 0.0
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            6
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "loss past the router alone is not the link's",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.005,
+        "band": "warn",
+        "loss": 0.005,
+        "minutes": 10,
+        "router": 0.005
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "exactly half a percent is amber",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0042,
+        "band": "ok",
+        "loss": 0.0042,
+        "minutes": 10,
+        "router": 0.0042
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "just under half a percent is fine",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.03,
+        "band": "bad",
+        "loss": 0.03,
+        "minutes": 10,
+        "router": 0.03
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "exactly three percent is red",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0292,
+        "band": "warn",
+        "loss": 0.0292,
+        "minutes": 10,
+        "router": 0.0292
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            4,
+            4
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "just under three percent is amber",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0008,
+        "band": "ok",
+        "loss": 0.0008,
+        "minutes": 10,
+        "router": 0.0008
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "the figure is rounded to four places",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0083,
+        "band": "warn",
+        "loss": 0.0083,
+        "minutes": 8,
+        "router": 0.0083
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            120,
+            3
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            120,
+            3
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            1,
+            1
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a silent router's minutes are no reading",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.025,
+        "band": "warn",
+        "loss": 0.025,
+        "minutes": 8,
+        "router": 0.025
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            3,
+            3
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a minute the paired probe did not run is no reading",
+      "now": 8640000.0
+    },
+    {
+      "expect": null,
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": null,
+          "ts": 8639400
+        }
+      ],
+      "name": "an agent without pair counts says nothing",
+      "now": 8640000.0
+    },
+    {
+      "expect": null,
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            5,
+            5
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "another network's minutes are not this one's",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 8,
+        "router": 0.0
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            60,
+            60
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-cafe",
+          "pairs": [
+            120,
+            60,
+            60
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "only this network's minutes are summed",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0,
+        "band": "ok",
+        "loss": 0.0,
+        "minutes": 10,
+        "router": 0.0
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            0,
+            0
+          ],
+          "ts": 8639400
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            60,
+            60
+          ],
+          "ts": 8639340
+        }
+      ],
+      "name": "the eleventh minute back is outside the window",
+      "now": 8640000.0
+    },
+    {
+      "expect": {
+        "anchor": 0.0167,
+        "band": "warn",
+        "loss": 0.0167,
+        "minutes": 8,
+        "router": 0.0167
+      },
+      "here": "fp-home",
+      "minutes": [
+        {
+          "network": null,
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639940
+        },
+        {
+          "network": null,
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639880
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639820
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639760
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639700
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639640
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639580
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639520
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639460
+        },
+        {
+          "network": "fp-home",
+          "pairs": [
+            120,
+            2,
+            2
+          ],
+          "ts": 8639400
+        }
+      ],
+      "name": "a minute with no network is not this network's",
+      "now": 8640000.0
+    }
+  ],
+  "min_minutes": 8,
+  "note": "The near leg's loss over the last ten minutes on this network (design/wifi-loss.md). Written by probe/core/tests/local_loss_vectors.rs; verified by the Go sink. Regenerate with tools/gen-local-loss-vectors.sh.",
+  "warn": 0.005,
+  "window_s": 600.0
+}

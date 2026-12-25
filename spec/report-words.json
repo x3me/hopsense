@@ -1,0 +1,168 @@
+{
+  "version": "1.0.0",
+  "note": "The words of a report file's summary (report-v1.md), for an ISP's support agent first and one line for the customer. Written by hand: a sentence is a product decision. The agent fills them and the reader shows them as they are. Placeholders are {name}; {noun:name} is the noun from `plurals`, singular when the figure `name` is 1 and plural otherwise. A line with `when` is used only when that condition holds; a line without one always is. Conditions: always, wifi, wired, signal_weak, signal_ok, drops, roams, band_24, drops_or_roams, outages, slow, wan, no_wan, local, isp_split, speed, apps_below, other_networks, gaps, captive, tether_part, vpn_part, blocked_part, no_edge. Placeholders: the figures of report-v1.md `summary.figures`, as window, measured, read, other, gaps, tether, vpn, captive, blocked; local_p50, local_p95, wan_p50, wan_p95, isp_p50, isp_p95, beyond_p50, beyond_p95 (ms: one decimal under 10, whole above); local_loss, internet_loss (percent, one decimal); wifi_minutes, rssi_p50 (dBm with a real minus sign), weak, fair, drops, roams, band_24; router_count, router_duration, router_times and the same for wan, isp and beyond (a duration reads 44 s, 2 min 10 s or 1 h 5 min; times are the outages' local starts and ends, 14:02–14:04, at most five then 'and N more'); checks, down, up (Mbps, whole); local_name ('Wi-Fi' on Wi-Fi, 'Home network' otherwise). An evidence line whose figures are missing is left out; at most `rules.evidence_max` evidence lines.",
+  "rules": {
+    "min_measured_minutes": 5,
+    "min_measured_share": 0.1,
+    "context_share": 0.5,
+    "outage_min_s": 60,
+    "weak_dbm": -75,
+    "fair_dbm": -67,
+    "evidence_max": 6
+  },
+  "plurals": {
+    "outage": ["outage", "outages"],
+    "time": ["time", "times"],
+    "minute": ["minute", "minutes"],
+    "check": ["check", "checks"]
+  },
+  "faults": {
+    "none": {
+      "customer": "No problem was measured with your connection in this window.",
+      "headline": "No problem was measured on this connection in the window.",
+      "evidence": ["local_latency", "wan_latency", "isp_latency", "beyond_latency", "loss", "signal_ok", "signal_weak", "speed"],
+      "check": [{ "text": "Nothing on the line is indicated for this window." }],
+      "ask": [{ "text": "If the problem comes back, save a new report right after it, with a window that covers it." }]
+    },
+    "unknown": {
+      "customer": "HopSense measured too little in this window to say anything.",
+      "headline": "Too little was measured in this window to read the connection: {read} of {window} minutes.",
+      "evidence": [],
+      "check": [],
+      "ask": [{ "text": "Leave HopSense running while the problem happens, then save a new report." }]
+    },
+    "home-wifi": {
+      "customer": "The problem was your Wi-Fi, between this computer and your router.",
+      "headline": "The problem is inside the customer's home: the Wi-Fi between the computer and the router.",
+      "evidence": ["local_latency", "signal_weak", "signal_ok", "drops", "roams", "band_24", "outages_router", "apps_below", "wan_latency"],
+      "check": [
+        { "text": "Nothing on the line is indicated: past the router the connection held, {wan_p95} ms at the 95th percentile and {internet_loss}% loss.", "when": "wan" },
+        { "text": "Nothing on the line is indicated by this report.", "when": "no_wan" }
+      ],
+      "ask": [
+        { "text": "Move the computer closer to the router, or the router to a more open, central spot away from walls and appliances.", "when": "signal_weak" },
+        { "text": "If the router offers 5 GHz, connect to it: 2.4 GHz is slower and more crowded.", "when": "band_24" },
+        { "text": "The Wi-Fi dropped or moved between access points: check where the mesh nodes or extenders are, or stay on one access point.", "when": "drops_or_roams" },
+        { "text": "Restart the router, and check how many devices were using the Wi-Fi at the time.", "when": "always" }
+      ]
+    },
+    "home-network": {
+      "customer": "The problem was your home network, between this computer and your router.",
+      "headline": "The problem is inside the customer's home network, between the computer and the router.",
+      "evidence": ["local_latency", "outages_router", "apps_below", "wan_latency", "loss"],
+      "check": [
+        { "text": "Nothing on the line is indicated: past the router the connection held, {wan_p95} ms at the 95th percentile and {internet_loss}% loss.", "when": "wan" },
+        { "text": "Nothing on the line is indicated by this report.", "when": "no_wan" }
+      ],
+      "ask": [
+        { "text": "Check the cable and any switch or powerline adapter between the computer and the router; try another port or cable." },
+        { "text": "Restart the router." }
+      ]
+    },
+    "router": {
+      "customer": "Your router stopped answering {router_count} {time:router_count}, for {router_duration} in total.",
+      "headline": "The customer's router stopped answering: {router_count} {outage:router_count}, {router_duration} in total ({router_times}).",
+      "evidence": ["outages_router", "signal_weak", "signal_ok", "local_latency", "wan_latency"],
+      "check": [{ "text": "The line and the ONT at {router_times}: a power cut or a router restart takes the line down too; a router that hung does not." }],
+      "ask": [
+        { "text": "Is the router on a steady power supply, and did anyone restart it at {router_times}?" },
+        { "text": "If it happens often, the router may be failing or overheating: update its firmware or replace it." }
+      ]
+    },
+    "past-router": {
+      "customer": "The problem was past your router: the internet connection itself.",
+      "headline": "The problem is past the customer's router: the router answered but nothing beyond it did, {wan_count} {time:wan_count}, {wan_duration} in total ({wan_times}).",
+      "headline_slow": "The delay is past the customer's router: {wan_p95} ms at the 95th percentile past the router, against {local_p95} ms inside the home.",
+      "evidence": ["outages_wan", "wan_latency", "loss", "local_latency", "apps_below"],
+      "check": [
+        { "text": "The subscriber's line, ONT and session at {wan_times}: drops, re-authentications, line errors.", "when": "outages" },
+        { "text": "Whether others on the same port, OLT or BNG were affected at those times.", "when": "outages" },
+        { "text": "Congestion or loss on the access network and its uplinks during the window.", "when": "slow" }
+      ],
+      "ask": [
+        { "text": "Nothing to change at home: the router answered throughout.", "when": "outages" },
+        { "text": "Nothing to change at home: the connection inside it held.", "when": "slow" }
+      ]
+    },
+    "isp": {
+      "customer": "The problem was in your ISP's network.",
+      "headline": "The problem is in the ISP's network, between the customer's router and the ISP's edge: {isp_count} {outage:isp_count}, {isp_duration} in total ({isp_times}).",
+      "headline_slow": "The delay is in the ISP's network, between the customer's router and the ISP's edge: {isp_p95} ms at the 95th percentile.",
+      "evidence": ["outages_isp", "isp_latency", "beyond_latency", "local_latency", "apps_below"],
+      "check": [
+        { "text": "The subscriber's line, ONT and session at {isp_times}.", "when": "outages" },
+        { "text": "The access network between the subscriber and the edge: port, OLT and BNG at those times.", "when": "outages" },
+        { "text": "Congestion or loss between the subscriber and the edge during the window.", "when": "slow" }
+      ],
+      "ask": [{ "text": "Nothing to change at home: the router and the connection inside the home held." }]
+    },
+    "beyond-isp": {
+      "customer": "The problem was on the internet beyond your ISP's network.",
+      "headline": "The problem is past the ISP's edge, on the internet beyond it: {beyond_count} {outage:beyond_count}, {beyond_duration} in total ({beyond_times}). The home and the ISP's access network held.",
+      "headline_slow": "The delay is past the ISP's edge: {beyond_p95} ms at the 95th percentile beyond it, with the access network at {isp_p95} ms.",
+      "evidence": ["outages_beyond", "beyond_latency", "isp_latency", "local_latency", "apps_below"],
+      "check": [
+        { "text": "Upstream and peering paths at {beyond_times}.", "when": "outages" },
+        { "text": "Upstream and peering paths during the window.", "when": "slow" }
+      ],
+      "ask": [{ "text": "Nothing to change at home." }]
+    },
+    "spread": {
+      "customer": "Your connection was slow, but no single part of it stood out.",
+      "headline": "The connection was slow, but no single part of the path held enough of the delay to name: {local_p95} ms inside the home and {wan_p95} ms past the router, at the 95th percentile.",
+      "evidence": ["apps_below", "local_latency", "wan_latency", "signal_weak", "loss"],
+      "check": [{ "text": "Nothing specific on the line: this report cannot place the delay." }],
+      "ask": [{ "text": "Save a report while the problem is happening, or over a longer window, so it shows where the delay is." }]
+    },
+    "phone": {
+      "customer": "This was measured through a phone's hotspot: the phone's mobile connection, not your home line.",
+      "headline": "Measured through a phone's hotspot for {tether} of {read} minutes: the mobile network, not a fixed line. Nothing here is the fixed line's.",
+      "evidence": ["wan_latency", "loss", "speed"],
+      "check": [],
+      "ask": [{ "text": "To report the home line, save a report while connected to the home router." }]
+    },
+    "tunnel": {
+      "customer": "This was measured through a VPN, so it shows the VPN's path, not your line.",
+      "headline": "Measured through a VPN for {vpn} of {read} minutes: the VPN's path, not the line. The ISP cannot be judged from these minutes.",
+      "evidence": ["local_latency", "wan_latency", "loss"],
+      "check": [],
+      "ask": [{ "text": "Save a new report with the VPN switched off." }]
+    },
+    "machine": {
+      "customer": "This computer stopped HopSense from checking your router, so the report can't tell your home from your ISP.",
+      "headline": "The computer refused HopSense's probe to its router for {blocked} of {read} minutes (a firewall or a permission on the machine): the home and the ISP cannot be told apart.",
+      "evidence": ["loss", "speed"],
+      "check": [],
+      "ask": [{ "text": "On a Mac, allow HopSense in System Settings › Privacy & Security › Local Network; on Windows or Linux, allow it in the firewall. Then save a new report." }]
+    }
+  },
+  "evidence": {
+    "local_latency": { "text": "{local_name}, computer to router: {local_p50} ms typical, {local_p95} ms at the 95th percentile (under 15 ms is healthy).", "when": "local" },
+    "wan_latency": { "text": "Past the router: {wan_p50} ms typical, {wan_p95} ms at the 95th percentile.", "when": "wan" },
+    "isp_latency": { "text": "Router to the ISP's edge: {isp_p50} ms typical, {isp_p95} ms at the 95th percentile.", "when": "isp_split" },
+    "beyond_latency": { "text": "Past the ISP's edge: {beyond_p50} ms typical, {beyond_p95} ms at the 95th percentile.", "when": "isp_split" },
+    "loss": { "text": "Packet loss: {local_loss}% to the router, {internet_loss}% to the internet.", "when": "always" },
+    "signal_weak": { "text": "The Wi-Fi signal was weak (below −75 dBm) for {weak} of {wifi_minutes} minutes; typically {rssi_p50} dBm.", "when": "signal_weak" },
+    "signal_ok": { "text": "The Wi-Fi signal was never weak; typically {rssi_p50} dBm.", "when": "signal_ok" },
+    "drops": { "text": "The Wi-Fi dropped {drops} {time:drops}.", "when": "drops" },
+    "roams": { "text": "The computer moved between Wi-Fi access points {roams} {time:roams}.", "when": "roams" },
+    "band_24": { "text": "On 2.4 GHz for {band_24} of {wifi_minutes} minutes.", "when": "band_24" },
+    "outages_router": { "text": "Router outages: {router_count}, {router_duration} in total ({router_times}).", "when": "always" },
+    "outages_wan": { "text": "Outages past the router: {wan_count}, {wan_duration} in total ({wan_times}).", "when": "always" },
+    "outages_isp": { "text": "Outages between the router and the ISP's edge: {isp_count}, {isp_duration} in total ({isp_times}).", "when": "always" },
+    "outages_beyond": { "text": "Outages past the ISP's edge: {beyond_count}, {beyond_duration} in total ({beyond_times}).", "when": "always" },
+    "apps_below": { "text": "{app_sentence}.", "when": "apps_below" },
+    "speed": { "text": "Speed: {down} Mbps down and {up} Mbps up over {checks} {check:checks}.", "when": "speed" }
+  },
+  "evidence_note": "An `outages_*` line is used only when that leg had an outage in the window. `apps_below` is one line per per-app verdict below good, most severe first, each the verdict's own `sentence` (apps.json) prefixed with the profile's name and a colon.",
+  "caveats": {
+    "gaps": { "text": "{gaps} of {window} minutes were not measured: the computer was asleep, off or not running HopSense.", "when": "gaps" },
+    "other_networks": { "text": "{other} of {measured} measured minutes were on other networks and are not read here.", "when": "other_networks" },
+    "no_edge": { "text": "Without an ISP-edge target, everything past the router is one leg: the ISP's network and the internet together.", "when": "no_edge" },
+    "captive": { "text": "{captive} {minute:captive} were behind a sign-in page.", "when": "captive" },
+    "tether_part": { "text": "{tether} {minute:tether} were through a phone's hotspot.", "when": "tether_part" },
+    "vpn_part": { "text": "{vpn} {minute:vpn} were through a VPN.", "when": "vpn_part" },
+    "blocked_part": { "text": "For {blocked} {minute:blocked} the computer refused the probe to its router.", "when": "blocked_part" }
+  },
+  "caveats_note": "In this order. `no_edge` holds when the fault or a figure speaks of past the router without an ISP-edge split; the `_part` caveats when those minutes are some of the read ones but did not decide the fault."
+}

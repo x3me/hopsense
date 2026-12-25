@@ -1,0 +1,31 @@
+{
+  "version": "1.1.0",
+  "note": "HopSense's look: the colours, type and radii every surface reads (design/web-check.md, decision 1). The colours are the app's, its panel's and its tray's, which are canonical, but for four the app lacks: `surface` and `surface-2`, dark as the website draws them and light by this file's own choice; `ok-strong`, added for words on the primary at 4.5:1 (WCAG AA) in light and `ok` itself in dark; and `warn-strong`, added 2026-10-02 for amber words at the same 4.5:1 in light (`warn` itself is 3.35:1, under AA) and `warn` itself in dark. The light amber (`warn`) also changed that day, from a brown (`#ac7a15`) to `#d97706` as picked from a swatch, then darkened about 3% toward black to `#d37406` so the tray's 16px mark keeps 3:1 on a light menu bar (`#d97706` was 2.95:1 there, under the WCAG 1.4.11 floor, though 3.19:1 on white); the same amber-orange to the eye either way. The fonts and the card radius are the website's stacks and card radius. tools/gen-look.mjs writes look.css from this file. Roles, not hues: `ok` is the verdict's good, not 'green'.",
+  "colors": {
+    "ok":        {"dark": "#9ece6a", "light": "#3d8b55", "means": "a good verdict; the ring's green"},
+    "ok-strong": {"dark": "#9ece6a", "light": "#327446", "means": "ok where words sit on it or are drawn in it, at 4.5:1 (WCAG AA) against the ground either way: the primary action, good words; the light value is ok mixed 88 % with black in OKLab, the dark one ok itself"},
+    "warn":      {"dark": "#e0af68", "light": "#d37406", "means": "worth a look; a fill, mark, line, strip or dot, at 3:1 against the ground (including the tray's own 16px mark on a light menu bar)"},
+    "warn-strong": {"dark": "#e0af68", "light": "#b45309", "means": "warn where small words are drawn in it, at 4.5:1 (WCAG AA) against the ground in light (5.0:1 on white); the dark value is warn itself"},
+    "bad":       {"dark": "#f7768e", "light": "#b1433b", "means": "a bad verdict"},
+    "beyond":    {"dark": "#7aa2f7", "light": "#2f6ab8", "means": "the leg past the router"},
+    "vpn":       {"dark": "#bb9af7", "light": "#7c4dbd", "means": "through a VPN"},
+    "none":      {"dark": "#6f7787", "light": "#8a919c", "means": "not measured"},
+    "ground":    {"dark": "#16181f", "light": "#ffffff", "means": "the page"},
+    "surface":   {"dark": "#191d27", "light": "#f6f7f9", "means": "a card on the page"},
+    "surface-2": {"dark": "#202533", "light": "#eef0f4", "means": "a card on a card"},
+    "line":      {"dark": "#2a2f3a", "light": "#dde1e8", "means": "borders and rules"},
+    "rail":      {"dark": "#3b414d", "light": "#c6ccd6", "means": "tracks a figure runs along"},
+    "ink":       {"dark": "#e5e8ef", "light": "#14171e", "means": "text"},
+    "ink-2":     {"dark": "#b9c0cd", "light": "#3d4652", "means": "secondary text"},
+    "ink-3":     {"dark": "#8b93a2", "light": "#5c6673", "means": "muted text"},
+    "ink-4":     {"dark": "#6f7787", "light": "#7b8492", "means": "the faintest text"},
+    "hover":     {"dark": "#1e2129", "light": "#f1f3f6", "means": "a hovered row"},
+    "track":     {"dark": "#232833", "light": "#e9ecf1", "means": "an empty gauge"},
+    "tray-idle": {"dark": "#9a9aa0", "light": "#5c6673", "means": "the tray mark with no score"}
+  },
+  "fonts": {
+    "sans": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "mono": "\"JetBrains Mono\", \"Cascadia Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+  },
+  "radius": {"control": "6px", "menu": "8px", "card": "16px", "window": "10px"}
+}

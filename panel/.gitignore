@@ -1,0 +1,9 @@
+# The webview bundle is built from `web/`, and the fixtures the preview
+# page renders are written into it by `hopsense-panel --print-view`.
+web/node_modules/
+web/tsconfig.tsbuildinfo
+# Tauri regenerates these from `tauri.conf.json` on every build.
+gen/
+
+web/test-results/
+web/playwright-report/

@@ -1,0 +1,56 @@
+# The panel is its own workspace on purpose.
+#
+# `probe/Cargo.toml` lists `core` and `agent` as its members, so a plain
+# `cargo build` at the workspace root builds those two and nothing else.
+# The panel drags in Tauri, wry and a webview toolkit, which has no
+# business in the agent's build or in the agent's `Cargo.lock`; declaring
+# `[workspace]` here makes this directory a root of its own, and the
+# parent leaves it alone. `hopsense-core` is still the same source, by
+# path, so there is one model.
+[workspace]
+
+[package]
+name = "hopsense-panel"
+description = "The HopSense panel: the whole model at a glance, read from this machine's own state"
+version = "0.1.95"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/x3me/hopsense"
+rust-version = "1.85"
+
+[[bin]]
+name = "hopsense-panel"
+path = "src/main.rs"
+
+[dependencies]
+hopsense-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+env_logger = "0.11"
+dirs = "6"
+# Handing a dashboard URL to the browser. Only explicit support sending
+# uses the shared core client; measurement views remain local.
+open = "5"
+# `macos-private-api`: a transparent window, so the popover material shows
+# through on macOS (2026-09-15). It keeps the app out of the Mac App Store,
+# which HopSense does not ship through.
+tauri = { version = "2", features = ["macos-private-api"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Asking the desktop portal to open the dashboard, so the browser starts
+# outside the agent's systemd unit (`hopsense_core::browser`, 2026-10-08).
+# Already in the build through GTK, at this version; no new crate.
+gio = "0.18"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

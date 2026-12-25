@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "note": "Why a speed check has no figure, as a person reads it (2026-09-25, design/speed-check.md). The key is the record's `failure` after its `down:` or `up:`; `http` stands for any status without its own key, and `other` for any word without one. The panel and the device page say the words under a Speed that has no figure, when the newest check failed and is recent enough to count.",
+  "words": {
+    "http-429": "last check refused by the test server: too many checks from this address",
+    "http": "last check refused by the test server",
+    "timeout": "last check timed out",
+    "lookup": "last check could not find the test server",
+    "connect": "last check could not reach the test server",
+    "other": "last check failed"
+  }
+}

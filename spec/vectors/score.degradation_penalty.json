@@ -1,0 +1,142 @@
+{
+ "cases": [
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": 300,
+    "down_mbps": 200
+   },
+   "name": "ordinary variance"
+  },
+  {
+   "expected": 23.3,
+   "input": {
+    "baseline_down": 300,
+    "down_mbps": 60
+   },
+   "name": "real drop"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": null,
+    "down_mbps": 60
+   },
+   "name": "no baseline"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": 0,
+    "down_mbps": 60
+   },
+   "name": "baseline zero"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": 300,
+    "down_mbps": null
+   },
+   "name": "down None"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": 100.0,
+    "down_mbps": 60.0
+   },
+   "name": "at the threshold"
+  },
+  {
+   "expected": 0.1,
+   "input": {
+    "baseline_down": 100.0,
+    "down_mbps": 59.9
+   },
+   "name": "just under the threshold"
+  },
+  {
+   "expected": 35.0,
+   "input": {
+    "baseline_down": 100.0,
+    "down_mbps": 0.0
+   },
+   "name": "zero download"
+  },
+  {
+   "expected": 0.0,
+   "input": {
+    "baseline_down": 300,
+    "down_mbps": 400
+   },
+   "name": "faster than baseline"
+  },
+  {
+   "expected": 5.8,
+   "input": {
+    "baseline_down": 100.0,
+    "down_mbps": 50.0
+   },
+   "name": "half"
+  }
+ ],
+ "function": "score.degradation_penalty",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

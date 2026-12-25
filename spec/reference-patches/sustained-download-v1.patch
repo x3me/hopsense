@@ -1,0 +1,60 @@
+diff --git a/nexthopd/speedtest.py b/nexthopd/speedtest.py
+index 21c4a90..87b8493 100644
+--- a/nexthopd/speedtest.py
++++ b/nexthopd/speedtest.py
+@@ -177,11 +177,51 @@ def _parallel_download(url: str, streams: int, timeout: float):
+     return (total_mbps if any_ok else None), total_bytes
+ 
+ 
+-def content_test(down_bytes: int = 12_000_000, up_bytes: int = 2_000_000,
+-                 streams: int = 4) -> dict:
+-    """The scheduled check: ~14 MB total, a handful of seconds."""
++# Each stream aims for about this much time actually carrying bytes: long
++# enough that TCP's ramp-up is a small share of what is timed, short enough
++# that the check stays something nobody notices. A fixed size cannot serve
++# both ends of the range it has to: twelve MB is a quarter of a second on a
++# fast line and nine seconds of a saturated link on a 10 Mbps one, so the
++# users least able to spare it were paying the most for it, hourly.
++CONTENT_TARGET_S = 1.5
++# A stream never goes below this, so a hint that came in low cannot shrink
++# the next transfer into a degenerate one.
++CONTENT_STREAM_FLOOR = 500_000
++# And never above this, which is what bounds the hourly data budget. Only a
++# fast line reaches either cap; everything slower asks for less and gets it.
++# The cap is also what keeps a single request answerable: __down holds its
++# quota per source address and refuses the largest request first, which
++# behind carrier-grade NAT a household meets without doing anything unusual.
++CONTENT_DOWN_STREAM_CAP = 8_000_000
++CONTENT_UP_STREAM_CAP = 2_000_000
++
++
++def content_stream_bytes(hint_mbps, streams: int, cap: int,
++                         target_s: float = None) -> int:
++    """Bytes for one stream: about CONTENT_TARGET_S of payload at the rate
++    this line last showed, bounded both ways.
++
++    With no hint - the first check on a network - the cap is what it sends,
++    because there is nothing yet to size against and one honest measurement
++    is what produces the hint for every check after it.
++    """
++    target = CONTENT_TARGET_S if target_s is None else target_s
++    if not hint_mbps or hint_mbps <= 0 or target <= 0:
++        return cap
++    per_stream_mbps = float(hint_mbps) / max(1, streams)
++    want = int(per_stream_mbps / 8 * target * 1e6)
++    return max(CONTENT_STREAM_FLOOR, min(cap, want))
++
++
++def content_test(down_hint_mbps=None, up_hint_mbps=None,
++                 streams: int = 4, target_s: float = None) -> dict:
++    """The scheduled check, sized by time rather than by a fixed number of
++    bytes."""
+     started = time.time()
+-    per_stream = max(1_000_000, down_bytes // streams)
++    per_stream = content_stream_bytes(down_hint_mbps, streams,
++                                      CONTENT_DOWN_STREAM_CAP, target_s)
++    up_bytes = content_stream_bytes(up_hint_mbps, 1,
++                                    CONTENT_UP_STREAM_CAP, target_s)
+     down_mbps, down_n = _parallel_download(
+         CLOUDFLARE_DOWN.format(n=per_stream), streams, timeout=30)
+     up_mbps, up_n = _curl_timed_upload(CLOUDFLARE_UP, up_bytes, timeout=30)

@@ -1,0 +1,50 @@
+What this program does, and what it sends
+
+This program measures the quality of this computer's internet connection in
+the background: how quickly your Wi-Fi router answers, how quickly your
+provider's network answers, and how quickly the internet beyond it answers,
+two small probes a second. When your provider turns them on, it also times
+a name lookup every few seconds and one small web request a minute. Once an
+hour it measures speed with a transfer of meaningless data sized to your
+line: about 2 MB down and 5 MB up on a slow connection, at most 32 MB down
+and 20 MB up on a fast one (never on a metered or phone-shared connection).
+
+What is sent to your provider's server, once a minute, after you enrol:
+  - latency, jitter and packet loss per leg, as summaries
+  - Wi-Fi signal strength, band, width and link rates (never the network name)
+  - whether the link was busy, and how much data this computer moved
+  - outages and interruptions, with their start and duration
+  - the hourly speed figure
+  - whether a VPN carried the measurements, with the name Windows gives the
+    VPN's network adapter (which can be the VPN service's name), and whether
+    the connection was a phone hotspot or metered
+  - an opaque fingerprint of the network you were on, so a cafe's Wi-Fi is
+    never counted as your home line
+
+Two addresses it does send, because a support desk cannot help without
+them: your router's address on your own home network (the one printed on
+the router, such as 192.168.1.1), and the public address your connection
+appears from, which your provider assigned you and already knows.
+
+What is never sent:
+  - the name of your Wi-Fi network, or any address or hostname you connect to
+  - which applications you use, what you browse, or anything from your traffic
+  - your name, account or phone number: your provider gave the server an
+    opaque reference for this device, and only your provider can resolve it
+
+Where it goes: only to the server named by the enrolment code you enter,
+over an encrypted connection, signed by a key that never leaves this
+computer. Nothing is sent before you enrol; until then the program keeps
+seven days of history on this computer only.
+
+How to stop it: the tray icon offers "Pause 1 h" and "Quit". To remove it
+completely, uninstall it from Windows Settings, under Apps; the uninstaller
+offers to delete the local history as well.
+
+This program is open source. The exact list of every destination it can
+contact is published with its source code (EGRESS.md), and the source is the
+authority on everything above.
+
+Getting help: open the panel from the tray icon and choose "Report a
+problem". You read the whole report before anything leaves this computer,
+and it goes only to your provider's server, or to a file you save.

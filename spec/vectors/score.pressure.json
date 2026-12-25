@@ -1,0 +1,257 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "queue_ms": 5.1,
+    "source": "sockets",
+    "state": "clear"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 5.1
+   },
+   "name": "clear"
+  },
+  {
+   "expected": {
+    "queue_ms": 18.4,
+    "source": "sockets",
+    "state": "busy"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 18.4
+   },
+   "name": "busy"
+  },
+  {
+   "expected": {
+    "queue_ms": 64.0,
+    "source": "sockets",
+    "state": "congested"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 64.0
+   },
+   "name": "congested"
+  },
+  {
+   "expected": {
+    "queue_ms": 3.0,
+    "source": "sockets",
+    "state": "clear"
+   },
+   "input": {
+    "idle_ms": 10.0,
+    "loaded_ms": 99.0,
+    "socket_queue_ms": 3.0
+   },
+   "name": "sockets beat probes"
+  },
+  {
+   "expected": {
+    "queue_ms": 36.0,
+    "source": "probes",
+    "state": "congested"
+   },
+   "input": {
+    "idle_ms": 12.0,
+    "loaded_ms": 48.0,
+    "socket_queue_ms": null
+   },
+   "name": "probes fallback"
+  },
+  {
+   "expected": {
+    "queue_ms": null,
+    "source": null,
+    "state": null
+   },
+   "input": {
+    "idle_ms": 12.0,
+    "loaded_ms": 10.0,
+    "socket_queue_ms": null
+   },
+   "name": "backwards difference withheld"
+  },
+  {
+   "expected": {
+    "queue_ms": null,
+    "source": null,
+    "state": null
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": null
+   },
+   "name": "nothing"
+  },
+  {
+   "expected": {
+    "queue_ms": null,
+    "source": null,
+    "state": null
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": 50.0,
+    "socket_queue_ms": null
+   },
+   "name": "loaded only"
+  },
+  {
+   "expected": {
+    "queue_ms": 36.0,
+    "source": "probes",
+    "state": "congested"
+   },
+   "input": {
+    "idle_ms": 12.0,
+    "loaded_ms": 48.0,
+    "socket_queue_ms": -1.0
+   },
+   "name": "negative socket queue falls through to probes"
+  },
+  {
+   "expected": {
+    "queue_ms": 0.0,
+    "source": "sockets",
+    "state": "clear"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 0.0
+   },
+   "name": "socket queue zero is clear"
+  },
+  {
+   "expected": {
+    "queue_ms": 10.0,
+    "source": "sockets",
+    "state": "busy"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 10.0
+   },
+   "name": "exactly busy"
+  },
+  {
+   "expected": {
+    "queue_ms": 30.0,
+    "source": "sockets",
+    "state": "congested"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 30.0
+   },
+   "name": "exactly congested"
+  },
+  {
+   "expected": {
+    "queue_ms": 0.0,
+    "source": "probes",
+    "state": "clear"
+   },
+   "input": {
+    "idle_ms": 12.0,
+    "loaded_ms": 12.0,
+    "socket_queue_ms": null
+   },
+   "name": "equal loaded and idle is clear"
+  },
+  {
+   "expected": {
+    "queue_ms": 12.2,
+    "source": "sockets",
+    "state": "busy"
+   },
+   "input": {
+    "idle_ms": null,
+    "loaded_ms": null,
+    "socket_queue_ms": 12.25
+   },
+   "name": "queue rounds to a tenth (12.25 -> 12.2)"
+  },
+  {
+   "expected": {
+    "queue_ms": 20.1,
+    "source": "probes",
+    "state": "busy"
+   },
+   "input": {
+    "idle_ms": 10.0,
+    "loaded_ms": 30.05,
+    "socket_queue_ms": null
+   },
+   "name": "probe difference rounds from the exact binary value (30.05 - 10 is above the half -> 20.1)"
+  }
+ ],
+ "function": "score.pressure",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

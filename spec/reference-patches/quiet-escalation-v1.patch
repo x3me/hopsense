@@ -1,0 +1,49 @@
+diff --git a/nexthopd/daemon.py b/nexthopd/daemon.py
+index 7ca2e00..df9e67e 100644
+--- a/nexthopd/daemon.py
++++ b/nexthopd/daemon.py
+@@ -602,6 +602,10 @@ class LegArbiter:
+         self.kind = None          # QUIET_KIND | "outage" while down
+         self._notify_at = None    # when the alarm becomes due
+         self._notified = False    # whether it actually fired
++        # When nothing beyond the leg was last judged to answer, so a quiet
++        # leg escalates to an outage only after as long a silence as it
++        # takes to declare one in the first place (HopSense, 2026-09-23).
++        self._beyond_silent_since = None
+ 
+     @property
+     def real_outage(self) -> bool:
+@@ -624,6 +628,10 @@ class LegArbiter:
+         self._notified = False
+ 
+     def tick(self, now, beyond_ok: bool):
++        if beyond_ok:
++            self._beyond_silent_since = None
++        elif self._beyond_silent_since is None:
++            self._beyond_silent_since = now
+         if self.kind == "outage" and beyond_ok:
+             # The reverse move: something beyond this leg answered, so the
+             # outage ends here — its end is observed, this is the second
+@@ -640,8 +648,20 @@ class LegArbiter:
+             self._notified = False
+             return
+         if self.kind == self.QUIET_KIND and not beyond_ok:
+-            self.store.close_event(self.event_id, int(now))
+-            self.down(now, False)
++            # Escalate only once beyond has been silent for OUTAGE_AFTER_S,
++            # the bar for declaring an outage at all. With the router
++            # refusing pings and something beyond answering every few
++            # seconds, `beyond_ok` flickers with the liveness window, and
++            # escalating on the first false tick flipped quiet and outage
++            # back and forth, opening a new event row on every flip. Once
++            # confirmed, the quiet row ends and the outage begins where the
++            # silence began: the row carries the onset, not the tick that
++            # crossed the threshold.
++            since = self._beyond_silent_since
++            if now - since < OUTAGE_AFTER_S:
++                return
++            self.store.close_event(self.event_id, int(since))
++            self.down(now, False, since=since)
+             return
+         if (self.kind == "outage" and not self._notified
+                 and self._notify_at is not None and now >= self._notify_at):

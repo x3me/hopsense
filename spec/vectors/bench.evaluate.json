@@ -1,0 +1,4474 @@
+{
+ "cases": [
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "first two start seated; a no-op evaluation",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {}
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "dead seat is replaced immediately",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 25,
+        "p95": 35
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "no churn during a full outage",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "challenger needs two consecutive clear wins",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a win streak broken starts over",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 19,
+        "p95": 24
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1600.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "flapping instrument is quarantined and cannot be promoted over a corpse",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-b",
+      "now": 1000.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-b",
+      "now": 1060.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2920.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-b",
+      "now": 1120.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2980.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-b",
+      "now": 1180.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2980.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1240.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 5,
+        "p95": 6
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "re-ranking is rate limited: a second evaluation inside RESELECT_EVERY_S only replaces corpses",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1060.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 100,
+        "p95": 160
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1120.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 24
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 90,
+        "p95": 150
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a seat with too few samples cannot be judged and is not replaced",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "icmp-a",
+        false
+       ],
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 3,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 2,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 5,
+        "p95": 6
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 3,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 2,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 5,
+        "p95": 6
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "quarantine expires after QUARANTINE_S",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-b",
+      "now": 1000.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-b",
+      "now": 1060.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2920.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-b",
+      "now": 1120.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-b",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2980.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-b",
+      "now": 1180.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2980.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2979.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 5,
+        "p95": 6
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 2980.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2981.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 20.0,
+        "p95": 30.0
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 5,
+        "p95": 6
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a standby's lucky small sample does not unseat a steady seat",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 40,
+        "p50": 12,
+        "p95": 16
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 30,
+        "p50": 11,
+        "p95": 12
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 40,
+        "p50": 12,
+        "p95": 16
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 30,
+        "p50": 11,
+        "p95": 12
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a lossy seat is still replaced by a clean standby",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.02,
+        "max": 40,
+        "p50": 12,
+        "p95": 16
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 25,
+        "p50": 13,
+        "p95": 16
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.02,
+        "max": 40,
+        "p50": 12,
+        "p95": 16
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 25,
+        "p50": 13,
+        "p95": 16
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a seat that slows down is replaced as fast as before",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 40,
+        "p50": 25,
+        "p95": 31
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 14,
+        "p50": 5,
+        "p95": 11
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 40,
+        "p50": 25,
+        "p95": 31
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 14,
+        "p50": 5,
+        "p95": 11
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a seat that turns jittery is still replaced",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 90,
+        "p50": 10,
+        "p95": 60
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 25,
+        "p50": 10,
+        "p95": 16
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 20,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "max": 90,
+        "p50": 10,
+        "p95": 60
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 60,
+        "p50": 30,
+        "p95": 40
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.0,
+        "max": 25,
+        "p50": 10,
+        "p95": 16
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "a quarantined seat defends without the margin",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-a",
+      "now": 1000.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-a",
+      "now": 1060.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 2920.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": false,
+      "key": "tcp-a",
+      "now": 1120.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 2980.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "active": true,
+      "key": "tcp-a",
+      "now": 1180.0,
+      "op": "seat"
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [
+       "tcp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 2980.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1240.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 28
+       },
+       "tcp-b": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       },
+       "tcp-c": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 26.4
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "tcp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 3340.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1540.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 10,
+        "p95": 12
+       },
+       "tcp-a": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 28
+       },
+       "tcp-b": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 40,
+        "p95": 60
+       },
+       "tcp-c": {
+        "count": 300,
+        "loss": 0.0,
+        "p50": 20,
+        "p95": 26.4
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "init": {
+    "pool": [
+     [
+      "icmp-a",
+      "icmp",
+      "1.1.1.1"
+     ],
+     [
+      "tcp-a",
+      "tcp",
+      "1.1.1.1:443"
+     ],
+     [
+      "tcp-b",
+      "tcp",
+      "cf:443"
+     ],
+     [
+      "tcp-c",
+      "tcp",
+      "google:443"
+     ]
+    ]
+   },
+   "name": "seeded 40-minute run with drifting instruments",
+   "steps": [
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1000.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 14.35,
+        "p95": 34.37
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 30.3,
+        "p95": 34.28
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 13.13,
+        "p95": 17.43
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1060.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 13.38,
+        "p95": 50.16
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 32.77,
+        "p95": 91.36
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 11.74,
+        "p95": 44.53
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 34.3,
+        "p95": 48.4
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1120.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 22.03,
+        "p95": 56.55
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 35.52,
+        "p95": 54.87
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 5.69,
+        "p95": 29.27
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 36.85,
+        "p95": 53.09
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1180.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 22.71,
+        "p95": 44.12
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 34.86,
+        "p95": 94.26
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 9.59,
+        "p95": 69.0
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 27.72,
+        "p95": 83.91
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1240.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 20.58,
+        "p95": 26.84
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 33.72,
+        "p95": 75.09
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 11.19,
+        "p95": 16.37
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 40.57,
+        "p95": 98.24
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1300.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 20.23,
+        "p95": 57.9
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 32.72,
+        "p95": 67.13
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 13.05,
+        "p95": 53.26
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 34.16,
+        "p95": 48.75
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1360.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 22.23,
+        "p95": 81.63
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 34.82,
+        "p95": 39.22
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 13.9,
+        "p95": 16.53
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 32.47,
+        "p95": 55.91
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1420.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 19.7,
+        "p95": 44.0
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 34.1,
+        "p95": 40.93
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 11.41,
+        "p95": 28.42
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 27.8,
+        "p95": 51.66
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1480.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 16.48,
+        "p95": 34.85
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 31.67,
+        "p95": 79.14
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 3.91,
+        "p95": 17.86
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0,
+        "p50": 31.6,
+        "p95": 39.7
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-a"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 1
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1540.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 15.11,
+        "p95": 73.15
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 30.24,
+        "p95": 44.87
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 12.0,
+        "p95": 29.83
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 23.45,
+        "p95": 30.23
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "icmp-a",
+        false
+       ],
+       [
+        "tcp-c",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1600.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 23.38,
+        "p95": 54.67
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 30.96,
+        "p95": 43.6
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 5.03,
+        "p95": 24.18
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 39.81,
+        "p95": 48.92
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1660.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 20.68,
+        "p95": 75.83
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 29.07,
+        "p95": 72.1
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 12.6,
+        "p95": 25.28
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0,
+        "p50": 29.4,
+        "p95": 73.56
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1720.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 15.04,
+        "p95": 57.49
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 30.89,
+        "p95": 53.02
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 12.7,
+        "p95": 64.1
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 32.26,
+        "p95": 83.16
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1780.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 32.13,
+        "p95": 43.52
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 9.11,
+        "p95": 24.61
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 33.36,
+        "p95": 63.55
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1840.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 20.59,
+        "p95": 35.18
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 30.06,
+        "p95": 69.31
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 8.34,
+        "p95": 51.49
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 30.15,
+        "p95": 74.05
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1900.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 18.09,
+        "p95": 23.32
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 33.9,
+        "p95": 35.89
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 8.66,
+        "p95": 58.11
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 32.16,
+        "p95": 90.37
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 1960.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 28.08,
+        "p95": 44.56
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 32.76,
+        "p95": 83.89
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 11.14,
+        "p95": 23.28
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 29.61,
+        "p95": 36.0
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2020.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 17.59,
+        "p95": 34.93
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 26.71,
+        "p95": 79.76
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0,
+        "p50": 9.73,
+        "p95": 17.79
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 26.97,
+        "p95": 49.64
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2080.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 20.86,
+        "p95": 60.1
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 34.39,
+        "p95": 82.66
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 9.01,
+        "p95": 33.63
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 33.05,
+        "p95": 47.74
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2140.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 15.54,
+        "p95": 23.08
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 28.23,
+        "p95": 75.29
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 1.0,
+        "p95": 27.75
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 26.92,
+        "p95": 46.34
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 1,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2200.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 21.47,
+        "p95": 43.48
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 36.24,
+        "p95": 65.95
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 12.14,
+        "p95": 53.87
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 29.66,
+        "p95": 76.37
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 1,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2260.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 21.88,
+        "p95": 49.08
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 27.31,
+        "p95": 58.3
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 10.23,
+        "p95": 53.95
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 38.53,
+        "p95": 91.72
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "icmp-a",
+        true
+       ],
+       [
+        "tcp-a",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2320.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 23.35,
+        "p95": 30.41
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 11.19,
+        "p95": 58.46
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 36.26,
+        "p95": 58.39
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "icmp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [],
+      "quarantined_until": {
+       "icmp-a": 0.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2380.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 18.2,
+        "p95": 54.23
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 30.18,
+        "p95": 80.25
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 16.04,
+        "p95": 23.46
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 32.26,
+        "p95": 46.84
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "icmp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2440.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 34.03,
+        "p95": 77.61
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 10.1,
+        "p95": 52.23
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 27.71,
+        "p95": 83.21
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 1,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2500.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 18.71,
+        "p95": 36.93
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 36.58,
+        "p95": 76.2
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 10.88,
+        "p95": 13.11
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 35.21,
+        "p95": 56.61
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        true
+       ],
+       [
+        "tcp-b",
+        false
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2560.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 37.03,
+        "p95": 61.26
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 35.45,
+        "p95": 53.02
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2620.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 18.02,
+        "p95": 74.89
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 28.56,
+        "p95": 39.87
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 6.09,
+        "p95": 60.14
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 37.18,
+        "p95": 85.28
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2680.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0.01,
+        "p50": 19.28,
+        "p95": 65.91
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 38.21,
+        "p95": 89.17
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 33.43,
+        "p95": 41.38
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2740.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.01,
+        "p50": 18.26,
+        "p95": 74.81
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 28.94,
+        "p95": 29.67
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0,
+        "p50": 10.84,
+        "p95": 56.33
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0,
+        "p50": 33.76,
+        "p95": 34.17
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2800.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 21.11,
+        "p95": 38.71
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.3,
+        "p50": 34.1,
+        "p95": 91.63
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 9.89,
+        "p95": 28.48
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0,
+        "p50": 32.66,
+        "p95": 41.75
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2860.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 16.57,
+        "p95": 72.63
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 29.35,
+        "p95": 69.97
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 27.98,
+        "p95": 67.1
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2920.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 17.07,
+        "p95": 55.51
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.01,
+        "p50": 38.41,
+        "p95": 91.09
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 38.67,
+        "p95": 55.22
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 2980.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 12.7,
+        "p95": 47.16
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0.05,
+        "p50": 31.51,
+        "p95": 45.16
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 10.0,
+        "p95": 49.26
+       },
+       "tcp-c": {
+        "count": 8,
+        "loss": 0,
+        "p50": 33.55,
+        "p95": 59.23
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-a",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 1,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 0.0,
+       "tcp-b": 0.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3040.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 23.5,
+        "p95": 63.78
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 36.53,
+        "p95": 47.86
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 13.64,
+        "p95": 25.15
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.05,
+        "p50": 36.71,
+        "p95": 65.17
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [
+       [
+        "tcp-a",
+        false
+       ],
+       [
+        "tcp-b",
+        true
+       ]
+      ],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 4900.0,
+       "tcp-b": 4900.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3100.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 21.12,
+        "p95": 22.64
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 13.27,
+        "p95": 36.72
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 36.72,
+        "p95": 54.45
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 4900.0,
+       "tcp-b": 4900.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3160.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 23.0,
+        "p95": 55.94
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 28.29,
+        "p95": 50.59
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 12.29,
+        "p95": 60.68
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 4900.0,
+       "tcp-b": 4900.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3220.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0.05,
+        "p50": 22.22,
+        "p95": 34.18
+       },
+       "tcp-a": {
+        "count": 8,
+        "loss": 0.3,
+        "p50": 34.96,
+        "p95": 81.53
+       },
+       "tcp-b": {
+        "count": 8,
+        "loss": 0,
+        "p50": 15.17,
+        "p95": 34.25
+       },
+       "tcp-c": {
+        "count": 30,
+        "loss": 0,
+        "p50": 38.08,
+        "p95": 71.03
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 4900.0,
+       "tcp-b": 4900.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3280.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 16.64,
+        "p95": 63.14
+       },
+       "tcp-a": {
+        "count": 60,
+        "loss": 0,
+        "p50": 31.33,
+        "p95": 83.0
+       },
+       "tcp-b": {
+        "count": 30,
+        "loss": 0,
+        "p50": 12.75,
+        "p95": 40.48
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 0,
+        "p50": 38.3,
+        "p95": 72.91
+       }
+      }
+     }
+    },
+    {
+     "expected": {
+      "actives": [
+       "tcp-b",
+       "tcp-c"
+      ],
+      "changes": [],
+      "pending_wins": {
+       "icmp-a": 0,
+       "tcp-a": 0,
+       "tcp-b": 0,
+       "tcp-c": 0
+      },
+      "quarantined": [
+       "icmp-a",
+       "tcp-a",
+       "tcp-b"
+      ],
+      "quarantined_until": {
+       "icmp-a": 4240.0,
+       "tcp-a": 4900.0,
+       "tcp-b": 4900.0,
+       "tcp-c": 0.0
+      }
+     },
+     "input": {
+      "now": 3340.0,
+      "stats_by_key": {
+       "icmp-a": {
+        "count": 8,
+        "loss": 0,
+        "p50": 24.25,
+        "p95": 79.42
+       },
+       "tcp-a": {
+        "count": 30,
+        "loss": 0,
+        "p50": 30.33,
+        "p95": 32.14
+       },
+       "tcp-b": {
+        "count": 60,
+        "loss": 0.3,
+        "p50": 11.53,
+        "p95": 17.16
+       },
+       "tcp-c": {
+        "count": 60,
+        "loss": 1.0,
+        "p50": null,
+        "p95": null
+       }
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "function": "bench.evaluate",
+ "notes": "init.pool is the ordered [key, kind, target] list; the first ACTIVE_N start seated. A step is either {op: evaluate, now, stats_by_key} or {op: seat, key, now, active} (the internal seat operation). expected.changes is SORTED (the reference's order is not part of the contract); quarantined lists keys whose quarantined_until > now.",
+ "reference": {
+  "commit": "39f27b4d72d0b2ea80b5d191d2035034631c367d",
+  "implementation": "nexthop",
+  "patches": [
+   {
+    "name": "drain-bounds-v1.patch",
+    "sha256": "6b5da58c927e99a71c83a8c9184e5220bdb773d8e59658226810bd85ba2b4e04"
+   },
+   {
+    "name": "watched-reliability-v1.patch",
+    "sha256": "66f087acc5ed8056c061ff81a7f2c32c1e1885173819c9c43defefabfe9f62a7"
+   },
+   {
+    "name": "tunnel-down-v1.patch",
+    "sha256": "e62d730338088c4141d68922ef871d7de0d8e3bb33280930148e362ccd0fc3f9"
+   },
+   {
+    "name": "measured-lag-v1.patch",
+    "sha256": "7f36bdba7f7a2a324bdb0b3a0465f13653b8af7740e66c9dcf775dcd643d2585"
+   },
+   {
+    "name": "quiet-router-v1.patch",
+    "sha256": "0095a48df368265c22426bb70cbad1d7d915897b7b2a18084c8b2af2812b3c1f"
+   },
+   {
+    "name": "sustained-download-v1.patch",
+    "sha256": "ac1230ccdc30210ab79e18516d5c9ef637ff245b6c0132eb0db6545b592e59cc"
+   },
+   {
+    "name": "wan-from-unknown-v1.patch",
+    "sha256": "aae6a63f9565dc3c58bfb23e251cf0e98d742b4ab3de97706895c02adda02ac6"
+   },
+   {
+    "name": "quiet-escalation-v1.patch",
+    "sha256": "9e4352150f532ebd8461b45399524ba1387d74e366f70a8503dcbe6b5d6ff528"
+   },
+   {
+    "name": "wan-from-refused-v1.patch",
+    "sha256": "e9fa071f463fe73ef04163a71e6155bcc2cf0e2344cfa082d98c7b601d277d29"
+   },
+   {
+    "name": "bench-noise-v1.patch",
+    "sha256": "e76c9f9f73ff597524c43a6e1a869a432aef1b9937171c8cad9d589c9a21348f"
+   },
+   {
+    "name": "probe-pool-v1.patch",
+    "sha256": "a88f725a9be7972859242e3d29400a549a544b2a0b897bdad7f4d42f23ea856c"
+   },
+   {
+    "name": "quiet-escalation-reset-v1.patch",
+    "sha256": "ecf553b194cb00a36485750f2e2d437e80e8c664282f50a27654cf40b9bb6341"
+   }
+  ],
+  "version": "0.2.26"
+ },
+ "spec_version": "1.3.5",
+ "tolerance": 1e-06
+}

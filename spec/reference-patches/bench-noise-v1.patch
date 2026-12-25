@@ -1,0 +1,61 @@
+diff --git a/nexthopd/instruments.py b/nexthopd/instruments.py
+index 2893c70..90a6a10 100644
+--- a/nexthopd/instruments.py
++++ b/nexthopd/instruments.py
+@@ -54,6 +54,33 @@ def penalty(stats):
+     return DEAD_PENALTY * loss + spread + 0.1 * p50
+ 
+ 
++def challenger_penalty(stats, against, seat):
++    """A standby's penalty as a challenger: its spread judged by what its
++    few samples can defend, but never worse than the seat's own.
++
++    A standby probes at a tenth of a seat's rate, so it is judged on about
++    30 samples against a seat's 300, and a 30-sample p95 is noisy enough
++    that a standby looked 20 % better by chance twice in a row: every
++    device swapped its seated pair about twice an hour on a healthy line
++    (HopSense pilot and this laptop, 2026-09-24). While it has fewer samples
++    than the seat, its spread is its (p95 - p50) plus (max - p95), the bound
++    its samples can defend, capped at the seat's own spread: a standby may
++    not win on a lucky tail, and a seat that slows down or grows a fat tail
++    still loses as soon as it did before. Loss and the median keep their
++    point estimates: a lossy or slower seat against a clean standby is the
++    swap this bench exists for."""
++    p = penalty(stats)
++    if p is None or (stats.get("count") or 0) >= against or not seat:
++        return p
++    p50, p95, mx = stats.get("p50"), stats.get("p95"), stats.get("max")
++    s50, s95 = seat.get("p50"), seat.get("p95")
++    if None in (p50, p95, mx, s50, s95):
++        return p
++    own = p95 - p50
++    bound = max(own, min(max(0.0, s95 - s50), own + max(0.0, mx - p95)))
++    return p + (bound - own)
++
++
+ class Instrument:
+     def __init__(self, key: str, kind: str, target: str = ""):
+         self.key = key
+@@ -152,11 +179,20 @@ class Bench:
+         if not actives or not challengers:
+             return changes
+         worst = max(actives, key=lambda i: pens[i.key])
+-        best = min(challengers, key=lambda i: pens[i.key])
++        against = (stats_by_key.get(worst.key) or {}).get("count") or 0
++        cpens = {i.key: challenger_penalty(stats_by_key.get(i.key), against,
++                                           stats_by_key.get(worst.key))
++                 for i in challengers}
++        best = min(challengers, key=lambda i: cpens[i.key])
+         for c in challengers:
+             if c is not best:
+                 c.pending_wins = 0
+-        if pens[best.key] < pens[worst.key] * self.MARGIN:
++        # A quarantined seat has flapped and defends without the margin:
++        # quarantine only ever blocked promotion, so a flapper that won its
++        # seat kept it until a non-quarantined challenger beat it by 20 %,
++        # and one that was lossy stayed seated (2026-09-24).
++        margin = 1.0 if now < worst.quarantined_until else self.MARGIN
++        if cpens[best.key] < pens[worst.key] * margin:
+             best.pending_wins += 1
+             if best.pending_wins >= self.CONSECUTIVE_WINS:
+                 changes += filter(None, [self._seat(worst, now, False),

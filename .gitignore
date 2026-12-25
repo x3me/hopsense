@@ -1,0 +1,10 @@
+target/
+*.db
+*.db-wal
+*.db-shm
+# the WebAssembly model tools/build-wasm.sh writes
+wasm/dist/
+# the reference checkout the vector tools read (spec/README.md, "Regenerating")
+/reference/
+# Python's compiled caches, rewritten by every vector run
+__pycache__/
