@@ -71,20 +71,47 @@ impl Budget {
         (u64::from(daily_mb) * MB).saturating_sub(self.bytes)
     }
 
-    /// Keep today's spend. A failed write is logged: the spend is still
-    /// counted in this `Budget` for as long as the caller holds it.
-    pub(crate) fn save(&self, store: &Store) {
+    /// Keep today's spend; whether it was kept. A part starts only on a
+    /// kept reservation: one not kept would be forgotten by a restart, and
+    /// the day could end past `daily_mb`. A failed write after a part (its
+    /// settling) is logged and tried again at the next reservation.
+    pub(crate) fn save(&self, store: &Store) -> bool {
         let text = match serde_json::to_string(self) {
             Ok(text) => text,
             Err(e) => {
                 log::warn!("modules: the day's budget: {e}");
-                return;
+                return false;
             }
         };
+        if !writable() {
+            log::warn!("modules: the day's budget was not kept: refused");
+            return false;
+        }
         if let Err(e) = store.meta_set(META_MODULE_BUDGET, &text) {
             log::warn!("modules: the day's budget was not kept: {e}");
+            return false;
         }
+        true
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's store that refuses an allowance's write (a full disk, a
+    /// locked file): what the loop does when a reservation is not kept.
+    pub(crate) static REFUSE_WRITES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether an allowance's write may go ahead: always, outside a test that
+/// refuses it ([`REFUSE_WRITES`]).
+#[cfg(not(test))]
+pub(crate) fn writable() -> bool {
+    true
+}
+
+#[cfg(test)]
+pub(crate) fn writable() -> bool {
+    !REFUSE_WRITES.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

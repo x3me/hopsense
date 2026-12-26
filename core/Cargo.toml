@@ -11,7 +11,7 @@ rust-version.workspace = true
 default = []
 # Ask NetworkManager over D-Bus instead of running `nmcli` (Linux). The
 # agent's `tray-linux` turns it on, which is what a release builds.
-networkmanager = ["dep:async-io", "dep:zbus"]
+networkmanager = ["dep:async-io", "dep:zbus", "dep:blocking"]
 
 [dependencies]
 hopsense-model = { path = "../model" }
@@ -45,6 +45,13 @@ socket2 = { version = "0.6", features = ["all"] }
 # `async-io` is the reactor zbus runs on, here for the limit on a question.
 async-io = { version = "2", optional = true }
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+# Not used here: held below 1.7.0 for every zbus in the build, the tray's
+# included. zbus connects a socket on `blocking`'s threads, and since 1.7.0
+# an idle one never exits, waking every 500 ms for as long as the agent runs
+# (smol-rs/blocking#83; fixed by #84 on 2026-12-05, unreleased on
+# 2026-12-26). 1.6.2 lets it go after 500 ms. Lift the hold to the first
+# release with the fix; `tests/dbus_pool.rs` says whether it has it.
+blocking = { version = "~1.6.2", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Feature gates audited against windows 0.61.3: IcmpSendEcho2 needs

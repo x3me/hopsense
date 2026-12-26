@@ -22,7 +22,7 @@ Each module has a manifest compiled into the agent (`MANIFESTS`):
   (moves real data) or `private` (reads other programs' activity).
 - `upload`: `never`, or `asked` (sent only while the sink's section has
   it on, past the gate below).
-- the versions this build runs (`capacity@2`), none for a module listed
+- the versions this build runs (`capacity@3`), none for a module listed
   ahead of its release. Such a module says "not in this version yet" and
   refuses `on`, while a no said ahead of it is kept.
 - where it runs: the operating systems, and whether only on a server
@@ -33,10 +33,14 @@ Each module has a manifest compiled into the agent (`MANIFESTS`):
   you agree.", or for a module that never uploads, "Nothing from this
   leaves this computer."
 
-Six are listed. `capacity` and `trace` are built and run on a server
-install only. `kicks` (why the Wi-Fi dropped, [wifi-drops](wifi-drops.md))
-is built and runs on every Linux install by its own default. `apps`,
-`sockets` and `peak` are listed ahead of their release.
+Six are listed, all built. `capacity` and `trace` run on a server install
+only. `kicks` (why the Wi-Fi dropped, [wifi-drops](wifi-drops.md)) runs on
+every Linux install by its own default. `peak` (the peak test, below) is
+built on every platform and is off until someone turns it on. `apps` and
+`sockets` (apps using the network and timing as they see it,
+[apps](apps.md)) run on Linux and are off until the person or the Nexthop
+plugin's defaults turn them on. A module listed ahead of its release
+would say "not in this version yet"; none is now.
 
 ## Who decides, and who wins
 
@@ -75,8 +79,10 @@ The rule is pinned row by row in `core/src/modules/tests.rs`.
 
 - `modules` on the envelope: every version this install could run if
   asked, whatever the person chose. On a person's computer that is the
-  modules a person could consent to: `kicks@1` on Linux, none on a Mac or
-  Windows computer, with `capacity` and `trace` for servers only.
+  modules a person could consent to: `peak@1` everywhere and `kicks@1` on
+  Linux, with `capacity` and `trace` for servers only. A module whose
+  results never leave the computer (`apps`, `sockets`) has no section a
+  sink could serve, so it is not named (`Manifest::advertised`).
 - `modules_said`: for each module the sink serves, the person's answer,
   `on`, `off` or `waiting` (`spec/protocol-v1.md`). A sink shows `off` as
   "Turned off on this machine". Nothing is said about a module it did not
@@ -116,12 +122,105 @@ The rule is pinned row by row in `core/src/modules/tests.rs`.
   and an (i) with each module's consent text, so a person sees it once on
   whichever they open first.
 
+## The peak test
+
+The line's speed at its peak, measured only when someone presses for it
+(`core/src/peak.rs`, `agent/src/modules/peak.rs`, `peak_cli.rs`).
+
+- **On means available, never scheduled.** With the module on, the panel's
+  ⋯ menu has *Run a peak test*, `hopsense-agent peak` presses from a
+  terminal (and waits to print the figures; `--no-wait` returns at once),
+  and a plugin may run that command. Nothing runs until one of them
+  presses. Off on a plain install; on under the Nexthop plugin's defaults.
+- **What a press is.** One download part, then one upload part, each on
+  four connections for about ten seconds, with the capacity module's
+  engine (`core::capacity`) to `speed.cloudflare.com`, the speed check's
+  host: kept-alive connections, download requests of at most 8 MB, every
+  byte on the wire counted. Each part is its own run, so the upload's
+  allowance is what the day has left once the download has settled.
+- **The caps**, compiled in, which no service widens: at most 400 MB down
+  and 200 MB up a press, three presses an hour and 1.5 GB a day, the day
+  turning at this computer's midnight. They are kept in the store's meta
+  (`peak::Ledger`), so a restart forgets neither the hour nor the day, and
+  each part's allowance is charged before it starts, so a process that ends
+  mid-part leaves it charged. A part starts only once its charge is
+  written: a store that refuses the write runs nothing ("Not run: the
+  day's allowance could not be kept."), and the capacity module's daily
+  allowance holds the same rule (a part not started records `unkept`). A
+  ledger that cannot be read back as one starts its day afresh rather
+  than stopping every later day: the one way a day can pass its cap,
+  traded for availability. A press past a cap runs nothing and is told
+  which cap and when it lifts ("Three peak tests an hour at most: the next
+  can run at 14:05.").
+- **The speed check's rules.** Never on a metered link or a phone's
+  hotspot: refused at once. A press waits for an outage, a sign-in page,
+  a pause, a running speed check or module, or a network, saying which,
+  at most ten minutes. Through a VPN it runs, and each part names the
+  tunnel as a check does. A guard that stops it (the network or the VPN
+  changed, the computer slept, measuring paused, the test turned off)
+  is named on the part it cut off and on the upload it kept from starting.
+  Its minutes are our own traffic (load tag `check`), so they stay out of
+  the per-app verdicts and the drain, and no speed check starts under it.
+- **The press and its answer.** A press is `peak-request.json` (`id`,
+  `at`, `from`) in the state folder, written whole, claimed by renaming,
+  read bounded and never through a link, and never honoured two minutes
+  after it was written. The answer is `live.json`'s `modules.peak`: whether
+  it runs and which part, what a press waits for, the newest press's
+  figures, and the last press's `outcome` with its id and the sentence a
+  person is told. That object is there only while the module is on, which
+  is how the panel knows to offer the button (`spec/local-v1.md`).
+- **Never Speed.** Each part is a `module` record of kind `peak`, kept in
+  the history's module results and never as a test row, so Speed, a
+  line's normal, the index and a report file never read it. The local
+  contract's `tests` lists a press as one entry of kind `peak`. It leaves
+  the computer only past the upload gate: enrolled, the service's `peak`
+  section on, and the test on by the person's own choice; a plugin's on
+  keeps it here (`spec/protocol-v1.md`, *Module*).
+
+## A capacity run asked for now
+
+A provider's *Run a test now* reaches a server install as a one-shot
+(`capacity@3`, 2026-12-25): beside capacity's schedule, the sink serves
+`once`, an id and an `until` (`spec/protocol-v1.md`, *The `modules`
+section*). Until then it served a fifteen-minute schedule while a request
+was open, and an install that could reach the speed host but not its sink
+kept that schedule, bounded only by the day's allowance. A one-shot holds
+no matter what the sink does next:
+
+- It runs once, as soon as the module's guards allow, at any hour: the
+  schedule's window does not hold it, and every other guard does.
+- Only while this computer's clock is before `until`, and within an hour
+  of it; past `until` it is ignored, whether or not the sink was reached.
+- Never twice. The ids run or given up are kept in the store's meta
+  (`modules.capacity.once`, the sixteen latest by `until`), and a run
+  starts only once its id is written, as a part starts only once its
+  allowance is. A store that cannot be read runs none; a list in it that
+  is not one gives that one-shot up and is written afresh.
+- A guard that skips a scheduled run for its interval (a metered link, the
+  day's allowance spent) gives a one-shot up for good.
+- Its run is the schedule's last: the next scheduled run comes `every_min`
+  after it, so a press adds one run and never brings another close behind
+  it. Each of its parts carries the id (the `module` record's `once`),
+  which is how the sink knows the request was met.
+
+The code is `agent/src/modules/runner.rs` (`Onces`) and
+`Daemon::maybe_module_run`; the rule is pinned in
+`agent/src/daemon/tests/capacity.rs`, a probe cut off from its sink
+included, and the sink's half by `spec/conformance/capacity-once.json`.
+
 ## What it costs
 
-On an install where the sink serves no module and no local module runs
-(a Mac, a Windows computer), the loop asks nothing: the rule is reached
-only once a section is on. On Linux `kicks` is in play on every install,
-and its rule is asked every ten seconds from the cached choices. Where one is, the choices are cached and read again only after
+On an install where the sink serves no module and no local module runs,
+the loop asks little: the rule is reached for a server's module only once
+a section is on. The peak test is local on every platform, so its rule is
+asked once a second from the cached choices, and while it is on the loop
+looks for a press, one `stat` a second; a press in flight is a thread of
+the capacity engine's for its twenty seconds or so, and none otherwise. On Linux `kicks` is in play on every install,
+and its rule is asked every ten seconds from the cached choices, as is
+the rule for `apps` and `sockets`; while either is on, the system's table
+is read every 3 s while the programs are on screen (the window's Apps
+view, a `stream apps`) and every 30 s otherwise ([apps](apps.md), *What
+it costs*). Where one is, the choices are cached and read again only after
 another process wrote the store (SQLite's `data_version`), looked at no
 more than once a second (`modules::switch`). The panel's request file is
 looked for once a second, one `stat`. The panel reads the modules when

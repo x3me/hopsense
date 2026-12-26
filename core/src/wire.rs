@@ -247,7 +247,23 @@ fn default_upload_interval() -> u64 {
 /// association and the 802.11 reason code, on Linux: it runs on every
 /// install by default, and its section only opens the upload gate for the
 /// `cause` on the `roam` and `disassociate` events.
-pub const MODULES_SUPPORTED: &[&str] = &["kicks@1", "capacity@1", "capacity@2", "trace@1"];
+///
+/// `peak@1` (2026-12-25, `design/modules.md`) is the peak speed test a
+/// person presses for, on every platform: its section only opens the upload
+/// gate for its results.
+///
+/// `capacity@3` (2026-12-25, `design/modules.md`) is `capacity@2` with a
+/// one-shot run beside the schedule ([`CapacityOnce`]): a sink serves
+/// `once` only to an agent that names `@3`, so an older one is never handed
+/// a run it would take for nothing.
+pub const MODULES_SUPPORTED: &[&str] = &[
+    "peak@1",
+    "kicks@1",
+    "capacity@1",
+    "capacity@2",
+    "capacity@3",
+    "trace@1",
+];
 
 /// The probe configuration's `modules` section: one entry per module this
 /// build knows. A module it does not know is ignored, not refused, so an
@@ -260,12 +276,27 @@ pub struct Modules {
     pub trace: Option<TraceCfg>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kicks: Option<KicksCfg>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak: Option<PeakCfg>,
 }
 
 impl Modules {
     pub fn is_empty(&self) -> bool {
-        self.capacity.is_none() && self.trace.is_none() && self.kicks.is_none()
+        self.capacity.is_none()
+            && self.trace.is_none()
+            && self.kicks.is_none()
+            && self.peak.is_none()
     }
+}
+
+/// The `peak` module's section (`peak@1`, 2026-12-25): the sink asks for
+/// the peak tests a person runs. It sets nothing: a test runs only when
+/// pressed, within the caps compiled in (`crate::peak`), and the section is
+/// what lets its results leave once the person has said yes
+/// (`modules::decide`'s upload gate).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeakCfg {
+    pub enabled: bool,
 }
 
 /// The `kicks` module's section (`kicks@1`, 2026-12-25): the sink asks for
@@ -338,6 +369,63 @@ pub const CAPACITY_DAILY_MB_MAX: u32 = 10_000;
 /// and declared in EGRESS.md, never a URL a sink hands down.
 pub const CAPACITY_TARGETS: &[&str] = &["cloudflare"];
 
+/// The most a one-shot's `until` may lie ahead of this agent's clock
+/// (`capacity@3`). A sink sets it at most an hour after its own clock, so
+/// one further ahead is a fault or a clock far off, and is ignored rather
+/// than run.
+pub const CAPACITY_ONCE_AHEAD_MAX_S: i64 = 3600;
+/// The longest one-shot `id` (`capacity@3`).
+pub const CAPACITY_ONCE_ID_MAX: usize = 32;
+
+/// A one-shot capacity run (`capacity@3`, 2026-12-25, `design/modules.md`):
+/// the sink asks for one run now, beside the schedule. The agent runs it
+/// once, as soon as the module's guards allow, only while its clock is
+/// before `until` and no more than [`CAPACITY_ONCE_AHEAD_MAX_S`] before
+/// it, and never again under the same `id`, whether or not it reaches its
+/// sink again. Each part of that run carries the `id`
+/// ([`ModuleRecord::once`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CapacityOnce {
+    /// A short token: 1 to [`CAPACITY_ONCE_ID_MAX`] of `A-Z a-z 0-9 _ -`.
+    pub id: String,
+    /// Unix seconds: past it, the one-shot is ignored.
+    pub until: i64,
+}
+
+impl CapacityOnce {
+    /// The shape a sink cannot widen: a short token and a time after 1970.
+    /// Whether it is due is a question of the clock ([`Self::live`]), never
+    /// of the configuration's validity.
+    fn validate(&self) -> Result<(), String> {
+        if !once_id_ok(&self.id) {
+            return Err(format!(
+                "capacity: once id {:?} is not 1..={CAPACITY_ONCE_ID_MAX} of A-Z a-z 0-9 _ -",
+                self.id
+            ));
+        }
+        if self.until <= 0 {
+            return Err(format!("capacity: once until {} is not a time", self.until));
+        }
+        Ok(())
+    }
+
+    /// Whether it may run at `now` (Unix seconds): before `until`, and no
+    /// more than [`CAPACITY_ONCE_AHEAD_MAX_S`] before it.
+    pub fn live(&self, now: f64) -> bool {
+        let until = self.until as f64;
+        now < until && until - now <= CAPACITY_ONCE_AHEAD_MAX_S as f64
+    }
+}
+
+/// Whether `id` is a one-shot id: 1 to [`CAPACITY_ONCE_ID_MAX`] bytes of
+/// `A-Z a-z 0-9 _ -`.
+pub fn once_id_ok(id: &str) -> bool {
+    (1..=CAPACITY_ONCE_ID_MAX).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 /// The `capacity` module: timed transfers of `seconds` each, in every
 /// `direction` at every `streams` count, every `every_min` minutes inside
 /// `window`, at most `run_mb` a run and `daily_mb` a day.
@@ -358,6 +446,10 @@ pub struct CapacityCfg {
     pub daily_mb: u32,
     /// Names from [`CAPACITY_TARGETS`].
     pub targets: Vec<String>,
+    /// A one-shot run the sink asks for (`capacity@3`), beside the
+    /// schedule, which it leaves as it is. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub once: Option<CapacityOnce>,
 }
 
 impl CapacityCfg {
@@ -427,6 +519,9 @@ impl CapacityCfg {
                 }
                 Some(_) => {}
             }
+        }
+        if let Some(once) = &self.once {
+            once.validate()?;
         }
         Ok(())
     }
@@ -1419,6 +1514,20 @@ pub struct ModuleRecord {
     pub changed_from: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
+    /// `peak` (2026-12-25): the tunnel the part ran through, as a content
+    /// check's `vpn` names it (`wg0`, `wg0@AMS`), and the Wi-Fi centre
+    /// frequency it ran on, as a check's `band_mhz`. Absent without a
+    /// tunnel, off Wi-Fi, and on every other module. Additive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vpn: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_mhz: Option<u32>,
+    /// `capacity` (`capacity@3`, 2026-12-25): the one-shot's `id`
+    /// ([`CapacityOnce`]) on every part of the run it started, so the sink
+    /// knows its request was met. Absent on a scheduled run and on every
+    /// other module. Additive: an older sink stores the line whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub once: Option<String>,
 }
 
 /// One hop of a trace (`trace@1`): the time-to-live its echoes were sent
@@ -1460,7 +1569,7 @@ pub struct Envelope {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dashboard_token_hash: Option<String>,
     /// The module names and versions this agent runs
-    /// ([`MODULES_SUPPORTED`], `capacity@1` and `@2`): a sink serves a machine only
+    /// ([`MODULES_SUPPORTED`], `capacity@1` to `@3`): a sink serves a machine only
     /// the modules it advertises. Absent from agents before modules.
     /// Additive (2026-12-09).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3247,6 +3356,111 @@ mod tests {
         }
     }
 
+    /// `capacity@3` (2026-12-25): a one-shot beside the schedule, read
+    /// and written back whole, absent when none; its id a short token and
+    /// its `until` a time, or the whole configuration is refused, as any
+    /// section out of bounds is. Whether it is due is the clock's question,
+    /// never the configuration's: an `until` long past is a valid section.
+    #[test]
+    fn a_capacity_once_round_trips_and_validate_holds_its_shape() {
+        let mut m: serde_json::Value = serde_json::from_str(MODULES_EXAMPLE).unwrap();
+        m["capacity"]["once"] = serde_json::json!({"id": "a1B2_c-3", "until": 1767000000});
+        let cfg = with_modules(&m.to_string());
+        assert_eq!(cfg.validate(), Ok(()));
+        let once = cfg.modules.capacity.as_ref().unwrap().once.clone();
+        assert_eq!(
+            once,
+            Some(CapacityOnce {
+                id: "a1B2_c-3".into(),
+                until: 1767000000
+            })
+        );
+        let text = serde_json::to_string(&cfg.modules).unwrap();
+        assert!(
+            text.contains(r#""once":{"id":"a1B2_c-3","until":1767000000}"#),
+            "{text}"
+        );
+        // None: absent from the section, which serialises as before.
+        let plain = with_modules(MODULES_EXAMPLE);
+        assert!(plain.modules.capacity.as_ref().unwrap().once.is_none());
+        assert!(
+            !serde_json::to_string(&plain.modules)
+                .unwrap()
+                .contains("once")
+        );
+
+        for (id, until, ok) in [
+            (serde_json::json!("x"), serde_json::json!(1), true),
+            (
+                serde_json::json!("a".repeat(32)),
+                serde_json::json!(1),
+                true,
+            ),
+            (serde_json::json!(""), serde_json::json!(1767000000), false),
+            (
+                serde_json::json!("a".repeat(33)),
+                serde_json::json!(1767000000),
+                false,
+            ),
+            (
+                serde_json::json!("a b"),
+                serde_json::json!(1767000000),
+                false,
+            ),
+            (
+                serde_json::json!("a.b"),
+                serde_json::json!(1767000000),
+                false,
+            ),
+            (serde_json::json!("é"), serde_json::json!(1767000000), false),
+            (serde_json::json!("ok"), serde_json::json!(0), false),
+            (serde_json::json!("ok"), serde_json::json!(-5), false),
+        ] {
+            let mut m: serde_json::Value = serde_json::from_str(MODULES_EXAMPLE).unwrap();
+            m["capacity"]["once"] = serde_json::json!({"id": id, "until": until});
+            assert_eq!(
+                with_modules(&m.to_string()).validate().is_ok(),
+                ok,
+                "{id} {until}"
+            );
+        }
+        // A once missing either field does not parse; a fraction is not a time.
+        for once in [
+            serde_json::json!({"id": "ok"}),
+            serde_json::json!({"until": 1}),
+            serde_json::json!({"id": "ok", "until": 1.5}),
+            serde_json::json!({"id": 7, "until": 1}),
+        ] {
+            let mut m: serde_json::Value = serde_json::from_str(MODULES_EXAMPLE).unwrap();
+            m["capacity"]["once"] = once.clone();
+            assert!(
+                serde_json::from_value::<Modules>(m.clone()).is_err(),
+                "{once}"
+            );
+        }
+    }
+
+    /// The clock's half: due only before `until`, and only within an hour
+    /// of it, so a one-shot set far ahead (a fault, or this clock far
+    /// behind the sink's) never runs, and one past its time never does.
+    #[test]
+    fn a_once_is_live_only_in_the_hour_before_its_until() {
+        let once = CapacityOnce {
+            id: "t".into(),
+            until: 10_000,
+        };
+        let ahead = CAPACITY_ONCE_AHEAD_MAX_S as f64;
+        assert!(once.live(9_999.0));
+        assert!(once.live(10_000.0 - ahead), "exactly an hour ahead");
+        assert!(
+            !once.live(10_000.0 - ahead - 1.0),
+            "more than an hour ahead"
+        );
+        assert!(!once.live(10_000.0), "at until");
+        assert!(!once.live(10_001.0), "past until");
+        assert!(!once.live(f64::NAN), "no clock");
+    }
+
     #[test]
     fn same_probes_ignores_version_and_modules_only() {
         let a = ProbeConfig::default();
@@ -3326,7 +3540,14 @@ mod tests {
         .unwrap();
         assert_eq!(
             some["modules"],
-            serde_json::json!(["kicks@1", "capacity@1", "capacity@2", "trace@1"])
+            serde_json::json!([
+                "peak@1",
+                "kicks@1",
+                "capacity@1",
+                "capacity@2",
+                "capacity@3",
+                "trace@1"
+            ])
         );
     }
 
@@ -4566,7 +4787,14 @@ mod tests {
         assert_eq!(advertised["type"], "envelope");
         assert_eq!(
             advertised["modules"],
-            serde_json::json!(["kicks@1", "capacity@1", "capacity@2", "trace@1"])
+            serde_json::json!([
+                "peak@1",
+                "kicks@1",
+                "capacity@1",
+                "capacity@2",
+                "capacity@3",
+                "trace@1"
+            ])
         );
         assert_eq!(
             advertised["modules_said"],

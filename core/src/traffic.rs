@@ -148,6 +148,82 @@ impl TrafficAccumulator {
     }
 }
 
+/// The traffic of each of `recent.json`'s five-second points (2026-12-25),
+/// from the same counter readings the minute's accumulation takes: the
+/// first reading in each bucket is kept, and a point's rate is the bytes
+/// between its first reading and the next bucket's over the seconds
+/// between them. So a point is the bucket's own mean, about five seconds
+/// observed, never the three-second snapshot (`rx_bps` on the minute row)
+/// and never a minute spread over its points.
+///
+/// No figure across a seam: a counter that steps backwards, a new
+/// interface or a return from an absence ([`Self::reset`]) starts a new
+/// run, and a point whose two readings belong to different runs, or are
+/// further apart than two buckets (ticks missed), has none.
+#[derive(Debug, Default)]
+pub struct BucketTraffic {
+    /// The first reading in each bucket, oldest first, and its run.
+    edges: std::collections::VecDeque<(f64, Counters, u32)>,
+    run: u32,
+    last: Option<(f64, Counters)>,
+}
+
+impl BucketTraffic {
+    /// The longest history kept: the half hour and two buckets more.
+    const KEEP_S: f64 = crate::recent::RECENT_WINDOW_S + 2.0 * crate::recent::RECENT_BUCKET_S;
+
+    /// One tick's reading.
+    pub fn sample(&mut self, now: f64, c: Counters) {
+        let w = crate::recent::RECENT_BUCKET_S;
+        if let Some((t, last)) = self.last {
+            if now < t || !monotone(last, c) {
+                self.run = self.run.wrapping_add(1);
+            }
+        }
+        self.last = Some((now, c));
+        let bucket = (now / w).floor();
+        let new_bucket = self
+            .edges
+            .back()
+            .is_none_or(|&(t, _, run)| (t / w).floor() != bucket || run != self.run);
+        if new_bucket {
+            self.edges.push_back((now, c, self.run));
+        }
+        while self
+            .edges
+            .front()
+            .is_some_and(|&(t, _, _)| t < now - Self::KEEP_S)
+        {
+            self.edges.pop_front();
+        }
+    }
+
+    /// The readings before and after this belong to different runs.
+    pub fn reset(&mut self) {
+        self.run = self.run.wrapping_add(1);
+        self.last = None;
+    }
+
+    /// The point starting at `from`, `width` seconds wide: bytes a second
+    /// down and up, or `None`.
+    pub fn rate(&self, from: f64, width: f64) -> Option<(f64, f64)> {
+        let first_at = |t: f64| {
+            let i = self.edges.partition_point(|&(et, _, _)| et < t);
+            self.edges.get(i).copied()
+        };
+        let (ta, a, ra) = first_at(from).filter(|&(t, _, _)| t < from + width)?;
+        let (tb, b, rb) = first_at(from + width).filter(|&(t, _, _)| t < from + 2.0 * width)?;
+        let dt = tb - ta;
+        if ra != rb || !monotone(a, b) || !(dt >= width / 2.0 && dt <= 2.0 * width) {
+            return None;
+        }
+        Some((
+            (b.rx_bytes - a.rx_bytes) as f64 / dt,
+            (b.tx_bytes - a.tx_bytes) as f64 / dt,
+        ))
+    }
+}
+
 /// The figure for a run of monotone readings, or `None` when the run is
 /// shorter than [`MIN_SPAN_S`].
 pub fn summarise(samples: &[(f64, Counters)]) -> Option<MinuteTraffic> {
@@ -211,6 +287,45 @@ fn peaks(samples: &[(f64, Counters)]) -> (Option<f64>, Option<f64>, Option<f64>,
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_point_is_its_own_five_seconds_and_nothing_across_a_seam() {
+        let at = |rx: u64, tx: u64| Counters {
+            rx_bytes: rx,
+            tx_bytes: tx,
+            rx_packets: rx / 1000,
+            tx_packets: tx / 1000,
+        };
+        let mut b = BucketTraffic::default();
+        // Ticks at 2 Hz from t = 1000, 10 kB/s down and 1 kB/s up.
+        for i in 0..40 {
+            let t = 1000.0 + i as f64 * 0.5;
+            b.sample(t, at(10_000 * i as u64 / 2, 1_000 * i as u64 / 2));
+        }
+        let (down, up) = b.rate(1000.0, 5.0).unwrap();
+        assert!((down - 10_000.0).abs() < 1.0, "{down}");
+        assert!((up - 1_000.0).abs() < 1.0, "{up}");
+        assert_eq!(b.rate(1015.0, 5.0), None, "the next bucket has not begun");
+        assert_eq!(b.rate(990.0, 5.0), None, "before the first reading");
+        // A counter that goes backwards: no figure across it.
+        b.sample(1020.2, at(5, 5));
+        b.sample(1025.0, at(50_005, 5_005));
+        b.sample(1030.0, at(100_005, 10_005));
+        assert_eq!(b.rate(1015.0, 5.0), None, "the bucket holding the step");
+        assert!(b.rate(1025.0, 5.0).is_some());
+        // A reset (a new interface, an absence) is a seam too.
+        b.reset();
+        b.sample(1035.0, at(200_000, 20_000));
+        assert_eq!(b.rate(1030.0, 5.0), None);
+        // Missed ticks: two readings further apart than two buckets say
+        // nothing about either.
+        b.sample(1036.0, at(210_000, 21_000));
+        b.sample(1052.0, at(370_000, 37_000));
+        assert_eq!(b.rate(1035.0, 5.0), None);
+        // The half hour is all that is kept.
+        b.sample(1052.0 + 3600.0, at(400_000, 40_000));
+        assert_eq!(b.edges.len(), 1);
+    }
+
     use super::*;
     use proptest::prelude::*;
 

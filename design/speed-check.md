@@ -216,10 +216,41 @@ test:
     withheld for 4.1 hours in a week `[R]`.
 
 The schedule is every `content_check.interval_min` (default 60, floor 15),
-once 90 s after a network change, and never on metered or tethered links.
+once 90 s after a network change, and never on metered or tethered links
+unless the person turns metered checks on (*A person's settings*, below).
 Each record says how the machine stood when it started: `quiet_s`,
 `awake_s` (both whole seconds, capped at 3600) and `asked` (the person ran
 it), so a regression of rules 1 and 2 shows in real data.
+
+## A person's settings
+
+Decided 2026-12-25, as the settings Nexthop's users have
+(`planDownMbps`/`planUpMbps`, `contentSpeedIntervalMin`, `meteredCare`),
+each a rule of this agent's own. Kept in the history's `meta`
+(`local_settings`), set by `hopsense-agent settings set` or the details
+window's Settings, and said back in `live.json`'s `settings`
+([the local read interface](local-interface.md)).
+
+- **The plan is display only** (`plan_down_mbps`, `plan_up_mbps`). The
+  window says the last check against it behind Speed's (i), "75% of your
+  400 Mbps plan". Nothing scores from it: Speed is judged against this
+  line's own normal, as the model has it, and a figure a person typed is
+  not a measurement.
+- **The interval only makes checks rarer** (`check_interval_min`, 15 to
+  1440 minutes). Checks run every `max(the service's interval, the
+  person's)`: a person can save data, never spend more of it than the
+  schedule allows. The rules above that bring a check forward (a network
+  change, a band change, a low reading checked again, a changed public
+  address) are unchanged, because they keep Speed describing the link as
+  it is now.
+- **Metered checks are off by default** (`metered_checks`), as in every
+  release before: a check skips a phone's hotspot and a link the system
+  calls metered (`fingerprint::metered_on`). On, it runs there too, and
+  the platform is not asked; Settings says what one check can move
+  (`check_max_bytes`, 44 MB on a person's computer: four 8 MB downloads and
+  three rounds of two 2 MB uploads). A slot skipped as metered before the
+  switch is not made up at once; the next one runs. Only the speed check
+  follows the switch: the modules keep their own rules.
 
 **A limit.** The agent sees only this machine's traffic. Another device
 streaming on the same network can still lower a check, and nothing on

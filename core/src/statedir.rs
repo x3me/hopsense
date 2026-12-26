@@ -20,7 +20,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::recent::{PANEL_OPEN_FILE, READER_LIVE_FILE, READER_RECENT_FILE};
+use crate::recent::{PANEL_OPEN_FILE, READER_APPS_FILE, READER_LIVE_FILE, READER_RECENT_FILE};
 
 /// The agent's snapshot of now.
 pub const LIVE_FILE: &str = "live.json";
@@ -29,12 +29,13 @@ pub const RECENT_FILE: &str = "recent.json";
 /// Every file that lives in [`live_dir`]: the two snapshots and the marks
 /// that ask for them more often. None outlives the agent's loop or a
 /// reader's, so none needs a disk.
-pub const LIVE_FILES: [&str; 5] = [
+pub const LIVE_FILES: [&str; 6] = [
     LIVE_FILE,
     RECENT_FILE,
     PANEL_OPEN_FILE,
     READER_LIVE_FILE,
     READER_RECENT_FILE,
+    READER_APPS_FILE,
 ];
 
 /// The platform's per-user state directory for a brand: by its `name` on

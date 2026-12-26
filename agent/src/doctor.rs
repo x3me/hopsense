@@ -227,7 +227,7 @@ fn dashboard_origin(raw: &str) -> String {
 /// for as long as it runs). Opened read-only with no create, so a missing
 /// file never writes anything; mirrors `launcher::agent_running` and
 /// `updateask::agent_running`, which are gated to subsets of platforms.
-fn agent_running(state_dir: &Path) -> bool {
+pub(crate) fn agent_running(state_dir: &Path) -> bool {
     let Ok(file) = std::fs::File::open(state_dir.join("agent.lock")) else {
         return false;
     };

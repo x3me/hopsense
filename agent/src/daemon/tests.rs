@@ -21,11 +21,13 @@ use crate::deps::fakes::{
 };
 use hopsense_core::probe::dns_check::{Asked, Check, Reply};
 
+mod apps;
 mod asked_update;
 mod blame_tails;
 mod blocked_notice;
 mod capacity;
 mod connecting;
+mod core_gaps;
 mod dashboard;
 mod dns_server;
 mod footprint;
@@ -39,6 +41,7 @@ mod no_account_update;
 mod now_on;
 mod own_line_kept;
 mod paired;
+mod peak;
 mod same_band;
 mod server_speed;
 // The loop takes a terminal's update request where it installs: macOS and
@@ -309,6 +312,7 @@ impl Harness {
 fn wifi_link(bssid: &str, tx: f64) -> LinkInfo {
     LinkInfo {
         bssid: Some(bssid.into()),
+        ssid: None,
         ap_changes: None,
         rssi_dbm: Some(-58),
         noise_dbm: None,
@@ -495,12 +499,13 @@ fn uploads_oldest_first() {
     );
 }
 
-/// What a person's computer advertises: `kicks@1` on Linux, else none.
+/// What a person's computer advertises: `peak@1` everywhere, and `kicks@1`
+/// on Linux.
 pub(crate) fn local_modules() -> &'static [&'static str] {
     if cfg!(target_os = "linux") {
-        &["kicks@1"]
+        &["peak@1", "kicks@1"]
     } else {
-        &[]
+        &["peak@1"]
     }
 }
 
@@ -612,7 +617,7 @@ fn starting_to_advertise_capacity_reports_version_zero_once() {
             .unwrap();
         s.queue_push(TS, "x").unwrap();
     });
-    // A person's computer advertises the one local module built, on Linux.
+    // A person's computer advertises the local modules built.
     let desktop: Vec<String> = local_modules().iter().map(|m| m.to_string()).collect();
     assert_eq!(
         probe_config_agent_key(false),
@@ -647,7 +652,7 @@ fn starting_to_advertise_capacity_reports_version_zero_once() {
     let asked = h.sink.requests().last().unwrap().clone();
     assert_eq!(asked.probe_config_version, 0, "asks for its section");
     let mut all = desktop.clone();
-    all.extend(["capacity@1", "capacity@2", "trace@1"].map(String::from));
+    all.extend(["capacity@1", "capacity@2", "capacity@3", "trace@1"].map(String::from));
     assert_eq!(asked.modules, Some(all.clone()));
     assert_eq!(
         h.prober.spawn_count(),
@@ -9633,4 +9638,69 @@ fn refused_router_with_silent_internet_says_no_internet_for_forty_minutes_unchar
         experience_line(&back),
         router_refused_line(cfg!(target_os = "macos"))
     );
+}
+
+/// The Wi-Fi network's name and the person's access point names reach this
+/// computer's `live.json` and history, and no record the sink is sent:
+/// neither, nor the access point's address (design/wifi-names.md).
+#[test]
+fn the_networks_and_access_points_names_stay_on_this_computer() {
+    let mut h = harness(true);
+    std::fs::write(
+        h.d.state_dir
+            .join(hopsense_core::wifinames::ACCESS_POINTS_FILE),
+        "bssid,ap_name\n02:00:00:00:00:01,Kitchen\n02:00:00:00:00:02,Upstairs hallway\n",
+    )
+    .unwrap();
+    let named = |bssid: &str| LinkInfo {
+        ssid: Some("HomeNet-5G".into()),
+        ..wifi_link(bssid, 400.0)
+    };
+    h.net.set_route("wlan0", "10.0.0.1", "aa:bb:cc:dd:ee:02");
+    h.net.set_link(Some(named("02:00:00:00:00:01")));
+    h.run_for(66.0, replies);
+    h.net.set_link(Some(named("02:00:00:00:00:02")));
+    h.run_for(130.0, replies);
+
+    let live: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(h.d.state_dir.join("live.json")).unwrap())
+            .unwrap();
+    assert_eq!(live["link_names"]["ssid"], "HomeNet-5G");
+    assert_eq!(live["link_names"]["ap_name"], "Upstairs hallway");
+    assert!(
+        live["link"].get("ssid").is_none(),
+        "the minute row's link has no name"
+    );
+    let roam = h
+        .events()
+        .into_iter()
+        .find(|e| e.kind == "roam")
+        .expect("a roam");
+    assert_eq!(
+        roam.ap.and_then(|a| a.clause()).as_deref(),
+        Some("Kitchen \u{2192} Upstairs hallway")
+    );
+
+    let sent = h.uploaded_lines();
+    assert!(
+        sent.iter().any(|l| l.contains("\"type\":\"minute\"")),
+        "minutes were uploaded"
+    );
+    assert!(
+        sent.iter().any(|l| l.contains("\"kind\":\"roam\"")),
+        "the roam was uploaded"
+    );
+    for line in sent.iter().chain(h.queued_lines().iter()) {
+        for secret in [
+            "HomeNet",
+            "Kitchen",
+            "Upstairs",
+            "02:00:00:00:00",
+            "ssid",
+            "ap_name",
+            "bssid",
+        ] {
+            assert!(!line.contains(secret), "{secret} on the wire: {line}");
+        }
+    }
 }

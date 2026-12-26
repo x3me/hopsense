@@ -5,9 +5,12 @@
 //! the index. The ones built, `capacity` to Cloudflare and `trace`, run
 //! only on a machine in server mode.
 
+pub(crate) mod apps;
 pub(crate) mod budget;
 pub(crate) mod cli;
 pub(crate) mod kicks;
+pub(crate) mod peak;
+pub(crate) mod peak_cli;
 pub(crate) mod runner;
 pub(crate) mod switch;
 pub(crate) mod trace;

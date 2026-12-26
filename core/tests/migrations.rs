@@ -103,6 +103,9 @@ fn sample_module() -> ModuleRecord {
         changed_ttl: None,
         changed_from: None,
         failure: None,
+        vpn: None,
+        band_mhz: None,
+        once: None,
     }
 }
 
@@ -183,6 +186,27 @@ fn write_fixture_for_current_schema() {
                 reason_text: Some("inactivity".into()),
             },
             false,
+        )
+        .unwrap();
+        // v6: the hour the two minutes are in, folded once it ended.
+        assert_eq!(s.fold_hours(1757300100 + 7200, 0).unwrap(), 1);
+        // v7: the person's names for the access points of a roam.
+        let id = s
+            .open_event(
+                1757300450,
+                "roam",
+                "info",
+                "local",
+                "Roamed to another access point",
+            )
+            .unwrap();
+        s.close_event(id, 1757300450).unwrap();
+        s.set_event_ap(
+            id,
+            &hopsense_core::wifinames::ApPair {
+                from: Some("Kitchen".into()),
+                to: Some("Upstairs hallway".into()),
+            },
         )
         .unwrap();
         s.meta_set(
@@ -342,6 +366,48 @@ fn every_released_schema_migrates_and_reads_back() {
                 .unwrap();
             assert_eq!(s.events(1e12, 100, 1.8e9).unwrap()[0].cause, Some(cause));
         }
+        // v6: the fixture's own hour from v6 on; every older history folds
+        // its minutes into hours the first time it is asked, once.
+        if version < 6 {
+            assert!(s.hours_between(0, i64::MAX).unwrap().is_empty());
+            assert_eq!(s.fold_hours(1757300100 + 7200, 0).unwrap(), 1);
+        }
+        assert_eq!(s.fold_hours(1757300100 + 7200, 0).unwrap(), 0);
+        let hours = s.hours_between(0, i64::MAX).unwrap();
+        assert_eq!(hours.len(), 1, "{}", fixture.display());
+        assert_eq!(hours[0].row.t, 1757300100 - 1757300100 % 3600);
+        assert_eq!(hours[0].row.minutes, 2);
+        assert_eq!(hours[0].row.internet.p50_ms, Some(9.7));
+        assert_eq!(hours[0].number, Some(1));
+        // v7: an event's access points by name, the fixture's own from v7
+        // on; every older history's events read with none, and take them.
+        let named: Vec<_> = s
+            .events(1e12, 100, 1.8e9)
+            .unwrap()
+            .into_iter()
+            .filter_map(|e| e.ap)
+            .collect();
+        if version >= 7 {
+            assert_eq!(named.len(), 1, "{}", fixture.display());
+            assert_eq!(named[0].to.as_deref(), Some("Upstairs hallway"));
+        } else {
+            assert!(named.is_empty(), "{}", fixture.display());
+            let newest = s.events(1e12, 1, 1.8e9).unwrap()[0].id;
+            let pair = hopsense_core::wifinames::ApPair {
+                from: None,
+                to: Some("Hall".into()),
+            };
+            s.set_event_ap(newest, &pair).unwrap();
+            assert_eq!(s.events(1e12, 1, 1.8e9).unwrap()[0].ap, Some(pair));
+        }
+        // A reader that does not migrate reads every older history's events
+        // with no names, never an error.
+        let read_only = Store::open_read_only(fixture).unwrap();
+        assert!(
+            read_only.events(1e12, 100, 1.8e9).is_ok(),
+            "{}",
+            fixture.display()
+        );
         // The migrated database is at the current version and re-opens.
         drop(s);
         let again = Store::open(&path).unwrap();

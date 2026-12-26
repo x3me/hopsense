@@ -161,7 +161,12 @@ pub struct Mark {
 /// excellent and good are well, okay and fair are worth a look, poor is
 /// bad. One palette with the bar's.
 pub fn band_colour(index: i64, on: Appearance) -> [u8; 3] {
-    let p = palette(on);
+    band_in(index, &palette(on))
+}
+
+/// [`band_colour`] in a palette of the caller's: the theme's on Linux
+/// (`tray::theme`).
+pub fn band_in(index: i64, p: &Palette) -> [u8; 3] {
     match score::band(Some(index as f64)) {
         "excellent" | "good" => p.ok,
         "okay" | "fair" => p.warn,
@@ -459,17 +464,22 @@ pub fn disc(mark: Mark, size: u32, on: Appearance) -> Vec<u8> {
 /// backing scale on macOS), and `on` is the appearance of the bar it will
 /// sit in.
 pub fn render(mark: Mark, size: u32, on: Appearance) -> Vec<u8> {
+    render_in(mark, size, &palette(on))
+}
+
+/// [`render`] in a palette of the caller's.
+pub fn render_in(mark: Mark, size: u32, p: &Palette) -> Vec<u8> {
     let size = size.max(8);
     let ss = supersample(size);
     let mut c = Canvas::new(size, ss);
     let g = Geometry::new(size, ss);
-    let p = palette(on);
+    let p = *p;
 
     match mark.state {
         IconState::Scored(index) => {
             stroke_arc(&mut c, &g, None, p.ink, TRACK_ALPHA);
             let sweep = (index.clamp(0, 100) as f64) / 100.0;
-            stroke_arc(&mut c, &g, Some(sweep), band_colour(index, on), 1.0);
+            stroke_arc(&mut c, &g, Some(sweep), band_in(index, &p), 1.0);
         }
         IconState::Outage => {
             stroke_arc(&mut c, &g, None, p.ink, TRACK_ALPHA);
@@ -529,6 +539,143 @@ pub fn render(mark: Mark, size: u32, on: Appearance) -> Vec<u8> {
     }
 
     c.resolve(size)
+}
+
+// ------------------------------------------------------------ digits
+
+/// The segments of each digit, `a` to `g` as bits 0 to 6: the top, the
+/// top right, the bottom right, the bottom, the bottom left, the top left
+/// and the middle.
+// Drawn only by the Linux tray (`ksni_tray`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const SEGMENTS: [u8; 10] = [
+    0b011_1111, // 0
+    0b000_0110, // 1
+    0b101_1011, // 2
+    0b100_1111, // 3
+    0b110_0110, // 4
+    0b110_1101, // 5
+    0b111_1101, // 6
+    0b000_0111, // 7
+    0b111_1111, // 8
+    0b110_1111, // 9
+];
+
+/// How the digits sit in a box, in whole device pixels: each digit `w`
+/// wide and `h` tall with strokes `t` thick, `gap` between digits, the
+/// first at `x`, the top at `y`.
+// Drawn only by the Linux tray (`ksni_tray`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Digits {
+    w: u32,
+    h: u32,
+    t: u32,
+    gap: u32,
+    x: u32,
+    y: u32,
+}
+
+/// The layout of `n` digits in a `size` box, with the top `top` pixels
+/// left free (the update dot's corner). Strokes are whole pixels and never
+/// thinner than one, so the digits stay crisp at a bar's real size rather
+/// than a smoothed blur: 15 px, Omarchy's 12-point icon at 1.25×, draws
+/// two digits 6 px wide and 12 tall in 2 px strokes.
+// Drawn only by the Linux tray (`ksni_tray`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn digits_layout(size: u32, n: u32, top: u32) -> Digits {
+    let n = n.max(1);
+    let room = size.saturating_sub(top).max(5);
+    let mut t = (size as f32 / 8.0).round().max(1.0) as u32;
+    loop {
+        let gap = (t / 2).max(1);
+        // The tallest that leaves an even gap between the bars of a 3t+2g
+        // digit, at most three quarters of the box.
+        let tall = room.min(((size as f32) * 0.78).round() as u32);
+        let g = (tall.saturating_sub(3 * t) / 2).max(1);
+        let h = 3 * t + 2 * g;
+        let fit = size.saturating_sub(gap * (n - 1) + 2) / n;
+        let w = fit.min(((h as f32) * 0.62).round() as u32);
+        if w > 2 * t || t == 1 {
+            let w = w.max(3);
+            let total = n * w + (n - 1) * gap;
+            return Digits {
+                w,
+                h,
+                t,
+                gap,
+                x: size.saturating_sub(total) / 2,
+                y: top + room.saturating_sub(h) / 2 + room.saturating_sub(h) % 2,
+            };
+        }
+        t -= 1;
+    }
+}
+
+/// The index as digits in the band's colour, for a bar that shows them
+/// (Linux, `tray::display`, `design/bar-icon.md`). Pixel-exact bars of a seven-segment face drawn
+/// here, so no font is linked or loaded. A state with no index (an outage,
+/// a pause, nothing measured, names failing) is the mark as [`render_in`]
+/// draws it: the cross, the bars, the dashed ring, the ring and dot.
+// Drawn only by the Linux tray (`ksni_tray`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn render_digits(mark: Mark, size: u32, p: &Palette) -> Vec<u8> {
+    let IconState::Scored(index) = mark.state else {
+        return render_in(mark, size, p);
+    };
+    let size = size.max(8);
+    let text = index.clamp(0, 100).to_string();
+    let colour = band_in(index, p);
+    // The update dot keeps the top right corner: the digits sit under it.
+    let dot = if mark.update {
+        ((size as f32) * 0.2).round().max(3.0) as u32
+    } else {
+        0
+    };
+    let l = digits_layout(size, text.len() as u32, dot);
+    let mut out = vec![0u8; (size * size * 4) as usize];
+    let mut fill = |x0: u32, y0: u32, w: u32, h: u32, rgb: [u8; 3]| {
+        for y in y0..(y0 + h).min(size) {
+            for x in x0..(x0 + w).min(size) {
+                let i = ((y * size + x) * 4) as usize;
+                out[i..i + 4].copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
+            }
+        }
+    };
+    let (w, t, g) = (l.w, l.t, (l.h - 3 * l.t) / 2);
+    for (k, ch) in text.bytes().enumerate() {
+        let on = SEGMENTS[(ch - b'0') as usize];
+        let x = l.x + k as u32 * (w + l.gap);
+        let y = l.y;
+        let bars: [(u32, u32, u32, u32); 7] = [
+            (x, y, w, t),                         // a
+            (x + w - t, y, t, 2 * t + g),         // b
+            (x + w - t, y + t + g, t, 2 * t + g), // c
+            (x, y + 2 * t + 2 * g, w, t),         // d
+            (x, y + t + g, t, 2 * t + g),         // e
+            (x, y, t, 2 * t + g),                 // f
+            (x, y + t + g, w, t),                 // g
+        ];
+        for (bit, (bx, by, bw, bh)) in bars.iter().enumerate() {
+            if on & (1 << bit) != 0 {
+                fill(*bx, *by, *bw, *bh, colour);
+            }
+        }
+    }
+    if mark.update {
+        // The arc's dot, in the corner the digits left free.
+        let r = (dot as f32 - 1.0) / 2.0;
+        let (cx, cy) = (size as f32 - r - 0.5, r);
+        for y in 0..dot {
+            for x in size.saturating_sub(dot)..size {
+                let (dx, dy) = (x as f32 + 0.5 - cx - 0.5, y as f32 + 0.5 - cy - 0.5);
+                if dx * dx + dy * dy <= (r + 0.35) * (r + 0.35) {
+                    fill(x, y, 1, 1, p.warn);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The application icon: the product's mark on a plate.
@@ -691,6 +838,155 @@ pub fn update_dot_box(size: u32) -> (u32, u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+
+    // ------------------------------------------------------------ digits
+
+    fn alphas(px: &[u8]) -> Vec<u8> {
+        px.chunks_exact(4).map(|p| p[3]).collect()
+    }
+
+    /// The box a drawing covers, as (left, top, right, bottom), inclusive.
+    fn covered(px: &[u8], size: u32) -> Option<(u32, u32, u32, u32)> {
+        let mut b: Option<(u32, u32, u32, u32)> = None;
+        for (i, a) in alphas(px).iter().enumerate() {
+            if *a == 0 {
+                continue;
+            }
+            let (x, y) = (i as u32 % size, i as u32 / size);
+            b = Some(match b {
+                None => (x, y, x, y),
+                Some((l, t, r, bt)) => (l.min(x), t.min(y), r.max(x), bt.max(y)),
+            });
+        }
+        b
+    }
+
+    fn scored(i: i64, update: bool) -> Mark {
+        Mark {
+            state: IconState::Scored(i),
+            update,
+        }
+    }
+
+    /// Every index from 0 to 100 fits every bar size, in whole pixels of
+    /// the band's colour and nothing else: no smoothing to blur a 15 px
+    /// digit, no ink outside the box.
+    #[test]
+    fn the_digits_fit_every_size_in_whole_pixels_of_the_bands_colour() {
+        let p = palette(Appearance::Dark);
+        for size in [12, 15, 16, 18, 20, 22, 24, 32, 44] {
+            for i in [0, 7, 42, 58, 88, 94, 99, 100] {
+                let px = render_digits(scored(i, false), size, &p);
+                assert_eq!(px.len(), (size * size * 4) as usize);
+                let want = band_in(i, &p);
+                for c in px.chunks_exact(4) {
+                    assert!(c[3] == 0 || c[3] == 255, "{size} {i}: alpha {}", c[3]);
+                    if c[3] == 255 {
+                        assert_eq!([c[0], c[1], c[2]], want, "{size} {i}");
+                    }
+                }
+                let (l, t, r, b) = covered(&px, size).unwrap();
+                assert!(
+                    r < size && b < size && l > 0 || size < 16,
+                    "{size} {i}: {l} {t} {r} {b}"
+                );
+                // Tall enough to read: over half the box.
+                assert!((b - t + 1) * 2 > size, "{size} {i}: {} tall", b - t + 1);
+            }
+        }
+    }
+
+    /// Two different indexes are two different pictures at the smallest
+    /// size, and the strokes are at least two pixels from 15 px up.
+    #[test]
+    fn each_index_is_its_own_picture_at_a_bars_size() {
+        let p = palette(Appearance::Dark);
+        for size in [12, 15] {
+            let all: std::collections::HashSet<Vec<u8>> = (0..=100)
+                .map(|i| alphas(&render_digits(scored(i, false), size, &p)))
+                .collect();
+            assert_eq!(all.len(), 101, "{size}");
+        }
+        let l = digits_layout(15, 2, 0);
+        assert_eq!((l.w, l.h, l.t), (6, 12, 2));
+        assert!(digits_layout(15, 3, 0).w * 3 + 2 * digits_layout(15, 3, 0).gap <= 15);
+    }
+
+    /// The update dot takes the top right corner and the digits move under
+    /// it, so neither covers the other.
+    #[test]
+    fn the_update_dot_sits_above_the_digits() {
+        let p = palette(Appearance::Dark);
+        for size in [15, 22, 32] {
+            let px = render_digits(scored(88, true), size, &p);
+            let plain = render_digits(scored(88, false), size, &p);
+            let warn: Vec<usize> = px
+                .chunks_exact(4)
+                .enumerate()
+                .filter(|(_, c)| c[3] == 255 && [c[0], c[1], c[2]] == p.warn)
+                .map(|(i, _)| i)
+                .collect();
+            assert!(!warn.is_empty(), "{size}: a dot");
+            assert!(
+                warn.iter().all(|i| (*i as u32 / size) < size / 3),
+                "{size}: in the top third"
+            );
+            assert_ne!(px, plain);
+        }
+    }
+
+    /// A state with no index draws the mark it always drew: the cross, the
+    /// bars, the ring.
+    #[test]
+    fn without_an_index_the_digits_are_the_mark() {
+        let p = palette(Appearance::Dark);
+        for state in [
+            IconState::Outage,
+            IconState::Paused,
+            IconState::Idle,
+            IconState::Lookups,
+        ] {
+            let m = Mark {
+                state,
+                update: false,
+            };
+            assert_eq!(render_digits(m, 22, &p), render_in(m, 22, &p));
+        }
+        assert_eq!(
+            render_in(scored(91, false), 22, &p),
+            render(scored(91, false), 22, Appearance::Dark)
+        );
+    }
+
+    /// `HOPSENSE_ICON_SHOT=<dir>`: every size and a few states as PNGs, to
+    /// look at what a bar will draw.
+    #[test]
+    fn digits_written_to_look_at() {
+        let Some(dir) = std::env::var_os("HOPSENSE_ICON_SHOT") else {
+            return;
+        };
+        let p = palette(Appearance::Dark);
+        let dir = std::path::PathBuf::from(dir);
+        for size in [12, 15, 16, 22, 32] {
+            for (name, m) in [
+                ("94", scored(94, false)),
+                ("58", scored(58, false)),
+                ("7", scored(7, false)),
+                ("100", scored(100, false)),
+                ("88u", scored(88, true)),
+                (
+                    "down",
+                    Mark {
+                        state: IconState::Outage,
+                        update: false,
+                    },
+                ),
+            ] {
+                let png = crate::png::encode_rgba(&render_digits(m, size, &p), size);
+                std::fs::write(dir.join(format!("d{size}-{name}.png")), png).unwrap();
+            }
+        }
+    }
     use super::*;
 
     const BOTH: [Appearance; 2] = [Appearance::Dark, Appearance::Light];

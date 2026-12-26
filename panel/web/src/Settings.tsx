@@ -9,11 +9,13 @@ import { useEffect, useRef, useState } from 'react'
 import mark from './assets/mark.png'
 import { ask } from './bridge'
 import Connect from './Connect'
+import BarIcon from './BarIcon'
 import Leave from './Leave'
 import Modules from './Modules'
 import Notices from './Notices'
+import SpeedSettings from './SpeedSettings'
 import { useFitHeight } from './fit'
-import { bytesText, spanText, type AboutView, type NoticeSwitches } from './types'
+import { bytesText, spanText, type AboutView, type NoticeSwitches, type SettingsView } from './types'
 
 export default function Settings({
   onClose,
@@ -26,6 +28,8 @@ export default function Settings({
   intent,
   connectIntent,
   notices,
+  trayDisplay,
+  speed,
 }: {
   onClose: () => void
   brand: string
@@ -40,6 +44,10 @@ export default function Settings({
   connectIntent: boolean
   /** None from an agent older than the switches, which would not act on them. */
   notices: NoticeSwitches | null
+  /** Digits or the gauge on a Linux bar; none where the tray has no digits. */
+  trayDisplay: 'digits' | 'icon' | null
+  /** The person's own settings; none from an agent older than them (2026-12-25). */
+  speed: SettingsView | null
 }) {
   const root = useRef<HTMLDivElement>(null)
   // While the agent is being asked to leave, going back would stop following
@@ -82,6 +90,8 @@ export default function Settings({
             </button>
           </div>
           {notices !== null ? <Notices notices={notices} stale={stale} /> : null}
+          {trayDisplay !== null ? <BarIcon display={trayDisplay} stale={stale} /> : null}
+          {speed !== null ? <SpeedSettings settings={speed} stale={stale} /> : null}
           <Modules stale={stale} />
           <section className="settings-section" aria-labelledby="settings-service">
             <div className="settings-label" id="settings-service">

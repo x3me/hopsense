@@ -577,6 +577,7 @@ mod tests {
             leg: "local".into(),
             detail: detail.into(),
             cause: None,
+            ap: None,
         }
     }
 

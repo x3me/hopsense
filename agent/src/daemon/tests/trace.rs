@@ -180,6 +180,7 @@ fn a_trace_and_a_capacity_run_never_overlap_and_the_check_waits_for_a_trace() {
         run_mb: 100,
         daily_mb: 1000,
         targets: vec!["cloudflare".into()],
+        once: None,
     };
     let mut h = harness_on(true, &config_with(Some(trace_cfg()), Some(cap)));
     h.capacity.hold_next.set(true);

@@ -58,7 +58,12 @@ files.
   every 5 s. The marks are separate from the window's `panel-open`, so a
   stream that ends never takes the window's away, and per key, so a bar
   that shows only the reading now does not have the half hour, 45 KB,
-  rewritten every five seconds for nobody.
+  rewritten every five seconds for nobody. A third key, `apps`
+  (2026-12-25), reads the programs using the network out of `live.json`
+  ([apps](apps.md)): the same readings `live` carries, as their own
+  document. Its mark, `reader-apps`, also has the agent read the system's
+  table every 3 s instead of every 30, as the window's Apps view does, so
+  a bar that streams `live` all day does not.
 - **No busy polling.** On Linux the stream sleeps in `poll(2)` on an
   inotify watch of the files' folder (*Where the files are*, below) and
   on its standard output. The
@@ -103,8 +108,55 @@ minutes.
 - Networks are numbered as the history numbered them, the same `n` in
   every document and in the assistant's answers, with the fingerprint so
   a reader can match `live`'s `route.fingerprint`.
-- Bounded: at most seven days (one by the minute), 1,000 events, 200
-  checks; every string one line of at most 300 characters.
+- Bounded: at most a day by the minute, 370 days by the hour (seven for
+  events and checks), 1,000 events, 200 checks; every string one line of
+  at most 300 characters.
+
+## Hours kept for a year `[R]`
+
+The minutes are kept seven days, as before. Since 2026-12-25 each hour
+is also folded into one row once it is over and kept 370 days (schema
+v6, `hours`; `Store::fold_hours`), as Nexthop keeps a year of hourly
+rows. One fold makes every row (`hopsense_core::hours::row`): the
+document's hours, the assistant's `history` (whose `bucket_figures`
+takes its figures), the kept hours and the details window's week. So a
+kept hour is the row its minutes gave, and reads the same once they are
+gone; a test holds a document equal before and after the fold.
+
+- **Folded once, after the minute that ends the hour.** The loop asks
+  after every minute it writes; until an hour has ended that is a number
+  compared in memory. The hour's minutes are then read once, about
+  11 ms for sixty rows on this laptop, the fold itself 9 µs. A minute
+  that arrives for an hour already folded stays a minute.
+- **On the computer's clock.** An hour starts where `query` starts it,
+  `tz_offset_s` east of UTC (half past the hour in India). A move to
+  another offset starts the next hour where the last ended, so no minute
+  is in two rows; that hour says how many minutes it has.
+- **A history without hours** is folded from its minutes six hours a
+  call: a week took 0.55 s in 29 calls, the longest 68 ms, where one call
+  for the week stalled the loop 1.8 s. An absence of days costs nothing:
+  the fold resumes at the next minute there is.
+- **The network keeps its number** while an hour names it: the number
+  goes with the last minute, check or hour on it. A network only kept
+  hours name is listed with its first and last hour.
+- **What it costs.** On this laptop's history (10,134 minutes, 40 MB of
+  minute rows) a week of hours is 169 rows, 64 KB of row text in 80 KB of
+  pages: 380 bytes a row, about 4 MB for a year.
+- **The window's week** draws a bar an hour from these rows, the hour
+  still going folded from its minutes by the same function: a refresh
+  of the week reads in 1.5 ms what the day's 1,439 minutes read in
+  17 ms (release build, the same history). Its events are a line a day
+  on the computer's clock: the day's weightiest event in its own words
+  (the most severe, then the longest, then the newest) and how many more
+  there were. An hour's loss is ticked on the chart from 0.5 %, the Wi-Fi
+  leg's amber ([wifi-loss](wifi-loss.md)): nearly every hour loses a
+  probe somewhere.
+- **No index an hour.** The minute row carries no score, and the index
+  is scored from a live window, a day's Reliability and three hours of
+  checks; an hour's index is not a figure the model defines, so none is
+  kept or drawn. The agent could score one at the fold from the hour's
+  minutes, events and checks, as a rule of its own with its own vectors;
+  that is a decision, not a port.
 
 ## What it costs `[R]`
 
@@ -134,7 +186,8 @@ bytes written).
 ## Where the files are `[R]`
 
 `live.json`, `recent.json` and the marks that ask for them (`panel-open`,
-`reader-live`, `reader-recent`) are rewritten while someone watches and
+`reader-live`, `reader-recent`, and since 2026-12-25 `reader-apps`) are
+rewritten while someone watches and
 rebuilt from the loop's memory at every start: nothing in them needs a
 disk. Since 2026-12-25 one rule says where they are,
 `hopsense_core::statedir::live_dir`, and every writer and reader asks it
@@ -162,7 +215,8 @@ state rule once did (2026-10-12).
   files: the runtime name is the brand's, so two agents of one user on
   two state folders would otherwise share one `live.json`. And a runtime
   folder that fails a check is not used by the agent or by any reader.
-- **What moves and what stays.** Only these five files. The history, the
+- **What moves and what stays.** Only these files (five, six with
+  `reader-apps`). The history, the
   identity, the request and answer files (`panel-request.json`,
   `connect-request.json`, the update's ask, `tray-anchor.json`, …) and
   `agent.lock` stay in the state folder: each is written rarely or must
@@ -212,10 +266,52 @@ state rule once did (2026-10-12).
   `history.db` and no five-second points for it. A stale `live.json`
   left by a crash no longer survives a reboot either.
 
+## Figures the loop already held `[R]`
+
+Added 2026-12-25, each a new key within version 1, each read from what
+the loop already computes or reads, so nothing new is measured or asked
+of the system:
+
+- **The public address** (`live.public`), from the trace fetch a speed
+  check or a sign-in-page check already makes, on the network it was
+  fetched on. It is this computer's alone: the wire carries what it
+  always carried (the minute row's network label), and the report file is
+  unchanged. The window shows it masked to its first two parts until
+  tapped, Nexthop's rule, because screenshots travel.
+- **Latency under load** (`live.lag.load`): the idle and loaded halves of
+  the load window `inflation` is computed from, with the drain after it;
+  `added_ms` is withheld when the loaded median is under 95 % of the idle
+  one, a result wrong in direction.
+- **The Wi-Fi station's counters** (`live.link.station`): frames sent,
+  retried and never acknowledged, and beacons lost since association,
+  from the station read the minute's retry window already takes (Linux's
+  nl80211); `null` on macOS and Windows, which give none.
+- **Each point's traffic** (`recent.points[].down_bytes_per_s`,
+  `up_bytes_per_s`): the bucket's own mean from the interface counters
+  the minute's traffic is accumulated from (the first reading in each
+  five-second bucket is kept, 362 at most), never the three-second
+  snapshot and never a minute spread over its points; none across a seam.
+  Kept out of the report file, whose contract is its own.
+- **The person's settings** (`live.settings`): [the speed
+  check](speed-check.md)'s *A person's settings*.
+- **The stats grid and the bench** were already there with their units
+  (`legs.*`, `instruments[]`); the contract now says their windows, the
+  last 30 s and the bench's five minutes.
+- **What they cost.** Measured 2026-12-25 on a Linux laptop (Wi-Fi),
+  release builds of the agent before and after side by side, headless on
+  state folders of their own, 300 s after 30 s: 0.30 and 0.28 % of a
+  core, 21.9 and 21.8 switches a second, 12.0 and 12.1 MB resident, the
+  difference inside the noise. `live.json` grew from 2.9 KB to 3.3 KB
+  (the settings 140 bytes, the load 110, the station 120, the address
+  50). `recent.json` gains 22 bytes a point with traffic, written `rx`
+  and `tx` in the agent's file: about 8 KB on a half hour's 38 KB, so a
+  reader of `recent` has about 46 KB rewritten every five seconds, in
+  memory on Linux.
+
 ## What it does not include yet `[I]`
 
-What Nexthop's panel shows and the agent does not measure or keep, each
-a later addition within version 1 (new keys): the Wi-Fi network's and the
-access point's names, per-app traffic, the peak test, timing as
-applications see it, hourly rows kept for a year, the station's counters,
-the public address, and a per-minute index.
+What Nexthop's panel shows and the agent does not measure or keep, a
+later addition within version 1 (new keys): a per-minute or per-hour
+index. Per-app traffic and timing as applications see it arrived on
+2026-12-25 as `live.modules.apps` and `live.modules.sockets`, on Linux,
+while each module is on ([apps](apps.md)).

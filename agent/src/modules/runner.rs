@@ -9,7 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use hopsense_core::capacity::CapacityPlan;
-use hopsense_core::wire::{CapacityCfg, Direction, ModuleRecord, Modules, Network, window_minutes};
+use hopsense_core::store::Store;
+use hopsense_core::wire::{
+    CapacityCfg, CapacityOnce, Direction, ModuleRecord, Modules, Network, window_minutes,
+};
+use serde::{Deserialize, Serialize};
 
 use super::budget::{Budget, MB};
 use crate::deps::{CapacityPart, CapacityTicket};
@@ -24,6 +28,156 @@ pub(crate) const MIN_LEFT: u64 = 10 * MB;
 /// How long before a content check is due no run starts: a run and the
 /// content check never overlap, and the check is not kept waiting.
 pub(crate) const CONTENT_CLEAR_S: f64 = 120.0;
+
+/// The store's meta key for the one-shots this agent has run or given up
+/// (`capacity@3`), as `[{"id":…,"until":…},…]`: a restart never runs one
+/// again, whether or not the sink was reached in between.
+pub(crate) const META_ONCE: &str = "modules.capacity.once";
+/// The one-shots kept, the latest `until`s: a sink asks for three a day at
+/// most. One evicted could only run again if this clock went back to within
+/// an hour of its `until` (`CapacityOnce::live`), days after sixteen later
+/// ones ran.
+pub(crate) const ONCE_KEPT: usize = 16;
+
+/// One one-shot this agent acted on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct OnceKept {
+    pub id: String,
+    pub until: i64,
+}
+
+/// The one-shots this agent has run or given up (`capacity@3`,
+/// design/modules.md): read from the store's meta the first time a live one
+/// is asked about, then held in memory, so a tick asks nothing of the store.
+/// Every id is held in memory the moment it is acted on, whether or not the
+/// store kept it, so this process never runs one twice; the store's copy is
+/// what a restart reads.
+#[derive(Default)]
+pub(crate) struct Onces {
+    /// The store's list, once read.
+    kept: Option<Vec<OnceKept>>,
+    /// Ids refused because the store could not be read: never run, and the
+    /// store not asked again for them.
+    unread: Vec<String>,
+}
+
+impl Onces {
+    /// Whether `once` was run or given up already. A store that cannot be
+    /// read answers yes, as an allowance that cannot be read runs nothing: no
+    /// run rather than a run twice. A list that cannot be read as one is
+    /// begun afresh with `once` given up in it, so it blocks no later one.
+    pub(crate) fn done(&mut self, store: &Store, once: &CapacityOnce) -> bool {
+        if self.unread.contains(&once.id) {
+            return true;
+        }
+        if let Some(kept) = self.load(store) {
+            return kept.iter().any(|k| k.id == once.id);
+        }
+        if self.kept.is_some() {
+            // Read, but not as a list: given up, and written afresh.
+            self.mark(store, once);
+        } else {
+            self.refuse(&once.id);
+        }
+        true
+    }
+
+    /// Keep `once` as acted on, before its run starts or when a guard gives
+    /// it up: in memory at once, then in the store; whether the store kept
+    /// it. A run starts only on a kept mark, as a part starts only on a kept
+    /// allowance.
+    pub(crate) fn mark(&mut self, store: &Store, once: &CapacityOnce) -> bool {
+        if self.kept.is_none() {
+            // Never written over a list not read: that would forget its ids.
+            let _ = self.load(store);
+            if self.kept.is_none() {
+                self.refuse(&once.id);
+                return false;
+            }
+        }
+        let kept = self.kept.get_or_insert_with(Vec::new);
+        if !kept.iter().any(|k| k.id == once.id) {
+            kept.push(OnceKept {
+                id: once.id.clone(),
+                until: once.until,
+            });
+        }
+        while kept.len() > ONCE_KEPT {
+            let oldest = (0..kept.len())
+                .min_by_key(|&i| kept[i].until)
+                .expect("not empty");
+            kept.remove(oldest);
+        }
+        let text = match serde_json::to_string(kept) {
+            Ok(text) => text,
+            Err(e) => {
+                log::warn!("modules: the one-shot was not kept: {e}");
+                return false;
+            }
+        };
+        if !once_writable() {
+            log::warn!("modules: the one-shot was not kept: refused");
+            return false;
+        }
+        if let Err(e) = store.meta_set(META_ONCE, &text) {
+            log::warn!("modules: the one-shot was not kept: {e}");
+            return false;
+        }
+        true
+    }
+
+    /// The store's list, read the first time. `None` when the store could
+    /// not be read (nothing cached, so a later one-shot reads again) or
+    /// when it holds something that is not a list (cached empty, so the
+    /// next mark writes a list over it).
+    fn load(&mut self, store: &Store) -> Option<&Vec<OnceKept>> {
+        if self.kept.is_none() {
+            match store.meta_get(META_ONCE) {
+                Ok(None) => self.kept = Some(Vec::new()),
+                Ok(Some(text)) => match serde_json::from_str::<Vec<OnceKept>>(&text) {
+                    Ok(list) => self.kept = Some(list),
+                    Err(e) => {
+                        log::warn!(
+                            "modules: the one-shots kept were unreadable, begun afresh: {e}"
+                        );
+                        self.kept = Some(Vec::new());
+                        return None;
+                    }
+                },
+                Err(e) => {
+                    log::warn!("modules: the one-shots kept could not be read: {e}");
+                    return None;
+                }
+            }
+        }
+        self.kept.as_ref()
+    }
+
+    fn refuse(&mut self, id: &str) {
+        if !self.unread.iter().any(|u| u == id) {
+            self.unread.push(id.to_string());
+        }
+        if self.unread.len() > ONCE_KEPT {
+            self.unread.remove(0);
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's store that refuses a one-shot's mark (a full disk).
+    pub(crate) static REFUSE_ONCE_WRITES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(not(test))]
+fn once_writable() -> bool {
+    true
+}
+
+#[cfg(test)]
+fn once_writable() -> bool {
+    !REFUSE_ONCE_WRITES.with(std::cell::Cell::get)
+}
 
 /// The capacity module's settings when the sink switched it on to a
 /// target this agent runs it to. Whether this machine may run it at all
@@ -123,6 +277,9 @@ pub(crate) fn record(
         changed_ttl: None,
         changed_from: None,
         failure,
+        vpn: None,
+        band_mhz: None,
+        once: None,
     }
 }
 
@@ -147,6 +304,9 @@ pub(crate) struct Running {
     pub in_flight: Option<u64>,
     /// The last part's record `ts`.
     pub last_ts: Option<i64>,
+    /// The one-shot it runs for (`capacity@3`), whose id each of its parts
+    /// carries; `None` for a scheduled run.
+    pub once: Option<String>,
     /// The guard that stopped it, the first one.
     pub stopped_by: Option<&'static str>,
     /// Whether a record of this run names that guard.
@@ -239,6 +399,8 @@ pub(crate) struct State {
     /// clock; 0 for never.
     pub last_run: f64,
     pub running: Option<Running>,
+    /// The one-shots run or given up (`capacity@3`).
+    pub onces: Onces,
     /// The trace module's schedule and the trace in flight
     /// (`modules::trace`). One module runs at a time: a trace and a
     /// capacity run never overlap.
@@ -247,12 +409,16 @@ pub(crate) struct State {
     pub switch: super::switch::Switch,
     /// The `kicks` module's listener (`modules::kicks`).
     pub kicks: super::kicks::Kicks,
+    /// The peak test a person presses for (`modules::peak`).
+    pub peak: super::peak::Peak,
+    /// The `apps` and `sockets` modules' reader (`modules::apps`).
+    pub apps: super::apps::Apps,
 }
 
 impl State {
-    /// Whether any module runs: a capacity run or a trace.
+    /// Whether any module runs: a capacity run, a trace or a peak test.
     pub fn is_running(&self) -> bool {
-        self.running.is_some() || self.trace.running.is_some()
+        self.running.is_some() || self.trace.running.is_some() || self.peak.is_running()
     }
 
     /// Stop every module in flight for `guard` (a pause, the agent
@@ -260,6 +426,7 @@ impl State {
     pub fn stop(&mut self, guard: &'static str) {
         self.stop_capacity(guard);
         self.trace.stop(guard);
+        self.peak.stop(guard);
     }
 
     /// Stop the capacity run in flight, if any, for `guard`: the part
@@ -284,6 +451,7 @@ impl State {
             run.started += step_s;
         }
         self.trace.carry_across_step(step_s);
+        self.peak.carry_across_step(step_s);
     }
 }
 
@@ -304,6 +472,7 @@ mod tests {
             run_mb,
             daily_mb: 1000,
             targets: vec![TARGET.into()],
+            once: None,
         }
     }
 
@@ -497,6 +666,7 @@ mod tests {
             next: 4,
             in_flight: None,
             last_ts: None,
+            once: None,
             stopped_by: None,
             named: false,
             daily_mb: 1000,
@@ -532,6 +702,89 @@ mod tests {
         assert_eq!(rec.failure.as_deref(), Some("down:asleep"));
         assert_eq!((rec.streams, rec.bytes), (Some(8), Some(0)));
         assert_eq!((rec.mbps, rec.seconds, rec.rtt_ms), (None, None, None));
+    }
+
+    fn once(id: &str, until: i64) -> CapacityOnce {
+        CapacityOnce {
+            id: id.into(),
+            until,
+        }
+    }
+
+    /// What one process marked, the next one reads: the store's list is
+    /// what a restart goes by.
+    #[test]
+    fn a_marked_one_shot_is_done_for_the_next_process_too() {
+        let store = Store::open_in_memory().unwrap();
+        let mut first = Onces::default();
+        assert!(!first.done(&store, &once("a", 100)));
+        assert!(first.mark(&store, &once("a", 100)));
+        assert!(first.done(&store, &once("a", 100)));
+        assert!(
+            first.done(&store, &once("a", 999)),
+            "the id, whatever its until"
+        );
+        assert!(!first.done(&store, &once("b", 100)));
+        let mut next = Onces::default();
+        assert!(next.done(&store, &once("a", 100)));
+        assert!(!next.done(&store, &once("b", 100)));
+        // Marked twice, kept once.
+        assert!(next.mark(&store, &once("a", 100)));
+        let text = store.meta_get(META_ONCE).unwrap().unwrap();
+        assert_eq!(text, r#"[{"id":"a","until":100}]"#);
+    }
+
+    /// The list is bounded: past [`ONCE_KEPT`] the earliest `until` goes,
+    /// never the newest.
+    #[test]
+    fn the_one_shots_kept_are_bounded_by_their_latest_until() {
+        let store = Store::open_in_memory().unwrap();
+        let mut o = Onces::default();
+        // Marked out of order: the earliest until is the 10th.
+        for i in 0..=ONCE_KEPT as i64 {
+            let until = if i == 10 { 1 } else { 1000 + i };
+            assert!(o.mark(&store, &once(&format!("p{i}"), until)));
+        }
+        let kept: Vec<OnceKept> =
+            serde_json::from_str(&store.meta_get(META_ONCE).unwrap().unwrap()).unwrap();
+        assert_eq!(kept.len(), ONCE_KEPT);
+        assert!(
+            !kept.iter().any(|k| k.id == "p10"),
+            "the earliest until went"
+        );
+        assert!(kept.iter().any(|k| k.id == "p0") && kept.iter().any(|k| k.id == "p16"));
+    }
+
+    /// A list that cannot be read as one: the one-shot asked about is
+    /// given up (it may have run), and a list is written over it, so no
+    /// later one-shot is blocked by it.
+    #[test]
+    fn an_unreadable_list_gives_up_the_one_shot_and_is_written_afresh() {
+        let store = Store::open_in_memory().unwrap();
+        store.meta_set(META_ONCE, "not a list").unwrap();
+        let mut o = Onces::default();
+        assert!(o.done(&store, &once("a", 100)), "given up, not run");
+        assert_eq!(
+            store.meta_get(META_ONCE).unwrap().unwrap(),
+            r#"[{"id":"a","until":100}]"#
+        );
+        let mut next = Onces::default();
+        assert!(next.done(&store, &once("a", 100)));
+        assert!(!next.done(&store, &once("b", 200)), "a later press runs");
+    }
+
+    /// A mark the store refused is still held in this process: the id is
+    /// done here, and the store, which a restart reads, has none of it.
+    #[test]
+    fn a_refused_mark_is_held_in_memory_only() {
+        let store = Store::open_in_memory().unwrap();
+        let mut o = Onces::default();
+        REFUSE_ONCE_WRITES.with(|r| r.set(true));
+        let kept = o.mark(&store, &once("a", 100));
+        REFUSE_ONCE_WRITES.with(|r| r.set(false));
+        assert!(!kept);
+        assert!(o.done(&store, &once("a", 100)));
+        assert_eq!(store.meta_get(META_ONCE).unwrap(), None);
     }
 
     #[test]

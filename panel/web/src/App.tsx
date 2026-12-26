@@ -5,7 +5,7 @@
 // null it is drawn as a dash — see `types.ts`, which is why every optional
 // number is typed `| null` rather than defaulted.
 
-import { Ellipsis, EthernetPort, Info, LoaderCircle, LockKeyhole, Settings as SettingsIcon, Smartphone, Wifi, WifiOff, X, type LucideIcon } from 'lucide-react'
+import { ArrowDownUp, Ellipsis, EthernetPort, Info, LoaderCircle, LockKeyhole, Settings as SettingsIcon, Smartphone, Wifi, WifiOff, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { ask } from './bridge'
@@ -13,15 +13,16 @@ import { startsDrag } from './drag'
 import Support from './Support'
 import Download from './Download'
 import Settings from './Settings'
+import Apps from './Apps'
 import ToldLine from './ToldLine'
 
 import { Route } from './components/Route'
 import { CHART_H, CHART_MIN_H, LatencyChart } from './components/Latency'
 import type { PanelView, TimeRange } from './types'
-import { bandOfWord, checkButton, checkProgress, clock, ms, num, thinHistory } from './types'
+import { bandOfWord, checkButton, checkProgress, clock, dayLabel, ms, num, peakButton, thinHistory } from './types'
 
 const REFRESH_MS = 2000
-const RANGES: Array<[TimeRange, string]> = [['5m', '5 min'], ['30m', '30 min'], ['1h', '1 hour'], ['24h', '24 hours']]
+const RANGES: Array<[TimeRange, string]> = [['5m', '5 min'], ['30m', '30 min'], ['1h', '1 hour'], ['24h', '24 hours'], ['7d', '7 days']]
 const RANGE_KEY = 'hopsense.panel.history-range'
 function savedRange(): TimeRange | null {
   try {
@@ -82,11 +83,13 @@ function settledHeight(before: number, granted: number): Promise<number> {
 // One event: its time and sentence, and for a Wi-Fi drop the `kicks`
 // module explained, the 802.11 reason behind an (i) (2026-12-25,
 // design/wifi-drops.md): the row says who ended it, the code is a tap away.
-function EventRow({ e, tzOffsetS }: { e: PanelView['events'][number]; tzOffsetS: number }) {
+// On the week a row is a day's (2026-12-25): its day in place of a time.
+function EventRow({ e, tzOffsetS, now }: { e: PanelView['events'][number]; tzOffsetS: number; now: number }) {
   const [open, setOpen] = useState(false)
+  const day = e.day_events !== undefined && e.day_events !== null
   return (
-    <div className="e" data-event={e.kind}>
-      <span className="t">{clock(e.ts, tzOffsetS)}</span>
+    <div className="e" data-event={e.kind} data-event-day={day ? '' : undefined}>
+      <span className="t">{day ? dayLabel(e.ts, tzOffsetS, now) : clock(e.ts, tzOffsetS)}</span>
       <span>
         {e.text}
         {e.why ? (
@@ -131,9 +134,14 @@ export default function App() {
   const undecided = useRef(savedRange() === null)
   const request = useRef(0)
   const [asked, setAsked] = useState<number | null>(null)
+  // The peak test pressed and not yet answered: its id and when.
+  const [peakAsked, setPeakAsked] = useState<{ id: string; at: number } | null>(null)
   const [supportOpen, setSupportOpen] = useState(false)
   const [downloadOpen, setDownloadOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // The Apps view (2026-12-25, design/apps.md), while `apps` or `sockets`
+  // is on: a view of its own, as Settings is.
+  const [appsOpen, setAppsOpen] = useState(false)
   // The actions live behind ⋯ beside Settings (2026-09-25): the row of
   // three under the chart cost the height a short Windows screen did not
   // have, and the panel scrolled even after it shrank its chart.
@@ -184,14 +192,16 @@ export default function App() {
 
   const refresh = useCallback(() => {
     const id = ++request.current
-    ask<PanelView>('panel_view', { range })
+    // With the Apps view open, the agent is asked to read the programs
+    // every 3 s rather than every 30 (`reader-apps`).
+    ask<PanelView>('panel_view', { range, apps: appsOpen })
       .then((v) => {
         if (id !== request.current) return
         setView(v)
         setError(null)
       })
       .catch((e) => { if (id === request.current) setError(String(e)) })
-  }, [range])
+  }, [range, appsOpen])
 
   // Pause the 2 s refresh timer on non-live forms that read no live data
   // (`Support`, `Download`). Settings stays subscribed because notification
@@ -248,7 +258,7 @@ export default function App() {
     }
     return false
   }
-  const showingLive = !opening && !supportOpen && !downloadOpen && !settingsOpen && error === null && view !== null
+  const showingLive = !opening && !supportOpen && !downloadOpen && !settingsOpen && !appsOpen && error === null && view !== null
   useLayoutEffect(() => {
     if (!showingLive) return
     const inner = content.current
@@ -377,11 +387,17 @@ export default function App() {
   // Escape closes the menu only.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !supportOpen && !downloadOpen && !settingsOpen && !moreOpen) ask('dismiss').catch(() => {})
+      if (e.key === 'Escape' && !supportOpen && !downloadOpen && !settingsOpen && !appsOpen && !moreOpen) ask('dismiss').catch(() => {})
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [supportOpen, downloadOpen, settingsOpen, moreOpen])
+  }, [supportOpen, downloadOpen, settingsOpen, appsOpen, moreOpen])
+
+  // Both modules turned off while the view is open: back to the window.
+  const appsShown = view?.apps != null
+  useEffect(() => {
+    if (appsOpen && view !== null && !appsShown) setAppsOpen(false)
+  }, [appsOpen, appsShown, view])
 
   // The tray opened the window at the leave confirmation (`--leave`): that
   // lives in Settings now, so open there.
@@ -412,8 +428,14 @@ export default function App() {
         intent={leaveIntent}
         connectIntent={connectIntent}
         notices={view.notices ?? null}
+        trayDisplay={view.tray_display ?? null}
+        speed={view.settings ?? null}
       />
     )
+  }
+
+  if (appsOpen && view?.apps) {
+    return <Apps apps={view.apps} tzOffsetS={view.tz_offset_s} onClose={() => setAppsOpen(false)} />
   }
 
   // The way out that is always on screen (2026-09-14): a panel dragged away
@@ -470,6 +492,18 @@ export default function App() {
           <WhereLine view={view} />
         </div>
         <div className="tools">
+        {view.apps ? (
+          <button
+            type="button"
+            className="apps-open"
+            aria-label="Apps using the network"
+            title="Apps using the network"
+            data-apps-open=""
+            onClick={() => setAppsOpen(true)}
+          >
+            <ArrowDownUp size={14} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        ) : null}
         <button
           type="button"
           className="more-open"
@@ -520,8 +554,9 @@ export default function App() {
         <ToldLine onTurnOff={() => setSettingsOpen(true)} />
 
         <CheckStatus view={view} asked={asked} onAsked={setAsked} />
+        <PeakStatus view={view} pressed={peakAsked} onPressed={setPeakAsked} />
 
-        <Route route={view.route} hops={view.hops} spark={view.spark} live={!view.stale} note={view.path_note ?? null} noteTip={view.path_note_tip ?? []} noteTone={view.state === 'tunnel-down' ? 'tunnel' : 'warn'} link={view.link ?? null} bandFlag={view.band_flag ?? null} marks={view.spark_marks ?? []} own={view.own ?? null} />
+        <Route route={view.route} hops={view.hops} spark={view.spark} live={!view.stale} note={view.path_note ?? null} noteTip={view.path_note_tip ?? []} noteTone={view.state === 'tunnel-down' ? 'tunnel' : 'warn'} link={view.link ?? null} bandFlag={view.band_flag ?? null} marks={view.spark_marks ?? []} own={view.own ?? null} publicAddr={view.public ?? null} />
 
         {view.pillars.length > 0 ? (
           <div className="pillars">
@@ -589,7 +624,7 @@ export default function App() {
           {/* An empty list says nothing (2026-09-24): no event is not news. */}
           {view.events.length === 0 ? null : (
             view.events.map((e) => (
-              <EventRow key={`${e.ts}-${e.kind}`} e={e} tzOffsetS={view.tz_offset_s} />
+              <EventRow key={`${e.ts}-${e.kind}`} e={e} tzOffsetS={view.tz_offset_s} now={view.at ?? e.ts} />
             ))
           )}
         </div>
@@ -634,6 +669,8 @@ export default function App() {
           view={view}
           asked={asked}
           onAsked={setAsked}
+          peakAsked={peakAsked}
+          onPeakAsked={setPeakAsked}
           onSupport={openSupport}
           onDownload={openDownload}
           onClose={() => setMoreOpen(false)}
@@ -657,15 +694,47 @@ function WhereLine({ view }: { view: PanelView }) {
   if (view.enrolment === undefined) {
     return <span className="where" data-network="">{whoLine(view)}</span>
   }
+  return <WhereRow view={view} />
+}
+
+/**
+ * The connection line on a current view, with the Wi-Fi's names in it and,
+ * on Wi-Fi, an (i) saying where they come from (2026-12-25,
+ * design/wifi-names.md).
+ */
+function WhereRow({ view }: { view: PanelView }) {
+  const [open, setOpen] = useState(false)
   const Icon = view.network_kind ? LINK_ICON[view.network_kind] : undefined
   const age = view.age_s ?? null
   const fresh = view.stale ? 'not updating' : age === null ? null : age < 5 ? 'measured just now' : `measured ${Math.round(age)} s ago`
+  const tip = view.network_tip ?? []
   return (
-    <div className="where" data-network="">
-      {Icon ? <Icon size={13} strokeWidth={2} aria-hidden="true" data-link-icon={view.network_kind ?? ''} /> : null}
-      {view.network ? <span className="name" data-network-name="">{view.network}</span> : null}
-      {fresh ? <span className="fresh">{view.network ? ` · ${fresh}` : fresh}</span> : null}
-    </div>
+    <>
+      <div className="where" data-network="">
+        {Icon ? <Icon size={13} strokeWidth={2} aria-hidden="true" data-link-icon={view.network_kind ?? ''} /> : null}
+        {view.network ? <span className="name" data-network-name="">{view.network}</span> : null}
+        {tip.length ? (
+          <button
+            type="button"
+            className="i"
+            aria-label="Where the names come from"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            data-network-info=""
+          >
+            <Info size={11} strokeWidth={2} aria-hidden="true" />
+          </button>
+        ) : null}
+        {fresh ? <span className="fresh">{view.network ? ` · ${fresh}` : fresh}</span> : null}
+      </div>
+      {open && tip.length ? (
+        <div className="where-tip" data-network-tip="">
+          {tip.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </div>
+      ) : null}
+    </>
   )
 }
 
@@ -749,6 +818,45 @@ function CheckStatus({
   )
 }
 
+/** How long a peak result stays in the body after it came. */
+const PEAK_SHOWN_S = 60
+
+/**
+ * A peak test pressed for (design/modules.md), in the panel's body: what
+ * it waits for or the part running, then the agent's sentence for the
+ * result, as the speed check's line does. Nothing is drawn otherwise.
+ */
+function PeakStatus({
+  view,
+  pressed,
+  onPressed,
+}: {
+  view: PanelView
+  pressed: { id: string; at: number } | null
+  onPressed: (p: { id: string; at: number } | null) => void
+}) {
+  const now = Date.now() / 1000
+  const { text, busy } = peakButton(view.peak, pressed, now)
+  const answered = pressed !== null && view.peak?.id === pressed.id
+  const [shownUntil, setShownUntil] = useState(0)
+  useEffect(() => {
+    if (answered) {
+      setShownUntil(Date.now() / 1000 + PEAK_SHOWN_S)
+      onPressed(null)
+    }
+  }, [answered, onPressed])
+  const result = !busy && view.peak?.message != null && now < shownUntil
+  if (!view.peak || (!busy && !result && pressed === null)) return null
+  return (
+    <div className="check-status" data-testid="peak-status">
+      <div className="check-line">
+        {busy ? <LoaderCircle aria-hidden="true" className="spin" size={12} strokeWidth={2.2} /> : null}
+        <span aria-live="polite">{text}</span>
+      </div>
+    </div>
+  )
+}
+
 /**
  * The ⋯ menu beside Settings: run a speed check, open the dashboard,
  * download a report, report a problem. It lays over the panel, so opening it never changes the window's
@@ -758,6 +866,8 @@ function MoreMenu({
   view,
   asked,
   onAsked,
+  peakAsked,
+  onPeakAsked,
   onSupport,
   onDownload,
   onClose,
@@ -765,6 +875,8 @@ function MoreMenu({
   view: PanelView
   asked: number | null
   onAsked: (t: number | null) => void
+  peakAsked: { id: string; at: number } | null
+  onPeakAsked: (p: { id: string; at: number } | null) => void
   onSupport: () => void
   onDownload: () => void
   onClose: () => void
@@ -792,6 +904,7 @@ function MoreMenu({
     }
   }, [onClose])
   const { text, busy } = checkState(view, asked)
+  const { text: peakText, busy: peakBusy } = peakButton(view.peak, peakAsked, Date.now() / 1000)
   return (
     <div className="more-menu" role="menu" ref={menu} data-testid="more-menu">
       <button
@@ -811,6 +924,25 @@ function MoreMenu({
         {busy ? <LoaderCircle aria-hidden="true" className="spin" size={12} strokeWidth={2.2} /> : null}
         <span>{text}</span>
       </button>
+      {view.peak ? (
+        <button
+          type="button"
+          role="menuitem"
+          disabled={peakBusy}
+          aria-busy={peakBusy}
+          data-testid="peak-button"
+          title="Up to 400 MB down and 200 MB up, to speed.cloudflare.com"
+          onClick={() => {
+            ask<string>('request_peak')
+              .then((id) => onPeakAsked({ id, at: Date.now() / 1000 }))
+              .catch(() => {})
+            onClose()
+          }}
+        >
+          {peakBusy ? <LoaderCircle aria-hidden="true" className="spin" size={12} strokeWidth={2.2} /> : null}
+          <span>{peakBusy ? peakText : 'Run a peak test'}</span>
+        </button>
+      ) : null}
       <button
         type="button"
         role="menuitem"

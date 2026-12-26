@@ -16,6 +16,7 @@ use crate::daemon::AGENT_VERSION;
 use crate::tray::icon::{Appearance, IconState, Mark};
 
 pub mod anchor;
+pub mod display;
 pub mod icon;
 pub mod panel;
 /// The tray's platform layer. Windows and macOS always; Linux only with
@@ -26,6 +27,9 @@ pub mod panel;
     all(target_os = "linux", feature = "tray-linux")
 ))]
 pub mod platform;
+#[cfg(target_os = "linux")]
+#[cfg_attr(not(feature = "tray-linux"), allow(dead_code))]
+pub mod theme;
 pub mod update;
 pub mod verdict;
 
@@ -366,7 +370,10 @@ pub fn mark_of(s: &Snapshot, now: f64) -> Mark {
     );
     let state = if s.paused {
         IconState::Paused
-    } else if !s.enrolled || !(s.has_data || down) || stale {
+    } else if !(s.has_data || down) || stale {
+        // An agent with no account scores too (decided 2026-12-25): its
+        // history is read here, in the details window and by the local
+        // interface, so a score measured is a score shown.
         IconState::Idle
     } else if s.state == "captive" {
         // A sign-in page answering for the internet: the index is withheld
@@ -406,9 +413,11 @@ pub fn colour_of(s: &Snapshot) -> Colour {
     if s.paused {
         return Colour::NoData;
     }
-    // Grey until the first enrolled upload: an agent that is measuring into
-    // a local history nobody reads must not look like a healthy line.
-    if !s.enrolled || s.last_upload_ts.is_none() {
+    // An enrolled agent is grey until its first upload, so a connection
+    // that never reached its service does not look healthy. One with no
+    // account is judged by what it measures (decided 2026-12-25): its own
+    // history is read on this computer.
+    if s.enrolled && s.last_upload_ts.is_none() {
         return Colour::NoData;
     }
     // Nothing about the connection can be judged while the router probe
@@ -1222,7 +1231,7 @@ pub fn model(s: &Snapshot, brand: &str, version: &str, caps: Caps) -> Model {
             enabled: true,
         });
     }
-    let score = if s.enrolled && s.has_data && !s.paused {
+    let score = if s.has_data && !s.paused {
         s.index
     } else {
         None
@@ -2726,7 +2735,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unenrolled_agent_says_so_first_and_stays_grey_until_its_first_upload() {
+    fn an_unenrolled_agent_says_so_first_and_an_enrolled_one_stays_grey_until_its_first_upload() {
         let mut s = snap("ok");
         s.enrolled = false;
         s.last_upload_ts = None;
@@ -2775,7 +2784,11 @@ mod tests {
             "{}",
             m.tooltip
         );
-        assert_eq!(colour_of(&s), Colour::NoData, "grey, not the state colour");
+        assert_eq!(
+            colour_of(&s),
+            Colour::Ok,
+            "with no account the line is judged by what it measures (2026-12-25)"
+        );
         // Enrolled but never uploaded: still grey; the first upload turns it on.
         let mut e = snap("ok");
         e.last_upload_ts = None;
@@ -2870,7 +2883,11 @@ mod tests {
             );
             assert_eq!(m.items[0].label, "Removed from service");
             assert!(m.items[0].label.chars().count() <= verdict::spec().menu_budget.max_chars);
-            assert_eq!(colour_of(&s), Colour::NoData, "grey, as unenrolled");
+            assert_eq!(
+                colour_of(&s),
+                Colour::Ok,
+                "judged by what it measures, as unenrolled"
+            );
         }
         // Enrolled again: whatever is left in the snapshot says nothing.
         let mut e = snap("ok");

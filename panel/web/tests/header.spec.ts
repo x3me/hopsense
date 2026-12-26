@@ -93,3 +93,34 @@ test('a long enrolment is cut in the last row, with no sideways scroll', async (
   expect(foot!.x + foot!.width).toBeLessThanOrEqual((await page.evaluate(() => window.innerWidth)) + 1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+// The Wi-Fi's names (2026-12-25, design/wifi-names.md): the network's and
+// the access point's in the line, where they come from behind its (i), and
+// a name too long for the line cut there rather than pushing the panel wide.
+test('on Wi-Fi the line names the network and the access point, the (i) says where from', async ({ page }) => {
+  const tip = ['Name an access point with a line “bssid,ap_name” in /home/a/.local/state/hopsense/access-points.csv.', 'Names stay on this computer.']
+  await open(page, { network: 'On Wi-Fi · Home-5G · Upstairs hallway', network_kind: 'wifi', network_tip: tip, enrolment: 'Not enrolled' })
+  await expect(page.locator('[data-network-name]')).toHaveText('On Wi-Fi · Home-5G · Upstairs hallway')
+  await expect(page.locator('[data-network-tip]')).toHaveCount(0)
+  // A press on the (i) opens the tip and never starts a drag of the window.
+  await page.locator('[data-network-info]').click()
+  await expect(page.locator('[data-network-tip]')).toHaveText(tip.join(''))
+  await expect(page.locator('[data-network-info]')).toHaveAttribute('aria-expanded', 'true')
+  await page.locator('[data-network-info]').click()
+  await expect(page.locator('[data-network-tip]')).toHaveCount(0)
+  await page.locator('header').screenshot({ path: 'test-results/header-wifi-names.png' })
+})
+
+test('a name too long for the line is cut, the (i) and the freshness kept', async ({ page }) => {
+  await open(page, { network: 'On Wi-Fi · ' + 'W'.repeat(32) + ' · ' + 'A'.repeat(64), network_kind: 'wifi', network_tip: ['Names stay on this computer.'], enrolment: 'Not enrolled' })
+  await expect(page.locator('[data-network-info]')).toBeVisible()
+  await expect(page.locator('[data-network] .fresh')).toBeVisible()
+  const info = await page.locator('[data-network-info]').boundingBox()
+  expect(info!.x + info!.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('off Wi-Fi there is no (i)', async ({ page }) => {
+  await open(page, { network: 'On a wired network', network_kind: 'wired', network_tip: [], enrolment: 'Not enrolled' })
+  await expect(page.locator('[data-network-info]')).toHaveCount(0)
+})

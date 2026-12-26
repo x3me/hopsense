@@ -90,6 +90,9 @@ const NOT_A_TLD: &[&str] = &[
     "tsx",
     "history",
     "sendbeacon",
+    // The person's names for their access points (`access-points.csv`,
+    // design/wifi-names.md): a file in the state folder. No `.csv` TLD.
+    "csv",
 ];
 
 /// The strings of a TypeScript file, in any of its three quotes: comments
@@ -375,4 +378,38 @@ fn every_brand_packs_update_origin_is_declared() {
         );
     }
     assert!(seen > 0, "the default pack carries an update origin");
+}
+
+/// The peak test (2026-12-25) reaches the capacity module's endpoint and
+/// nothing else: EGRESS.md's row for that endpoint names it, its caps as
+/// `core::peak` compiles them, and that it runs only when pressed.
+#[test]
+fn the_peak_tests_caps_are_the_ones_declared() {
+    use hopsense_core::peak;
+    let root = probe_root();
+    let egress = std::fs::read_to_string(root.join("EGRESS.md")).expect("probe/EGRESS.md");
+    let row = egress
+        .lines()
+        .find(|l| l.contains("The `capacity` module (`core::capacity`)"))
+        .expect("EGRESS.md has a row for the capacity engine");
+    assert!(row.starts_with("| `speed.cloudflare.com`"), "{row}");
+    let mb = |b: u64| format!("{} MB", b / peak::MB);
+    for words in [
+        "the peak test (`core::peak`, `peak@1`".to_string(),
+        "only when a person presses for it".into(),
+        format!(
+            "at most {} down and {} up a press",
+            mb(peak::DOWN_CAP_BYTES),
+            mb(peak::UP_CAP_BYTES)
+        ),
+        "three presses an hour".into(),
+        format!("{} GB a day", peak::DAY_CAP_BYTES as f64 / 1e9),
+        "never on a metered link or a phone's hotspot".into(),
+    ] {
+        assert!(
+            row.to_lowercase().contains(&words.to_lowercase()),
+            "the row says {words:?}"
+        );
+    }
+    assert_eq!(peak::PRESSES_AN_HOUR, 3);
 }

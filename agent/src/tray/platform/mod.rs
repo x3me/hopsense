@@ -127,16 +127,17 @@ pub fn offer_move(brand: &str) -> bool {
 /// macOS: `tray-icon` scales the image to 18 points, so 36 is that at 2×,
 /// which is what nearly every Mac in service has. The real number comes
 /// from [`mac_probe::look`] a moment later, off the window the item was
-/// actually placed in. Linux bars scale the pixmap they are handed, so 32
-/// is a sensible middle.
+/// actually placed in. Linux sends every size a bar may draw
+/// (`ksni_tray::SIZES`) and asks none.
 #[cfg(target_os = "macos")]
 const FALLBACK_ICON_SIZE: u32 = 36;
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 const FALLBACK_ICON_SIZE: u32 = 32;
 
 /// The size to draw the mark at, in device pixels: the platform's own
 /// metric where it has one, the fallback where it does not. Never a
 /// constant baked in for one platform.
+#[cfg(not(target_os = "linux"))]
 pub fn icon_size() -> u32 {
     #[cfg(windows)]
     {

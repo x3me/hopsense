@@ -436,6 +436,138 @@ proptest! {
         }
     }
 
+    /// The `sock_diag` dump's parser (the `apps` and `sockets` modules):
+    /// whatever a datagram holds, never a panic and never more connections
+    /// than asked for; a message built as the kernel builds one says its
+    /// own cookie, user and inode, and `tcp_info`'s fields as far as its
+    /// length reaches, a round trip never timed being no figure.
+    #[test]
+    fn the_sock_diag_parser_survives_anything(
+        raw in prop::collection::vec(any::<u8>(), 0..2048),
+        seq in any::<u32>(),
+        max in 0usize..6,
+        cookie in any::<u64>(),
+        inode in any::<u32>(),
+        uid in any::<u32>(),
+        dst in prop::array::uniform16(any::<u8>()),
+        v6 in any::<bool>(),
+        info_len in 0usize..300,
+        rtt in any::<u32>(),
+        acked in any::<u64>(),
+        received in any::<u64>(),
+    ) {
+        use hopsense_core::platform::sockdiag::{
+            AF_INET, AF_INET6, Row, TcpInfo, diag_message, done_message, loopback, parse_packet,
+            Step,
+        };
+        let mut out = Vec::new();
+        let _ = parse_packet(&raw, seq, &mut out, max);
+        prop_assert!(out.len() <= max);
+        prop_assert!(out.iter().all(|r| !r.loopback), "a loopback row is never kept");
+        // Room for every row it could hold: a cut is never whole, and a
+        // whole read was never cut.
+        let mut all = Vec::new();
+        if parse_packet(&raw, seq, &mut all, usize::MAX) == Step::Done && all.len() > max {
+            prop_assert_ne!(parse_packet(&raw, seq, &mut Vec::new(), max), Step::Done);
+        }
+        let row = Row {
+            cookie,
+            inode,
+            uid,
+            state: 1,
+            loopback: false,
+            info: Some(TcpInfo {
+                rtt_us: Some(rtt),
+                min_rtt_us: None,
+                bytes_acked: Some(acked),
+                bytes_received: Some(received),
+                bytes_retrans: None,
+            }),
+        };
+        let family = if v6 { AF_INET6 } else { AF_INET };
+        let mut msg = diag_message(seq, &row, dst, family, info_len);
+        msg.extend(done_message(seq));
+        let mut one = Vec::new();
+        prop_assert_eq!(parse_packet(&msg, seq, &mut one, 10), Step::Done);
+        if loopback(family, &dst) {
+            prop_assert!(one.is_empty(), "loopback is never kept");
+            return Ok(());
+        }
+        prop_assert_eq!(one.len(), 1);
+        let got = one[0];
+        prop_assert_eq!((got.cookie, got.inode, got.uid), (cookie, inode, uid));
+        let info = got.info.expect("an attribute was sent");
+        prop_assert_eq!(info.min_rtt_us, None, "never timed is no figure");
+        if info_len >= 72 {
+            prop_assert_eq!(info.rtt_us, (rtt != 0 && rtt != u32::MAX).then_some(rtt));
+        } else {
+            prop_assert_eq!(info.rtt_us, None);
+        }
+        prop_assert_eq!(info.bytes_acked, (info_len >= 128).then_some(acked));
+        prop_assert_eq!(info.bytes_received, (info_len >= 136).then_some(received));
+    }
+
+    /// Whatever the table says, the fold stays bounded and never says a
+    /// rate below zero, and a program's name is always one short clean
+    /// line.
+    #[test]
+    fn the_programs_fold_stays_bounded_and_honest(
+        steps in prop::collection::vec(
+            (0.0f64..200.0, prop::collection::vec((0u64..40, 0u8..12, any::<u32>(), any::<u32>(), any::<bool>()), 0..30), any::<Option<(u32, u32)>>()),
+            1..12,
+        ),
+        name in prop::collection::vec(any::<u8>(), 0..80),
+    ) {
+        use hopsense_core::sockets::{self as s, Owner, Sample, Sock, Traffic};
+        let mut t = Traffic::default();
+        let mut at = 1000.0;
+        for (dt, socks, counters) in steps {
+            at += dt;
+            let socks: Vec<Sock> = socks
+                .into_iter()
+                .map(|(cookie, who, acked, received, timed)| Sock {
+                    cookie,
+                    owner: match who {
+                        0 => Owner::OtherUser,
+                        1 => Owner::Unnamed,
+                        n => Owner::Program(format!("p{n}")),
+                    },
+                    acked: u64::from(acked),
+                    received: u64::from(received),
+                    srtt_ms: timed.then_some(f64::from(acked % 500) + 1.0),
+                    min_rtt_ms: timed.then_some(f64::from(received % 500) + 1.0),
+                    retrans: 0,
+                })
+                .collect();
+            let sample = Sample {
+                t: at,
+                socks,
+                counters: counters.map(|(rx, tx)| (u64::from(rx), u64::from(tx))),
+                ..Sample::default()
+            };
+            t.fold(&sample);
+            let r = &t.reading;
+            prop_assert!(r.top.len() <= s::TOP);
+            for a in &r.top {
+                prop_assert!(a.down_bytes_per_s.is_none_or(|v| v >= 0.0 && v.is_finite()));
+                prop_assert!(a.up_bytes_per_s.is_none_or(|v| v >= 0.0 && v.is_finite()));
+                prop_assert!(a.hist.len() <= s::HIST_MAX);
+                prop_assert_eq!(a.name.is_none(), a.other_user);
+            }
+            if let Some(o) = r.other {
+                prop_assert!(o.down_bytes_per_s >= 0.0 && o.up_bytes_per_s >= 0.0);
+            }
+            let timing = s::timing(at, &sample.socks);
+            if let (Some(q), Some(r)) = (timing.queue_p50_ms, timing.rtt_p50_ms) {
+                prop_assert!(q >= 0.0 && q <= r);
+            }
+        }
+        if let Some(n) = s::program_name(&name) {
+            prop_assert!(!n.is_empty() && n.chars().count() <= 15);
+            prop_assert!(!n.chars().any(char::is_control));
+        }
+    }
+
     /// The `nl80211` request builders emit aligned netlink frames with the
     /// asked type, flags, sequence, and command, and well-formed `NEWFAMILY`,
     /// `NEW_SCAN_RESULTS` + `DONE`, and `NEW_STATION` replies round-trip.
@@ -603,8 +735,12 @@ proptest! {
             signal_dbm,
             load: load.map(|(stations, utilisation)| BssLoad { stations, utilisation }),
             mld: None,
+            // The elements carry the SSID "x" before the load.
+            ssid: load.and_then(|_| hopsense_core::platform::nl80211::Ssid::new(b"x")),
         };
         prop_assert_eq!(found, Some(want_bss));
+        let named = build_link_info(want_bss, None).ssid;
+        prop_assert_eq!(named.as_deref(), load.map(|_| "x"));
         prop_assert_eq!(intr, interrupted_flag);
 
         // NEW_STATION reply round-trip.
@@ -809,6 +945,7 @@ fn nl80211_reserved_family_ids_rejected_and_minimal_bss_round_trips() {
         signal_dbm: None,
         load: None,
         mld: None,
+        ssid: None,
     };
     assert_eq!(found, Some(want_bss));
     assert!(!intr);
@@ -840,4 +977,54 @@ fn nl80211_reserved_family_ids_rejected_and_minimal_bss_round_trips() {
     assert_eq!(link.rx_mbps, None);
     assert_eq!(link.phy, None);
     assert_eq!(link.source, "nl80211");
+}
+
+/// What a cleaned name may never hold: a character not shown as itself.
+fn tampering(c: char) -> bool {
+    c.is_control()
+        || matches!(c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0x2028 | 0x2029 | 0xFEFF)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    /// The person's access point file over arbitrary bytes and arbitrary
+    /// text: never a panic, never more than the cap, and every name kept a
+    /// single cleaned line of at most 64 characters.
+    #[test]
+    fn the_access_points_file_parser_survives_anything(
+        bytes in prop::collection::vec(any::<u8>(), 0..2000),
+        text in "(bssid,ap_name\n)?((02:00:00:00:00:0[0-9]|[ -~]{0,20}),[^\n]{0,80}\n){0,20}",
+    ) {
+        use hopsense_core::wifinames::{ApNames, MAX_NAMES, NAME_MAX_CHARS};
+        for input in [bytes.as_slice(), text.as_bytes()] {
+            let names = ApNames::parse(input);
+            prop_assert!(names.len() <= MAX_NAMES);
+            for i in 0..10u8 {
+                if let Some(n) = names.get(&format!("02:00:00:00:00:0{i}")) {
+                    prop_assert!(!n.is_empty() && n.chars().count() <= NAME_MAX_CHARS);
+                    prop_assert!(!n.chars().any(tampering), "{n:?}");
+                }
+            }
+        }
+    }
+
+    /// An SSID from any bytes, a name from any text, `iw`'s escapes from any
+    /// line: bounded, and nothing in them that is not shown as itself.
+    #[test]
+    fn a_wifi_name_is_always_clean_and_bounded(
+        raw in prop::collection::vec(any::<u8>(), 0..64),
+        text in any::<String>(),
+        limit in 0usize..80,
+    ) {
+        use hopsense_core::wifinames::{SSID_MAX_CHARS, clean_name, ssid_from_bytes, unescape_iw};
+        if let Some(s) = ssid_from_bytes(&raw) {
+            prop_assert!(s.chars().count() <= SSID_MAX_CHARS);
+            prop_assert!(!s.chars().any(tampering), "{s:?}");
+        }
+        let c = clean_name(&text, limit);
+        prop_assert!(c.chars().count() <= limit);
+        prop_assert!(!c.chars().any(tampering), "{c:?}");
+        let _ = ssid_from_bytes(&unescape_iw(&text));
+    }
 }

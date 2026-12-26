@@ -67,11 +67,29 @@ with its date.
   switch. Each module's manifest (local, class, upload, consent text),
   the rule of who wins (the person's off everywhere), the stricter gate
   on uploads, `modules_said`, the command line, the panel's rows and the
-  Nexthop plugin's defaults, told once.
+  Nexthop plugin's defaults, told once; and the peak test, run only when
+  pressed, within caps compiled in, never Speed.
+- [`apps.md`](apps.md): apps using the network and timing as they see it
+  (`apps`, `sockets`, Linux). The kernel's table of TCP connections read
+  in process, programs named from `/proc` within a deadline, rates and
+  totals by program and the remainder no program accounts for, the
+  reference's guards on socket timing, and nothing of it leaving the
+  computer.
 - [`wifi-drops.md`](wifi-drops.md): why the Wi-Fi dropped (`kicks`). The
   kernel's deauthentication and disassociation notices on Linux, who sent
   them and the 802.11 reason code, Nexthop's rule of kick, roam and drop,
   the cause on the `roam` and `disassociate` events, and never an address.
+- [`bar-icon.md`](bar-icon.md): the index on a Linux bar. Its digits
+  in whole pixels at every size a bar draws, in the theme's colours by
+  Nexthop's rule (good in the bar's text, the amber only where it reads
+  at 3:1, bad in the bar's alert colour), the mark where there is no
+  index, and the person's switch back to the arc.
+- [`wifi-names.md`](wifi-names.md): the Wi-Fi's names on this computer
+  only. The network's name where the platform gives it without a
+  permission, the person's names for access points from
+  `access-points.csv`, both cleaned, on the panel, in the local interface
+  and beside the Wi-Fi events, and never uploaded, reported or stored with
+  an address.
 - [`web-check.md`](web-check.md): the agent's model built as WebAssembly
   and run in a browser, one session's evidence rules, and one look for
   every surface (`spec/look.json`).

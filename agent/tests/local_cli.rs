@@ -91,15 +91,35 @@ fn modules_lists_reads_only_and_says_the_persons_choice() {
     assert_eq!(files(&state), before, "listing changed the state folder");
 
     let refused = agent(&state)
-        .args(["modules", "on", "apps", "--yes"])
+        .args(["modules", "on", "capacity", "--yes"])
         .output()
         .unwrap();
     assert_eq!(refused.status.code(), Some(2), "{refused:?}");
     assert!(
         String::from_utf8(refused.stderr)
             .unwrap()
-            .contains("not in this version")
+            .contains("only on a server install")
     );
+    // The programs using the network: Linux's alone.
+    let apps = agent(&state)
+        .args(["modules", "on", "apps", "--yes"])
+        .output()
+        .unwrap();
+    if cfg!(target_os = "linux") {
+        assert!(apps.status.success(), "{apps:?}");
+        assert!(
+            String::from_utf8(apps.stdout)
+                .unwrap()
+                .contains("Nothing from this leaves this computer.")
+        );
+    } else {
+        assert_eq!(apps.status.code(), Some(2), "{apps:?}");
+        assert!(
+            String::from_utf8(apps.stderr)
+                .unwrap()
+                .contains("not on this system")
+        );
+    }
     for (args, code) in [
         (&["modules", "reset"][..], 2),
         (&["modules", "--json", "--v", "2"], 3),
@@ -116,7 +136,8 @@ fn a_bad_argument_or_an_unserved_version_is_refused_with_its_code() {
     let absent = dir.path().join("never-ran");
     for (args, code) in [
         (&["query", "--window", "2d"][..], 2),
-        (&["query", "--window", "8d", "--resolution", "hour"], 2),
+        (&["query", "--window", "371d", "--resolution", "hour"], 2),
+        (&["events", "--window", "8d"], 2),
         (&["query", "--window", "soon"], 2),
         (&["events", "--window", "0m"], 2),
         (&["tests", "--limit", "0"], 2),

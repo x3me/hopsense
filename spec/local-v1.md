@@ -46,20 +46,25 @@ every key path; the agent's tests hold the code to both.
   `stream` writes its marks (below) and nothing else. None of them
   creates the state folder.
 
-## `stream [live] [recent] [--interval S]`
+## `stream [live] [recent] [apps] [--interval S]`
 
 One long-lived process. It prints one line per document,
 `<key> <json>\n`, once for every key at start and again each time that
 document differs from the last one printed, until its reader closes the
-pipe or it is told to stop (SIGINT, SIGTERM, SIGHUP). Both keys when
-neither is named; `live` lines before `recent` lines in one look.
+pipe or it is told to stop (SIGINT, SIGTERM, SIGHUP). `live` and `recent`
+when no key is named; `apps` (since 2026-12-25) only when named; in one
+look `live` lines first, then `recent`, then `apps`.
 
 - While it runs it keeps a mark per key beside the agent's files (in
   memory on Linux, the state folder elsewhere: `design/local-interface.md`),
-  `reader-live` and `reader-recent`, and the agent writes `live.json`
-  every 2 s and `recent.json` every 5 s instead of every 10 s and every
-  minute. Ask only for what is on screen: `recent` costs the agent a
-  45 KB write every five seconds, to the disk on macOS and Windows.
+  `reader-live`, `reader-recent` and `reader-apps`, and the agent writes
+  `live.json` every 2 s and `recent.json` every 5 s instead of every 10 s
+  and every minute; while `reader-apps` is fresh and the `apps` or
+  `sockets` module is on, it also reads the system's table every 3 s
+  instead of every 30
+  (`design/apps.md`). Ask only for what is on screen: `recent` costs the
+  agent a 45 KB write every five seconds, to the disk on macOS and
+  Windows, and `apps` a read of the system's table every three.
 - The marks are removed when the stream ends. A stream killed outright
   leaves them; the agent ignores a mark older than 10 s.
 - On Linux the stream sleeps until the agent renames a file into the
@@ -92,7 +97,8 @@ The reading the tray and the details window show now.
 - `pillars`: `responsiveness`, `reliability` and `speed`, each 0 to 100
   as the index was scored from it, `null` when it could not be (below an
   hour watched on this network, Reliability is `null`).
-- `legs`: the path in legs, each over the agent's live window:
+- `legs`: the path in legs, each over the agent's live window, the last
+  30 s:
   - `local`: this computer to its router, the Wi-Fi or the cable.
   - `wan`: the router to the internet, the provider and beyond.
   - `internet`: this computer to the internet, the whole trip.
@@ -115,7 +121,19 @@ The reading the tray and the details window show now.
   network's own range; `inflation`, loaded over idle; `pressure`, what
   the line is doing now: `state` (`clear`, `busy`, `congested`),
   `queue_ms`, `source` (`probes`).
-- `instruments`: every instrument of the internet pool: `key`, `kind`
+  - `load`: latency under load, the seated instruments' probes over the
+    load window split by whether this computer carried traffic as each
+    landed (since 2026-12-25): `window_s` (300; `null` from an older
+    agent), `idle_samples` and `loaded_samples`, `idle_p50_ms`,
+    `loaded_p50_ms` and `loaded_p95_ms` (`null` below ten samples in that
+    half), `added_ms` (`loaded_p50_ms` minus `idle_p50_ms`, none below
+    zero; `null` without both or when the loaded median is under 95 % of
+    the idle one, a result wrong in direction), `drain_ms` (how long the
+    round trip took to come back after the load stopped) and
+    `drain_settled` (`true`: an upper bound; `false`: the lower bound of a
+    recovery still under way).
+- `instruments`: every instrument of the internet pool, over the bench's
+  last five minutes: `key`, `kind`
   (`icmp`, `tcp`, open), `target`, `active` (seated: its probes are the
   internet leg), `quarantined`, `count`, `p50_ms`, `p95_ms`,
   `jitter_ms`, `loss_pct`.
@@ -142,7 +160,22 @@ The reading the tray and the details window show now.
 - `link`: `kind`, `signal_dbm`, `noise_dbm`, `band_mhz` (the centre
   frequency), `width_mhz`, `tx_rate_mbps`, `rx_rate_mbps`, `standard`,
   `retry_pct`; Wi-Fi fields `null` off Wi-Fi or where the platform gives
+  none. Since 2026-12-25 `ssid`, the Wi-Fi network's name where the
+  platform gives it without a permission (Linux; Windows before 11 24H2;
+  never macOS, which asks for Location), and `ap_name`, the person's name
+  for the access point (`access-points.csv`,
+  `design/wifi-names.md`); each a single cleaned line of at most 32 and
+  64 characters, `null` when not known. Never the access point's
+  address.
   none.
+  - `station`: the Wi-Fi station's frame counters from the association
+    on, as the system keeps them and the agent reads them once a minute
+    (since 2026-12-25); `null` off Wi-Fi and where the platform gives
+    none (Linux gives them; macOS and Windows do not): `read_ts`,
+    `tx_packets` (frames sent), `tx_retries` (sends retried; `null` from
+    a driver that keeps none, whose zero is not a count), `tx_failed`
+    (frames never acknowledged), `beacon_loss` (beacons missed). A roam
+    or a new association starts them again.
 - `rates`: this computer's traffic on the physical interface over the
   agent's last few seconds: `down_bytes_per_s`, `up_bytes_per_s`,
   `down_packets_per_s`, `up_packets_per_s`. `loaded`: the agent counts
@@ -174,6 +207,98 @@ The reading the tray and the details window show now.
   offers; `available`, newer than `agent_version`; `checked_ts`;
   `updated`, "Updated to 0.1.95" for a day after this computer updated
   itself.
+- `modules`: what the measurement modules publish (`design/modules.md`),
+  each `null` while it is off. Since 2026-12-25:
+  - `peak`: the peak test, while it is on (available; it runs only when
+    pressed, by the panel, a plugin or `hopsense-agent peak`). `running`,
+    `phase` (`download`, `upload`); `asked` when the press now waiting or
+    running was made, and `waiting_for` what it waits for (`starting`,
+    `outage`, `sign-in`, `paused`, `check`, `no-network`; open);
+    `last_ts`, `last_down_mbps`, `last_up_mbps` the newest press kept, on
+    any network, and `last_failure` why it lacks a figure
+    (`down:http-429`, `up:outage`, …), `null` after one that measured both
+    ways; `outcome`, what became of the last press for ten minutes: `id`
+    (the press's own, which `peak-request.json` carried), `asked`, `at`,
+    `result` (`ok`, `failed`, `stopped`, `metered`, `off`, `cap`,
+    `expired`, `busy`; open), `cap` (`hourly` or `daily` with `cap`, else
+    `null`) and `message`, the sentence a person is told. Never Speed: a
+    peak test feeds no pillar and no index.
+  - `apps`: the programs using the network (`design/apps.md`), while the
+    module is on; Linux only. From the system's table of TCP connections,
+    read every 3 s while a stream of `apps` or the details window's Apps
+    view is open and every 30 s otherwise, a loopback connection never
+    counted. `t`
+    when the table was last read, `null` before the first; `interval_s`
+    the seconds the rates are over, `null` on a first reading (a
+    baseline, which counts no connection's past), after a pause, and from
+    a reading that was not whole (the table could not be read, or was cut
+    short) until the next whole one, a baseline too, so a connection is
+    never counted twice; while it is `null` every row's rates and round
+    trips are `null` too;
+    `since` when the totals began, the module turned on or the agent
+    started; `truncated` the table had more connections than were read.
+    `top`, at most eight rows, the busiest first and then quiet ones with
+    totals: `name`, the program's name as the system has it (one line of
+    at most 15 characters; the program chooses it, so any program of this
+    user's can call itself `firefox`, and a reader must show it as plain
+    text, never as markup), or `null` for another user's programs, which
+    are one row with `other_user` `true`; `down_bytes_per_s` and
+    `up_bytes_per_s` over the interval, `null` without one; `conns` its
+    connections open now; `down_total_bytes` and `up_total_bytes` since
+    `since`; `rtt_ms` and `queue_ms` the medians of its connections' round
+    trip and queueing (as `sockets` reads them), `null` when none
+    qualifies, so a program using only QUIC shows no figure rather than
+    zero; and `hist`, the last minute oldest first, each point `[t,
+    down_bytes_per_s, up_bytes_per_s]`, a quiet interval as zeros.
+    `other` is what the route's interface carried that no row accounts
+    for: UDP (QUIC among it), this user's connections whose program was
+    not found, and the protocols' overhead, `down_bytes_per_s` and
+    `up_bytes_per_s`, never below zero; `null` without an interval or the
+    interface's counters. Nothing of it leaves the computer, and nothing
+    is kept in the history.
+  - `sockets`: the round trip this computer's own connections see
+    (`design/apps.md`), while the module is on; Linux only. From the same
+    read, every user's connections and no program's name, a loopback
+    connection never counted. `t`; `sockets`, the connections that
+    qualify (at least 4 KB carried, a smoothed and a lowest round trip
+    the kernel timed, both above zero and under 10 s, the lowest not
+    above the smoothed); `rejected`, timed ones that did not; `rtt_p50_ms`
+    and `rtt_p95_ms`, the smoothed round trip, distance included;
+    `floor_p50_ms`, the paths' lowest; `queue_p50_ms` and `queue_p95_ms`,
+    each connection's smoothed less its lowest, the queueing with the
+    distance divided out; `resent_sockets`, qualifying connections that
+    sent anything again. The figures are `null` under three qualifying
+    connections; after a table that could not be read, `t` and the
+    figures are `null` until the next reading. It feeds no pillar and no
+    index.
+- `public`: the address the internet sees for this computer on this
+  network, from the last check that asked here (a speed check or a
+  sign-in-page check), or `null` before one; through a VPN it is the
+  tunnel's exit (since 2026-12-25): `address`, `family` (`ipv4`,
+  `ipv6`), `country` (two letters, as the answering service placed it).
+  It is on this computer only: a surface that shows it should mask it
+  until asked, since screenshots travel.
+- `settings`: the person's own settings (`hopsense-agent settings`,
+  since 2026-12-25): `plan_down_mbps` and `plan_up_mbps` (the plan as
+  typed, for "85 % of your plan"; never scored), `check_interval_min`
+  (the person's interval for the speed check, `null` for the service's
+  schedule), `check_every_min` (the minutes between scheduled checks
+  now: the longer of the service's and the person's, so a person can
+  only make checks rarer), `metered_checks` (checks run on a phone's
+  hotspot and a metered link too; `false` by default) and
+  `check_max_bytes` (the most one check moves on this install, both
+  ways: what a metered check can cost).
+
+### `apps`
+
+The programs using the network and the timing their connections see
+(`design/apps.md`), for a view that shows them: `live`'s `modules.apps`
+and `modules.sockets`, from the same file. `v`, `t` (when the agent
+composed the reading), `running` and `absent` (as `live`'s), `apps` and
+`sockets` (as `live`'s `modules` has them, each `null` while its module
+is off). Streaming it has the agent read the table every 3 s, so stream
+it only while the programs are on screen; `live` carries the same
+figures, read every 30 s otherwise.
 
 ### `recent`
 
@@ -187,15 +312,20 @@ The last half hour in five-second points, oldest first.
   router and internet pooled, `null` when nothing was sent;
   `local_loss_pct`, `internet_loss_pct` each leg's own; `signal_dbm` the
   bucket's last Wi-Fi reading; `vpn` a tunnel carried the internet side
-  for some of the bucket. A loss with no `internet_ms` is down; nothing
+  for some of the bucket; `down_bytes_per_s` and `up_bytes_per_s` this
+  computer's traffic on its interface in the bucket, the bucket's own
+  mean from the interface counters, `null` across a seam (since
+  2026-12-25). A loss with no `internet_ms` is down; nothing
   sent is a gap. `isp_ms` and `beyond_ms` only where an edge is
   measured.
 
 ## `query --window W [--resolution minute|hour]`
 
 The history, one row a minute or an hour, one document. `--window` is a
-span (`90m`, `24h`, `7d`, `1h30m`), at most `24h` by the minute and `7d`
-by the hour (what the agent keeps); default `1h` by the minute.
+span (`90m`, `24h`, `7d`, `1h30m`), at most `24h` by the minute and `370d`
+by the hour (what the agent keeps: minutes for seven days, and since
+2026-12-25 each hour folded once it is over, for a year; an agent before
+it answers past `7d` with exit `2`); default `1h` by the minute.
 
 - `v`, `from`, `to` (the window, `[from, to)`), `tz_offset_s` (this
   computer's offset east of UTC: hours start on its clock),
@@ -203,12 +333,17 @@ by the hour (what the agent keeps); default `1h` by the minute.
 - `networks`: the networks the rows name: `n` (the history's number for
   it, the same in every document and in `hopsense-agent mcp`'s answers),
   `fingerprint`, `first_ts` and `last_ts` (its first and last minute in
-  the history), `current` (the network of the newest minute).
+  the history; for a network only kept hours still name, its first and
+  last hour's start), `current` (the network of the newest minute).
 - `rows`, oldest first; a minute with no row was not measured, and no
   row is filled in:
   - `t`: the row's start (the first hour's may be before `from`: it
     holds only the minutes inside the window); `minutes`: minutes
-    measured in it.
+    measured in it. An hour that lies whole inside the window and is
+    over is the row the history kept when it ended, the same fold of the
+    same minutes, so it reads the same after its minutes are gone. An
+    hour kept across a change of the computer's offset from UTC may start
+    off the hour and hold fewer minutes; no minute is in two rows.
   - `local`, `wan`, `internet`: `p50_ms` (the median of the minutes'
     p50s), `p95_ms` (the mean of their p95s), `loss_pct` (the mean of
     their losses), `jitter_ms` (the median of theirs; `null` on `wan`).
@@ -244,6 +379,10 @@ The events that overlap the window, oldest first, one document; default
   gave up a lost link; `reason`, the 802.11 reason code; and
   `reason_text`, its words from `spec/wifi-reasons.json`, absent for a
   code with none; `null` on every other event; never an address),
+  `ap` (the person's names for the access points a `roam`,
+  `band-change`, `disassociate` or `associate` was about, since
+  2026-12-25: `from` the one left, `to` the one joined, each `null`
+  without a name; `null` when neither has one; never an address),
   `network` (the `n` it happened on, when a minute says).
 
 ## `tests [--limit N]`
@@ -252,7 +391,10 @@ The newest speed checks, newest first, one document; `--limit` 1 to 200,
 default 24, over the seven days the agent keeps.
 
 - `v`, `networks` (as `query`'s).
-- `tests`: `ts`, `kind` (`content`, the speed check; open), `engine`,
+- `tests`: `ts`, `kind` (`content`, the speed check; `peak`, a peak test
+  someone pressed for, since 2026-12-25, one entry a press with its
+  download and its upload, `asked` always and no round trips; open),
+  `engine`,
   `ok`, `down_mbps`, `up_mbps`, `ping_idle_ms` and `ping_loaded_ms` (the
   round trip before the check and while it ran), `jitter_ms`, `bytes`,
   `failure` (why it has no figure, as `live`'s `last_failure`), `asked`
@@ -296,7 +438,6 @@ choices; without `--json` the list is lines for a person.
 ## Not in version 1
 
 Each a later addition within version 1 (new keys), as the agent comes to
-measure or keep it: the Wi-Fi network's and access point's names, per-app
-traffic, the peak test, timing as applications see it, hourly rows kept
-for a year, the station's counters, the public address, and a per-minute
-index.
+measure or keep it: a per-minute index. Per-app traffic and timing as
+applications see it are `live.modules.apps` and `live.modules.sockets`
+since 2026-12-25, on Linux.

@@ -154,4 +154,30 @@ mod tests {
         assert_eq!(doc.defaults, None);
         assert!(!dir.path().join("history.db").exists(), "nothing created");
     }
+
+    /// Settings has a switch for the programs using the network and for
+    /// their timing on Linux, off until the person says, private, and
+    /// saying nothing ever leaves; elsewhere neither is offered.
+    #[test]
+    fn the_apps_switches_are_linuxs_and_off_until_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let doc = read(dir.path());
+        for (name, title) in [
+            ("apps", "Apps using the network"),
+            ("sockets", "Timing as your apps see it"),
+        ] {
+            let e = doc.modules.iter().find(|e| e.name == name).unwrap();
+            assert_eq!(e.title, title);
+            assert_eq!((e.class, e.upload), (m::Class::Private, m::Upload::Never));
+            assert!(
+                e.consent
+                    .ends_with("Nothing from this leaves this computer.")
+            );
+            if cfg!(target_os = "linux") {
+                assert_eq!((e.state, e.by), (m::State::Off, None), "{name}");
+            } else {
+                assert_eq!(e.state, m::State::Unavailable, "{name}");
+            }
+        }
+    }
 }

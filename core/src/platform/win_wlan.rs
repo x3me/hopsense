@@ -11,13 +11,16 @@
 //! percentage signal quality on the builds where it is still ungated).
 //!
 //! Never queried for its own sake: anything that returns the SSID or
-//! BSSID. The connection attributes struct carries both, and the SSID is
-//! never read from it. The BSSID is (2026-10-05): on the builds where the
-//! struct is ungated, it is the one signal that a move between access points
-//! of the same network happened, so it is kept in `LinkInfo::bssid`, in
-//! memory, for the link watch to compare, exactly as the Linux reader keeps
-//! `iw`'s. It is never stored or sent. The realtime opcode, the source on
-//! 24H2 and later, omits it, and no call is made to get it there.
+//! BSSID. The connection attributes struct carries both. The BSSID is read
+//! from it (2026-10-05): on the builds where the struct is ungated, it is
+//! the one signal that a move between access points of the same network
+//! happened, so it is kept in `LinkInfo::bssid`, in memory, for the link
+//! watch to compare, exactly as the Linux reader keeps `iw`'s. It is never
+//! stored or sent. The SSID is read from it too since 2026-12-25, cleaned,
+//! for this computer's own surfaces only (design/wifi-names.md): never
+//! stored or sent. The realtime opcode, the source on 24H2 and later, omits
+//! both, and no call is made to get them there: Windows gives them only
+//! with Location, which the agent never asks for.
 //!
 //! Not compiled on the Linux development machine except through the
 //! windows-gnu cross build, which lints it and links its tests; built and
@@ -184,6 +187,7 @@ pub fn decode_realtime(bytes: &[u8]) -> Option<LinkInfo> {
     let link = q.links[0];
     Some(LinkInfo {
         bssid: None,
+        ssid: None,
         ap_changes: None,
         rssi_dbm: Some(link.rssi),
         // Windows has no noise floor in the ungated surface; it has the
@@ -203,8 +207,8 @@ pub fn decode_realtime(bytes: &[u8]) -> Option<LinkInfo> {
 /// The classic path: percentage signal quality and rates from the
 /// connection attributes (ungated on Windows 10, location-gated on 11
 /// 24H2+, in which case this answers `None`), the channel from its own
-/// ungated opcode. The SSID field of the struct is never read; the BSSID
-/// is kept in memory for the link watch (the module's header).
+/// ungated opcode. The BSSID is kept in memory for the link watch and the
+/// SSID for this computer's own surfaces (the module's header).
 pub fn decode_classic(conn: Option<&[u8]>, channel: Option<&[u8]>) -> Option<LinkInfo> {
     let mut info = LinkInfo {
         source: "wlan-classic",
@@ -219,6 +223,9 @@ pub fn decode_classic(conn: Option<&[u8]>, channel: Option<&[u8]>) -> Option<Lin
             };
             let a = c.wlanAssociationAttributes;
             info.bssid = bssid_text(&a.dot11Bssid);
+            let ssid = &a.dot11Ssid;
+            let len = (ssid.uSSIDLength as usize).min(ssid.ucSSID.len());
+            info.ssid = crate::wifinames::ssid_from_bytes(&ssid.ucSSID[..len]);
             info.rssi_dbm = Some(signal_quality_to_dbm(a.wlanSignalQuality));
             info.rx_mbps = Some(a.ulRxRate as f64 / 1000.0).filter(|r| *r > 0.0);
             info.tx_mbps = Some(a.ulTxRate as f64 / 1000.0).filter(|r| *r > 0.0);
@@ -340,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn the_classic_path_keeps_the_bssid_in_memory_and_never_the_ssid() {
+    fn the_classic_path_keeps_the_bssid_and_the_name_in_memory_and_sends_neither() {
         let mut c = WLAN_CONNECTION_ATTRIBUTES::default();
         let name = b"HomeNet-5G";
         c.wlanAssociationAttributes.dot11Ssid.uSSIDLength = name.len() as u32;
@@ -353,13 +360,22 @@ mod tests {
         // between two access points compares the same way on both.
         assert_eq!(info.bssid.as_deref(), Some("02:00:00:19:d6:20"));
         assert_eq!(info.tx_mbps, Some(866.0));
-        // The network's name reaches nothing, in memory or on the wire.
-        assert!(!format!("{info:?}").contains("HomeNet"));
+        // The network's name is kept for this computer, and never reaches
+        // the wire.
+        assert_eq!(info.ssid.as_deref(), Some("HomeNet-5G"));
         let wire = serde_json::to_string(&crate::wifi::link_of(Some(&info))).unwrap();
         assert!(!wire.contains("bssid") && !wire.contains("ssid"), "{wire}");
         assert!(
-            !wire.contains("02:00:00") && !wire.contains("d6:20"),
+            !wire.contains("02:00:00") && !wire.contains("d6:20") && !wire.contains("HomeNet"),
             "{wire}"
+        );
+        // A length past the field's 32 bytes reads the 32 there are.
+        c.wlanAssociationAttributes.dot11Ssid.uSSIDLength = 4000;
+        let info = decode_classic(Some(&connection_bytes(&c)), None).unwrap();
+        assert_eq!(
+            info.ssid.as_deref(),
+            Some("HomeNet-5G"),
+            "the zeros after it are not shown"
         );
     }
 

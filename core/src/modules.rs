@@ -98,7 +98,7 @@ pub const MANIFESTS: &[Manifest] = &[
     Manifest {
         name: "apps",
         title: "Apps using the network",
-        versions: &[],
+        versions: &["apps@1"],
         local: true,
         class: Class::Private,
         upload: Upload::Never,
@@ -107,13 +107,13 @@ pub const MANIFESTS: &[Manifest] = &[
         nexthop: true,
         default_on: false,
         told_as: "apps",
-        reads: "It reads the system's table of every TCP connection on this computer, every user's included: bytes sent and received and the round trip. It names the program behind each connection for programs running as you; another user's count as another user's program. Peer addresses are dropped as the table is read. It keeps program names and totals in memory, and writes nothing to the history.",
-        cost: "One read of the system's table every 3 s while the view is open, and every 30 s otherwise.",
+        reads: "It reads the system's table of every TCP connection on this computer, every user's included: bytes sent and received and the round trip. It names the program behind each connection for programs running as you; another user's count as another user's program. Peer addresses are dropped as the table is read. It keeps program names and totals on this computer, in the agent's memory and its reading of now, and writes nothing to the history.",
+        cost: "One read of the system's table every 3 s while its view is open, and every 30 s otherwise.",
     },
     Manifest {
         name: "sockets",
         title: "Timing as your apps see it",
-        versions: &[],
+        versions: &["sockets@1"],
         local: true,
         class: Class::Private,
         upload: Upload::Never,
@@ -128,7 +128,7 @@ pub const MANIFESTS: &[Manifest] = &[
     Manifest {
         name: "peak",
         title: "Peak speed test",
-        versions: &[],
+        versions: &["peak@1"],
         local: true,
         class: Class::Data,
         upload: Upload::Asked,
@@ -158,7 +158,7 @@ pub const MANIFESTS: &[Manifest] = &[
     Manifest {
         name: "capacity",
         title: "Line capacity test",
-        versions: &["capacity@1", "capacity@2"],
+        versions: &["capacity@1", "capacity@2", "capacity@3"],
         local: false,
         class: Class::Data,
         upload: Upload::Asked,
@@ -196,6 +196,13 @@ impl Manifest {
     /// Built in this release.
     pub fn built(&self) -> bool {
         !self.versions.is_empty()
+    }
+
+    /// Named on the envelope's `modules` where this install could run it:
+    /// a module whose results never leave the computer has no section a
+    /// sink could serve, so the sink is not told of it (`apps`, `sockets`).
+    pub fn advertised(&self) -> bool {
+        self.upload == Upload::Asked
     }
 
     /// The newest version this build runs, `None` when not built.
@@ -619,6 +626,9 @@ pub fn served(modules: &crate::wire::Modules) -> Vec<&'static str> {
     }
     if modules.kicks.as_ref().is_some_and(|c| c.enabled) {
         out.push("kicks");
+    }
+    if modules.peak.as_ref().is_some_and(|c| c.enabled) {
+        out.push("peak");
     }
     out
 }

@@ -221,7 +221,7 @@ block2 0.6.2
     source: https://github.com/madsmtm/objc2
     texts: 25 (the package carries no licence file; this is the licence's standard text)
 
-blocking 1.7.0
+blocking 1.6.2
     licence: Apache-2.0 OR MIT
     in: the agent
     source: https://github.com/smol-rs/blocking

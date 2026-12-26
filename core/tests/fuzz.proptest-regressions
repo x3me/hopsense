@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 1a0f6318504ffdb6e87be813109fc83782f34f4cefad901cb4494e9044cc9cd6 # shrinks to family_id = 1, seq = 0, ifindex = 0, bssid_raw = [0, 0, 0, 0, 0, 0], freq_mhz = None, signal_dbm = None, sta_rssi = None, tx_tenth = None, rx_tenth = None, width_choice = 0, phy_choice = 0, interrupted_flag = false
+cc d342a022166613ba47ef542058769afe080e1cc73c0c2262335a700fc86fd818 # shrinks to family_id = 16, seq = 0, ifindex = 0, bssid_raw = [0, 0, 0, 0, 0, 0], freq_mhz = None, signal_dbm = None, sta_rssi = None, tx_tenth = None, rx_tenth = None, width_choice = 0, phy_choice = 0, interrupted_flag = false, (load, retries) = (Some((0, 0)), None)

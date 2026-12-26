@@ -27,6 +27,23 @@
       "vpn": "wg0@FRA"
     },
     {
+      "asked": true,
+      "band_mhz": 5180,
+      "bytes": 352250000,
+      "down_mbps": 243.6,
+      "engine": "cloudflare",
+      "failure": null,
+      "jitter_ms": null,
+      "kind": "peak",
+      "network": 2,
+      "ok": true,
+      "ping_idle_ms": null,
+      "ping_loaded_ms": null,
+      "ts": 1791214960,
+      "up_mbps": 38.2,
+      "vpn": null
+    },
+    {
       "asked": false,
       "band_mhz": null,
       "bytes": 20000000,

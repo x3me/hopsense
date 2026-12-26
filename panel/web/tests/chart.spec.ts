@@ -178,3 +178,55 @@ for (const scheme of ['dark', 'light'] as const) {
     expect(order.lastGrid).toBeLessThan(order.firstBar)
   })
 }
+
+// The week (2026-12-25): a bar an hour from the hours the agent keeps, its
+// readout naming the day, a loss tick only from the Wi-Fi leg's amber
+// (0.5 %) since nearly every hour loses a probe somewhere, and the events a
+// line a day with the day where the time was.
+test('the week draws an hour a bar, names the day, and lists a line a day', async ({ page }) => {
+  const WEEK = 7 * 86_400
+  const hours = Array.from({ length: 168 }, (_, i) => {
+    const t = NOW - WEEK + i * 3600
+    if (i >= 30 && i < 40) return null // asleep: no hour, a gap
+    return { t, local: 3, total: 18, wan: 15, loss: i === 100 ? 0.012 : 0.0004 }
+  }).filter((p) => p !== null)
+  const week = {
+    ...view('1h'),
+    history_range: '7d', history_label: 'last 7 days', bucket_seconds: 3600,
+    chart: hours, chart_from: NOW - WEEK, chart_to: NOW, chart_live: false,
+    events: [
+      { ts: NOW - 600, kind: 'disruption', severity: 'warn', leg: 'wan', text: 'The internet went quiet 5 s', day_events: 1 },
+      { ts: NOW - 86_400, kind: 'outage', severity: 'major', leg: 'local', text: 'The router was unreachable 2 min · 13 more', day_events: 14 },
+      { ts: NOW - 3 * 86_400, kind: 'rate-drop', severity: 'info', leg: '', text: 'Tx rate dropped to 258 Mbps', day_events: 1 },
+    ],
+  }
+  await page.addInitScript((v) => {
+    localStorage.setItem('hopsense.panel.history-range', '7d')
+    Object.assign(window, { __HOPSENSE_PREVIEW__: { panel_view: () => v, fit_height: () => null, dismiss: () => {} } })
+  }, week)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.chart .cap')).toHaveText('Latency · last 7 days')
+  const svg = page.locator('.chart svg')
+  await expect(svg.locator('[data-chart-bar]')).toHaveCount(158)
+  await expect(svg.locator('[data-chart-loss]')).toHaveCount(1)
+  await expect(page.locator('.legend')).toHaveAttribute('title', /^A point per hour/)
+  const box = (await svg.boundingBox())!
+  await page.mouse.move(box.x + ((100 * 3600 + 1800) / WEEK) * box.width, box.y + box.height / 2)
+  // 20,000 s - 7 d + 100 h, +05:30: Monday 29 December 1969, 15:03 there.
+  await expect(page.locator('[data-chart-readout]')).toHaveText('Mon 29 15:03 · past router 15.0 ms · local 3.0 ms · loss 1%')
+  const rows = page.locator('.events [data-event-day]')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0).locator('.t')).toHaveText('Today')
+  await expect(rows.nth(1).locator('.t')).toHaveText('Yesterday')
+  await expect(rows.nth(1)).toContainText('The router was unreachable 2 min · 13 more')
+  await expect(rows.nth(2).locator('.t')).toHaveText('Mon 29')
+  // Five ranges on one row.
+  const first = await page.getByRole('button', { name: '5 min' }).boundingBox()
+  const last = await page.getByRole('button', { name: '7 days' }).boundingBox()
+  expect(first && last && Math.abs(first.y - last.y) < 1).toBe(true)
+  // The day fits its column: the sentence starts after it.
+  const t = await rows.nth(1).locator('.t').evaluate((el) => el.scrollWidth <= el.clientWidth)
+  expect(t).toBe(true)
+  if (process.env.CHART_SHOT) await page.locator('.panel').first().screenshot({ path: `${process.env.CHART_SHOT}-week.png` })
+})

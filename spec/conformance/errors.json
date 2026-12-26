@@ -97,6 +97,7 @@
     ],
     "module_kinds": [
       "capacity",
+      "peak",
       "trace"
     ],
     "network_kinds": [

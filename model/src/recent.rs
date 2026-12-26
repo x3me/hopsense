@@ -41,6 +41,11 @@
 //!   Attached after the fold ([`attach_signal`]), from the link watch's
 //!   readings, which are not probe samples.
 //!
+//! - `rx` and `tx` (2026-12-25): this computer's traffic in the
+//!   bucket, bytes a second, the bucket's own mean from the interface's
+//!   counters; absent across a seam. Attached after the fold too
+//!   ([`attach_traffic`]).
+//!
 //! Local only: the file sits beside `live.json` and is never uploaded.
 
 use serde::{Deserialize, Serialize};
@@ -77,6 +82,14 @@ pub const PANEL_OPEN_FRESH_S: f64 = 10.0;
 /// never takes the window's away.
 pub const READER_LIVE_FILE: &str = "reader-live";
 pub const READER_RECENT_FILE: &str = "reader-recent";
+/// The mark of a reader of the programs using the network (the `apps`
+/// and `sockets` modules, `design/apps.md`): the details window's Apps
+/// view, or a stream of the `apps` key. While it is fresh the agent reads
+/// the system's table every 3 s rather than every 30, and writes
+/// `live.json` every two seconds, as `reader-live` has it. Its own mark,
+/// so a bar that streams `live` all day does not have the table read
+/// every three seconds for a view nobody opened.
+pub const READER_APPS_FILE: &str = "reader-apps";
 /// How long after a bucket ends before it is published. A lost probe is
 /// charged under its send time once its grace runs out
 /// (`probe::pending_grace_s`: 2.25 s at the default 0.5 s interval), so a
@@ -107,6 +120,16 @@ pub struct RecentPoint {
     /// The Wi-Fi signal, dBm: the bucket's last reading ([`attach_signal`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sig: Option<i32>,
+    /// This computer's traffic on the measured interface in the bucket,
+    /// bytes a second down and up, whole: the bucket's own mean from the
+    /// interface counters (`core::traffic::BucketTraffic`), absent across a
+    /// seam or with no counters. Written `rx` and `tx`, Nexthop's names:
+    /// every point of a busy half hour carries them, and the long names
+    /// were a quarter of what they add to the file.
+    #[serde(default, rename = "rx", skip_serializing_if = "Option::is_none")]
+    pub rx_bps: Option<u64>,
+    #[serde(default, rename = "tx", skip_serializing_if = "Option::is_none")]
+    pub tx_bps: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -290,6 +313,8 @@ pub fn fold_paired(
                     .then(|| round_half_even((l.total - l.ok) as f64 / l.total as f64, 3)),
                 total_loss: (sent > 0).then(|| round_half_even(lost as f64 / sent as f64, 3)),
                 sig: None,
+                rx_bps: None,
+                tx_bps: None,
             }
         })
         .collect();
@@ -298,6 +323,17 @@ pub fn fold_paired(
         t: now,
         bucket_s: RECENT_BUCKET_S,
         points,
+    }
+}
+
+/// Put this computer's traffic on each point: `rate(from, width)` is the
+/// bucket's bytes a second down and up, or `None` (`core::traffic`).
+pub fn attach_traffic(file: &mut RecentFile, rate: impl Fn(f64, f64) -> Option<(f64, f64)>) {
+    let width = file.bucket_s;
+    for p in &mut file.points {
+        let r = rate(p.t, width);
+        p.rx_bps = r.map(|(down, _)| down.round().max(0.0) as u64);
+        p.tx_bps = r.map(|(_, up)| up.round().max(0.0) as u64);
     }
 }
 
@@ -767,6 +803,8 @@ mod paired_tests {
                         .then(|| round_half_even((l.len() - lr.len()) as f64 / l.len() as f64, 3)),
                     total_loss: (sent > 0).then(|| round_half_even(lost as f64 / sent as f64, 3)),
                     sig,
+                    rx_bps: None,
+                    tx_bps: None,
                 }
             })
             .collect();

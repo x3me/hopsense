@@ -28,7 +28,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use hopsense_core::recent::{READER_LIVE_FILE, READER_RECENT_FILE};
+use hopsense_core::recent::{READER_APPS_FILE, READER_LIVE_FILE, READER_RECENT_FILE};
 
 use super::{Found, LIVE_MAX_BYTES, RECENT_MAX_BYTES};
 
@@ -49,6 +49,9 @@ pub const MAX_INTERVAL_S: f64 = 60.0;
 pub enum Key {
     Live,
     Recent,
+    /// The programs using the network and their timing (2026-12-25), from
+    /// `live.json`; asked for by name only.
+    Apps,
 }
 
 impl Key {
@@ -56,19 +59,20 @@ impl Key {
         match self {
             Key::Live => "live",
             Key::Recent => "recent",
+            Key::Apps => "apps",
         }
     }
 
     fn file(self) -> &'static str {
         match self {
-            Key::Live => "live.json",
+            Key::Live | Key::Apps => "live.json",
             Key::Recent => "recent.json",
         }
     }
 
     fn max(self) -> usize {
         match self {
-            Key::Live => LIVE_MAX_BYTES,
+            Key::Live | Key::Apps => LIVE_MAX_BYTES,
             Key::Recent => RECENT_MAX_BYTES,
         }
     }
@@ -77,6 +81,7 @@ impl Key {
         match self {
             Key::Live => READER_LIVE_FILE,
             Key::Recent => READER_RECENT_FILE,
+            Key::Apps => READER_APPS_FILE,
         }
     }
 }
@@ -128,6 +133,7 @@ struct Watched {
 enum Doc {
     Live(Box<super::Live>),
     Recent(super::Recent),
+    Apps(Box<super::AppsStream>),
 }
 
 /// The documents of a stream, compared with what it wrote last.
@@ -177,6 +183,7 @@ impl Stream {
             let doc = match w.key {
                 Key::Live => Doc::Live(Box::new(super::live(&w.found, now))),
                 Key::Recent => Doc::Recent(super::recent(&w.found)),
+                Key::Apps => Doc::Apps(Box::new(super::apps_stream(&w.found, now))),
             };
             if w.last.as_ref() == Some(&doc) {
                 continue;
@@ -184,6 +191,7 @@ impl Stream {
             let json = match &doc {
                 Doc::Live(d) => serde_json::to_string(d),
                 Doc::Recent(d) => serde_json::to_string(d),
+                Doc::Apps(d) => serde_json::to_string(d),
             }
             .map_err(io::Error::other)?;
             out.write_all(w.key.name().as_bytes())?;

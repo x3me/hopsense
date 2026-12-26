@@ -112,6 +112,7 @@ pub fn read(source: &dyn WifiSource) -> Option<LinkInfo> {
     Some(LinkInfo {
         // Never read: location-gated, and the product does not collect it.
         bssid: None,
+        ssid: None,
         ap_changes: source.ap_changes(),
         rssi_dbm: rssi,
         noise_dbm: noise,

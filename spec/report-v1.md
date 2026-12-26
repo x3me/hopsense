@@ -76,8 +76,10 @@ for the ISP's support agent first, with one line for the customer.
   hour), as `core::recent::RecentPoint` serialises them.
 
 Excluded, as in `support-v1.md`: keys and the device's identity, logs, the
-LAN gateway's address, and anything the agent does not collect (SSIDs and
-BSSIDs are never read).
+LAN gateway's address, the Wi-Fi network's name, the person's names for
+access points and their addresses (read for this computer's own surfaces
+only, `design/wifi-names.md`: an event's names are not part of the stored
+event this file carries), and anything the agent does not collect.
 
 ## `networks`
 

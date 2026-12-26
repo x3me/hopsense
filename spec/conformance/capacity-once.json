@@ -1,0 +1,355 @@
+{
+  "comment": "Written by the sink's TestCapacityOnceConformance (HOPSENSE_WRITE_CONFORMANCE=1): a test request's one-shot as served to each capacity version (capacity@3, protocol-v1.md), and one-shots both sides refuse.",
+  "asked_at": 1767000000,
+  "id_max": 32,
+  "ahead_max_s": 3600,
+  "served": {
+    "capacity@1": {
+      "capacity": {
+        "enabled": true,
+        "every_min": 180,
+        "window": "02:00-06:00",
+        "direction": [
+          "up",
+          "down"
+        ],
+        "streams": [
+          1,
+          4
+        ],
+        "seconds": 10,
+        "run_mb": 100,
+        "daily_mb": 1000,
+        "targets": [
+          "cloudflare"
+        ]
+      }
+    },
+    "capacity@2": {
+      "capacity": {
+        "enabled": true,
+        "every_min": 180,
+        "window": "02:00-06:00",
+        "direction": [
+          "up",
+          "down"
+        ],
+        "streams": [
+          1,
+          4
+        ],
+        "seconds": 10,
+        "run_mb": 1000,
+        "daily_mb": 10000,
+        "targets": [
+          "cloudflare"
+        ]
+      }
+    },
+    "capacity@3": {
+      "capacity": {
+        "enabled": true,
+        "every_min": 180,
+        "window": "02:00-06:00",
+        "direction": [
+          "up",
+          "down"
+        ],
+        "streams": [
+          1,
+          4
+        ],
+        "seconds": 10,
+        "run_mb": 1000,
+        "daily_mb": 10000,
+        "targets": [
+          "cloudflare"
+        ],
+        "once": {
+          "id": "7f3a9c2e5b1d4068",
+          "until": 1767001800
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "name": "an empty id",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "",
+            "until": 1767001800
+          }
+        }
+      }
+    },
+    {
+      "name": "an id past 32",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "until": 1767001800
+          }
+        }
+      }
+    },
+    {
+      "name": "an id with a dot",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "a.b",
+            "until": 1767001800
+          }
+        }
+      }
+    },
+    {
+      "name": "an id with a space",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "a b",
+            "until": 1767001800
+          }
+        }
+      }
+    },
+    {
+      "name": "no time",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "ok",
+            "until": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "a time before 1970",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "ok",
+            "until": -1
+          }
+        }
+      }
+    },
+    {
+      "name": "no until",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "ok"
+          }
+        }
+      }
+    },
+    {
+      "name": "no id",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "until": 1767001800
+          }
+        }
+      }
+    },
+    {
+      "name": "a fraction of a second",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": "ok",
+            "until": 1767001800.5
+          }
+        }
+      }
+    },
+    {
+      "name": "an id that is a number",
+      "modules": {
+        "capacity": {
+          "enabled": true,
+          "every_min": 180,
+          "window": "02:00-06:00",
+          "direction": [
+            "up",
+            "down"
+          ],
+          "streams": [
+            1,
+            4
+          ],
+          "seconds": 10,
+          "run_mb": 1000,
+          "daily_mb": 10000,
+          "targets": [
+            "cloudflare"
+          ],
+          "once": {
+            "id": 7,
+            "until": 1767001800
+          }
+        }
+      }
+    }
+  ]
+}

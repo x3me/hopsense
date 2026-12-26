@@ -122,9 +122,11 @@ export interface PanelEvent {
   text: string
   /** The 802.11 reason behind a Wi-Fi drop the `kicks` module explained, for the row's (i); absent otherwise. */
   why?: string
+  /** On the week's line for a day: how many events the day had. */
+  day_events?: number
 }
 
-export type TimeRange = '5m' | '30m' | '1h' | '24h'
+export type TimeRange = '5m' | '30m' | '1h' | '24h' | '7d'
 
 export interface PanelView {
   /** `macos`, `linux` or `windows`; absent from older fixtures. */
@@ -177,6 +179,8 @@ export interface PanelView {
   network?: string | null
   /** The kind of that link, for its icon: wifi, wired, tether, vpn or none; null when unknown, absent from older views. */
   network_kind?: 'wifi' | 'wired' | 'tether' | 'vpn' | 'none' | null
+  /** Behind the (i) after the line on Wi-Fi: where the network's and access points' names come from (2026-12-25); absent from older views. */
+  network_tip?: string[]
   /** What this computer is enrolled with, quiet beside the brand ("Enrolled with Example ISP", "Not enrolled"); absent from older views. */
   enrolment?: string | null
   notes: string[]
@@ -192,8 +196,41 @@ export interface PanelView {
   own?: OwnView | null
   /** The "Run a speed check" button's state; absent from views before 2026-09-18. */
   check?: CheckView
+  /** The "Run a peak test" button's state, only while the peak test is on (2026-12-25). */
+  peak?: PeakView | null
+  /** The Apps view, only while `apps` or `sockets` runs (2026-12-25, design/apps.md). */
+  apps?: AppsView | null
   /** The agent's notification switches; absent from an agent older than them (2026-10-04). */
   notices?: NoticeSwitches | null
+  /** What the Linux tray icon shows; absent elsewhere and from an agent before 2026-12-25. */
+  tray_display?: 'digits' | 'icon' | null
+  /** The address on the internet stop, masked until tapped; absent before a check has asked, and from older views (2026-12-25). */
+  public?: PublicView | null
+  /** The person's own settings as the agent last said them; absent from an agent before 2026-12-25. */
+  settings?: SettingsView | null
+}
+
+/** The address the internet sees for this computer (2026-12-25). */
+export interface PublicView {
+  address: string
+  /** The first two parts and an ellipsis: what the stop shows until tapped. */
+  masked: string
+  country: string | null
+  /** The probes leave through a tunnel, so the address is its exit's. */
+  vpn: boolean
+}
+
+/** The person's own settings (2026-12-25): the plan, the check's interval, metered checks. */
+export interface SettingsView {
+  plan_down_mbps: number | null
+  plan_up_mbps: number | null
+  /** The person's interval, minutes; null keeps the service's schedule. */
+  check_interval_min: number | null
+  /** The minutes between scheduled checks now. */
+  check_every_min: number
+  metered_checks: boolean
+  /** The most one check moves, bytes. */
+  check_max_bytes: number
 }
 
 /** Which desktop notifications the agent shows. */
@@ -217,6 +254,92 @@ export interface CheckView {
   ping_loaded_ms: number | null
   /** While running: starting | download | upload | finishing; absent from an older agent. */
   phase?: string | null
+}
+
+/** One program in the Apps view, its words built by the panel's Rust side. */
+export interface AppView {
+  name: string
+  other_user: boolean
+  /** "10 Mbps", "248 kbps", "0". */
+  down: string
+  up: string
+  /** Bytes a second, for the row's bar. */
+  down_bps: number
+  up_bps: number
+  conns: number
+  /** Its connections' median round trip, "23 ms"; null when none qualifies. */
+  rtt: string | null
+  /** "412 MB down · 9.8 MB up" since the totals began; null with nothing. */
+  total: string | null
+  /** The last minute, oldest first: [t, down, up] bytes a second. */
+  hist: [number, number, number][]
+}
+
+/** The Apps view (design/apps.md): the programs using the network and the timing they see. */
+export interface AppsView {
+  /** `apps` runs and its first reading is still the baseline. */
+  collecting: boolean
+  rows: AppView[]
+  /** What no row accounts for: QUIC and other UDP, programs not found, overhead. */
+  other: AppView | null
+  /** When the totals began, unix seconds. */
+  since: number | null
+  /** "24 ms round trip · 2.9 ms queueing", while `sockets` has figures. */
+  timing: string | null
+  timing_tip: string[]
+  /** While `sockets` runs with too few connections to time. */
+  timing_absent: string | null
+  /** `sockets` runs and has not read the table yet. */
+  timing_collecting: boolean
+  /** `apps` runs; false when only `sockets` does. */
+  apps: boolean
+}
+
+/** What the agent says about the peak test (design/modules.md), for its button. */
+export interface PeakView {
+  /** idle | running | starting | outage | sign-in | paused | check | no-network | ok | failed | stopped | metered | off | cap | expired | busy */
+  stage: string
+  /** While running: download | upload. */
+  phase: string | null
+  /** The press a result answers: the id the click got back. */
+  id: string | null
+  /** The agent's own sentence for a result. */
+  message: string | null
+}
+
+/**
+ * The peak button's words and whether it is busy, from the agent's account.
+ * `pressed` is the id of a click the agent has not answered yet, and `since`
+ * when it was made.
+ */
+export function peakButton(
+  p: PeakView | null | undefined,
+  pressed: { id: string; at: number } | null,
+  now: number,
+): { text: string; busy: boolean } {
+  switch (p?.stage) {
+    case 'running':
+      return { text: p.phase === 'upload' ? 'Peak test: uploading…' : 'Peak test: downloading…', busy: true }
+    case 'starting':
+      return { text: 'Starting a peak test…', busy: true }
+    case 'outage':
+      return { text: 'Peak test waits for the connection…', busy: true }
+    case 'sign-in':
+      return { text: "Peak test waits for the network's sign-in page…", busy: true }
+    case 'paused':
+      return { text: 'Peak test waits: measuring is paused', busy: true }
+    case 'check':
+      return { text: 'Peak test waits for a speed check…', busy: true }
+    case 'no-network':
+      return { text: 'Peak test waits for a network…', busy: true }
+  }
+  if (p?.message && (pressed === null || p.id === pressed.id)) return { text: p.message, busy: false }
+  if (pressed !== null) {
+    return now - pressed.at < CHECK_NO_ANSWER_S
+      ? { text: 'Starting a peak test…', busy: true }
+      : { text: 'The agent did not answer. Is it running?', busy: false }
+  }
+  return { text: 'Run a peak test', busy: false }
 }
 
 /** Seconds after a click with no answer from the agent before the button says so. */
@@ -325,6 +448,18 @@ export function ms(v: number | null): string {
 export function num(v: number | null): string {
   if (v === null || !Number.isFinite(v)) return '—'
   return String(Math.round(v))
+}
+
+/// The day of a time on the device's own clock: `Today`, `Yesterday`, or
+/// the weekday and date (`Mon 21`).
+export function dayLabel(ts: number, tzOffsetS: number, now: number): string {
+  const day = (t: number) => Math.floor((t + tzOffsetS) / 86_400)
+  const back = day(now) - day(ts)
+  if (back === 0) return 'Today'
+  if (back === 1) return 'Yesterday'
+  const d = new Date((ts + tzOffsetS) * 1000)
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  return `${names[d.getUTCDay()]} ${d.getUTCDate()}`
 }
 
 /// The device's own clock, from its own UTC offset: a panel that shows the

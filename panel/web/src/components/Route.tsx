@@ -9,9 +9,9 @@
 // name's, the leg's label at the detail's.
 
 import { Fragment, useState } from 'react'
-import { ArrowDown, ArrowUp, Globe, Info, Laptop, LockKeyhole, Router, Server, Smartphone, Wifi, WifiHigh, WifiLow, WifiZero, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Globe, Info, Laptop, LockKeyhole, Router, Server, Smartphone, Wifi, WifiHigh, WifiLow, WifiZero, type LucideIcon } from 'lucide-react'
 
-import type { ChartPoint, Hop, LinkView, OwnView, PanelEvent, Stop } from '../types'
+import type { ChartPoint, Hop, LinkView, OwnView, PanelEvent, PublicView, Stop } from '../types'
 import { ms } from '../types'
 import { hasSignal } from './signal'
 import { SignalStrip } from './SignalStrip'
@@ -52,6 +52,7 @@ export function Route({
   bandFlag = null,
   marks = [],
   own = null,
+  publicAddr = null,
 }: {
   route: Stop[]
   hops: Hop[]
@@ -72,6 +73,8 @@ export function Route({
   marks?: PanelEvent[]
   /** This computer's own traffic, only while it is busy (2026-10-04). */
   own?: OwnView | null
+  /** The address the internet sees, on the internet stop, masked until tapped (2026-12-25). */
+  publicAddr?: PublicView | null
 }) {
   if (route.length === 0) return null
   // Every leg with a series draws its last three minutes, all on one scale.
@@ -95,7 +98,7 @@ export function Route({
       <div className="chain" style={{ gridTemplateColumns: columns }}>
         {route.map((stop, i) => (
           <Fragment key={stop.kind + i}>
-            <Node stop={stop} />
+            <Node stop={stop} publicAddr={stop.kind === 'internet' ? publicAddr : null} />
             {hops[i] ? <Leg hop={hops[i]} series={series[i]} max={max} live={live} /> : null}
           </Fragment>
         ))}
@@ -213,7 +216,7 @@ function OwnTraffic({ own }: { own: OwnView }) {
   )
 }
 
-function Node({ stop }: { stop: Stop }) {
+function Node({ stop, publicAddr = null }: { stop: Stop; publicAddr?: PublicView | null }) {
   return (
     <div className={`stop${stop.kind === 'vpn' ? ' vpn' : ''}`} data-stop={stop.kind}>
       <span className="ic">
@@ -222,10 +225,41 @@ function Node({ stop }: { stop: Stop }) {
       <span className="nm" title={stop.name}>
         {stop.name}
       </span>
-      <span className="sub" title={stop.detail || undefined}>
-        {stop.detail}
-      </span>
+      {publicAddr ? (
+        <Address addr={publicAddr} />
+      ) : (
+        <span className="sub" title={stop.detail || undefined}>
+          {stop.detail}
+        </span>
+      )}
     </div>
+  )
+}
+
+// The address the internet sees for this computer, under Internet
+// (2026-12-25, Nexthop's rule): its first two parts until a tap shows the
+// rest, because screenshots of the window travel. The tap is this view's
+// alone and is never kept. Whose address it is, the one clause, is the
+// button's hover and its name; there is no room for a second control in
+// the stop.
+function Address({ addr }: { addr: PublicView }) {
+  const [shown, setShown] = useState(false)
+  const words = addr.vpn ? 'The VPN exit the internet sees' : 'Your address on the internet'
+  const Glyph = shown ? EyeOff : Eye
+  return (
+    <span className="sub" data-public={shown ? 'shown' : 'masked'}>
+      <button
+        type="button"
+        className="addr"
+        aria-label={shown ? `${words}: ${addr.address}. Hide it` : `${words}. Show it`}
+        aria-pressed={shown}
+        title={[words, shown ? addr.country : null].filter(Boolean).join(' · ')}
+        onClick={() => setShown((s) => !s)}
+      >
+        <span>{shown ? addr.address : addr.masked}</span>
+        <Glyph size={10} strokeWidth={2} aria-hidden="true" />
+      </button>
+    </span>
   )
 }
 

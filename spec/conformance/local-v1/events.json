@@ -1,6 +1,7 @@
 {
   "events": [
     {
+      "ap": null,
       "cause": null,
       "detail": "No internet for 1 min",
       "end_unseen": false,
@@ -14,6 +15,7 @@
       "ts": 1791213780
     },
     {
+      "ap": null,
       "cause": null,
       "detail": "The router stopped answering, so when it ended is not known",
       "end_unseen": true,
@@ -27,6 +29,10 @@
       "ts": 1791214260
     },
     {
+      "ap": {
+        "from": "Upstairs hallway",
+        "to": null
+      },
       "cause": {
         "by": "ap",
         "reason": 4,
@@ -44,6 +50,7 @@
       "ts": 1791214860
     },
     {
+      "ap": null,
       "cause": null,
       "detail": "Tx rate dropped to 272 Mbps",
       "end_unseen": false,

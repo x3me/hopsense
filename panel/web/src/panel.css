@@ -114,8 +114,14 @@ body {
 .who .where span { display: inline; font-size: inherit; white-space: nowrap; }
 .who .where .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 500; }
 .who .where .fresh { flex: none; font-size: 10.5px; color: var(--ink-3); }
+/* Where the Wi-Fi's names come from (2026-12-25), behind the line's (i). */
+.who .where .i { flex: none; display: inline-flex; align-items: center; padding: 2px; margin: -2px 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; }
+.who .where .i:hover, .who .where .i[aria-expanded='true'] { color: var(--ink); }
+.who .where .i:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+.who .where-tip { margin-top: 3px; font-size: 10.5px; line-height: 1.4; color: var(--ink-3); overflow-wrap: anywhere; }
 .tools { display: flex; flex: none; gap: 2px; }
 .tools .close,
+.tools .apps-open,
 .tools .more-open,
 .tools .settings-open { position: static; }
 .head {
@@ -131,6 +137,7 @@ body {
   position: relative;
 }
 .close,
+.apps-open,
 .more-open,
 .settings-open {
   position: absolute;
@@ -151,6 +158,7 @@ body {
   z-index: 1;
 }
 .close:hover,
+.apps-open:hover,
 .more-open:hover,
 .more-open[aria-expanded='true'],
 .settings-open:hover {
@@ -158,6 +166,7 @@ body {
   color: var(--ink);
 }
 .close:focus-visible,
+.apps-open:focus-visible,
 .more-open:focus-visible,
 .settings-open:focus-visible {
   outline: 2px solid var(--sig-beyond);
@@ -709,6 +718,10 @@ body {
 .events .e .t {
   color: var(--ink-4);
 }
+/* The week's rows (2026-12-25): a day where the time was, which is wider. */
+.events .e[data-event-day] {
+  grid-template-columns: 4.6rem 1fr;
+}
 /* Why the Wi-Fi dropped (2026-12-25): the reason behind the row's (i). */
 .events .e .i {
   display: inline-flex;
@@ -884,7 +897,7 @@ body {
    The report form's choices are the same control (`.choice-control`, 2026-10-16). */
 .range-control,
 .choice-control { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 7px; background: var(--track); }
-.range-control { margin-bottom: 0.45rem; }
+.range-control { margin-bottom: 0.45rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .range-control button { border: 0; background: transparent; border-radius: 5px; color: var(--ink-2); padding: 4px 2px; font: inherit; font-size: 11px; cursor: pointer; }
 .range-control button:hover,
 .choice-control input:hover:not(:disabled) + span { color: var(--ink); }
@@ -1208,3 +1221,56 @@ body {
     animation: none;
   }
 }
+/* The speed check's settings (2026-12-25): the plan as two small fields on
+   one line, the interval as the segmented control, the hotspot switch with
+   its cost under it. */
+[data-speed-settings] .support-choice { margin: 0.45rem 0; }
+[data-speed-settings] .support-choice .choice-control { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-speed-settings] .choice-control label { position: relative; display: block; margin: 0; }
+.plan-row { display: flex; align-items: center; gap: 6px; margin: 0.2rem 0 0.1rem; }
+.plan-label { flex: 1 1 auto; color: var(--ink); }
+.plan-row input { box-sizing: border-box; width: 58px; background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; font: inherit; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.plan-row input:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+.plan-row input[aria-invalid='true'] { border-color: var(--sig-bad); }
+.plan-row input:disabled { opacity: 0.5; }
+.plan-unit { color: var(--ink-3); font-size: 10.5px; }
+.plan-row .i { display: inline-flex; align-items: center; padding: 2px; margin: -2px; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; }
+.plan-row .i:hover, .plan-row .i[aria-expanded='true'] { color: var(--ink); }
+.plan-row .i:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* The address on the internet stop: masked until tapped (2026-12-25). */
+.stop .addr { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.stop .addr > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stop .addr:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; border-radius: 3px; }
+
+/* The Apps view (2026-12-25, design/apps.md): a row a program, its rates
+   on the right, its last minute as a strip and its totals under it. */
+.app-rows { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.15rem 0 0.1rem; }
+.app-row { display: flex; flex-direction: column; gap: 2px; }
+.app-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-name { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-row.theirs .app-name, .app-row.other .app-name { color: var(--ink-2); }
+.app-rates { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.app-rates svg { color: var(--ink-3); }
+.app-rates svg + span + svg { margin-left: 6px; }
+.app-sub { justify-content: flex-start; color: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.app-strip { flex: none; }
+.app-none { color: var(--ink-3); }
+.apps-tip { margin-left: 0; }
+.apps .module-line .i {
+  display: inline-flex; align-items: center; padding: 2px; margin: -2px; border: 0;
+  border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer;
+}
+.apps .settings-label-row .i {
+  display: inline-flex; align-items: center; padding: 2px; margin: -2px 0 0.3rem; border: 0;
+  border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer;
+}
+.apps .i:hover, .apps .i[aria-expanded='true'] { color: var(--ink); }
+.apps .i:focus-visible { outline: 2px solid var(--sig-beyond); outline-offset: 1px; }
+/* The shared skeleton: grey where the rows will be. */
+.skeleton { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.2rem 0 0.15rem; }
+.skeleton-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.skeleton-bar { display: block; height: 9px; border-radius: 4px; background: var(--track); animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.skeleton-bar.short { width: 22%; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }

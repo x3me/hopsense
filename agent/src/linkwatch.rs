@@ -24,6 +24,8 @@ use hopsense_core::kicks::{self, Cause};
 use hopsense_core::load::TRAFFIC_FLOOR_BPS;
 use hopsense_core::store::Store;
 use hopsense_core::wifi::{self, LinkInfo};
+use hopsense_core::wifinames::{ApNames, ApPair};
+use std::sync::Arc;
 
 /// How often `sample` does anything: the caller runs twice a second, once
 /// a second is plenty, and the gap wording depends on it.
@@ -123,6 +125,11 @@ pub struct LinkWatch {
     /// A cause may leave with its event: the module's upload gate
     /// (`modules::decide`), set by the daemon.
     pub kicks_upload: bool,
+    /// The person's names for access points (`access-points.csv`), set by
+    /// the daemon when the file changes: a roam, a disconnection and an
+    /// association keep the names of the access points they were about in
+    /// the history, never their addresses (design/wifi-names.md).
+    pub ap_names: Arc<ApNames>,
 }
 
 impl Default for LinkWatch {
@@ -158,6 +165,7 @@ impl LinkWatch {
             band_changed: None,
             kicks: None,
             kicks_upload: false,
+            ap_names: Arc::default(),
         }
     }
 
@@ -196,11 +204,35 @@ impl LinkWatch {
                 log::error!("store: close disassociate: {e}");
             }
         }
-        // What the daemon set stays: the module runs on.
+        // What the daemon set stays: the module runs on, the names hold.
         let (frames, upload) = (self.kicks.take(), self.kicks_upload);
+        let names = std::mem::take(&mut self.ap_names);
         *self = LinkWatch::new();
         self.kicks = frames;
         self.kicks_upload = upload;
+        self.ap_names = names;
+    }
+
+    /// The person's name for the access point a reading is on.
+    fn ap_name<'a>(&'a self, link: Option<&LinkInfo>) -> Option<&'a str> {
+        self.ap_names.get(link?.bssid.as_deref()?)
+    }
+
+    /// Keep the names of the access points left and joined beside the
+    /// event `id`, when either has one. Local only: nothing is queued.
+    fn name_aps(
+        &self,
+        store: &Store,
+        id: Option<i64>,
+        from: Option<&LinkInfo>,
+        to: Option<&LinkInfo>,
+    ) {
+        let (Some(id), Some(pair)) = (id, ApPair::of(self.ap_name(from), self.ap_name(to))) else {
+            return;
+        };
+        if let Err(e) = store.set_event_ap(id, &pair) {
+            log::error!("store: access point names: {e}");
+        }
     }
 
     /// Who ended the association with the access point last read, if the
@@ -216,13 +248,17 @@ impl LinkWatch {
         self.gap_event_id.is_some()
     }
 
-    fn instant(store: &Store, ts: f64, kind: &str, severity: &str, detail: &str) {
+    fn instant(store: &Store, ts: f64, kind: &str, severity: &str, detail: &str) -> Option<i64> {
         match store.open_event(ts as i64, kind, severity, "local", detail) {
             Ok(id) => {
                 let _ = store.close_event(id, ts as i64);
                 log::info!("link event: {kind}: {detail}");
+                Some(id)
             }
-            Err(e) => log::error!("store: link event: {e}"),
+            Err(e) => {
+                log::error!("store: link event: {e}");
+                None
+            }
         }
     }
 
@@ -263,6 +299,7 @@ impl LinkWatch {
                 ) {
                     Ok(id) => {
                         self.gap_event_id = Some(id);
+                        self.name_aps(store, Some(id), self.prev.as_ref(), None);
                         log::info!("link event: disassociate");
                     }
                     Err(e) => log::error!("store: disassociate: {e}"),
@@ -302,7 +339,8 @@ impl LinkWatch {
             let signal = signal_clause(prev.rssi_dbm, link.rssi_dbm);
             let cause = self.ended_by_at(&prev, since, now, Some(gap));
             self.close_gap_event(now, gap, signal.as_deref().unwrap_or(""), cause, store);
-            Self::instant(store, now, "associate", "info", &connected_detail(link));
+            let id = Self::instant(store, now, "associate", "info", &connected_detail(link));
+            self.name_aps(store, id, None, Some(link));
             self.rate_ceiling = 0.0;
             self.close_rate_event(now, store);
             return;
@@ -326,13 +364,14 @@ impl LinkWatch {
             (!bssid.is_empty() && !prev_bssid.is_empty() && bssid != prev_bssid) || announced == 1;
         match (band_before, band_now) {
             (Some(a), Some(b)) if a != b => {
-                Self::instant(
+                let id = Self::instant(
                     store,
                     now,
                     "band-change",
                     "info",
                     &format!("Moved to {b} from {a}"),
                 );
+                self.name_aps(store, id, Some(&prev), Some(link));
                 self.rate_ceiling = 0.0;
                 self.assoc_since = Some(now);
                 self.band_changed = Some(now);
@@ -386,9 +425,13 @@ impl LinkWatch {
                         }
                         None => detail.clone(),
                     };
-                    self.caused(store, now, "roam", "info", &told, &detail, &cause);
+                    let id = self.caused(store, now, "roam", "info", &told, &detail, &cause);
+                    self.name_aps(store, id, Some(&prev), Some(link));
                 }
-                None => Self::instant(store, now, "roam", "info", &detail),
+                None => {
+                    let id = Self::instant(store, now, "roam", "info", &detail);
+                    self.name_aps(store, id, Some(&prev), Some(link));
+                }
             }
             self.rate_ceiling = 0.0;
             self.assoc_since = Some(now);
@@ -518,7 +561,7 @@ impl LinkWatch {
         told: &str,
         plain: &str,
         cause: &Cause,
-    ) {
+    ) -> Option<i64> {
         match store.put_caused_instant(
             ts as i64,
             kind,
@@ -529,8 +572,14 @@ impl LinkWatch {
             cause,
             self.kicks_upload,
         ) {
-            Ok(_) => log::info!("link event: {kind}: {told} ({})", cause.by.word()),
-            Err(e) => log::error!("store: link event: {e}"),
+            Ok(id) => {
+                log::info!("link event: {kind}: {told} ({})", cause.by.word());
+                Some(id)
+            }
+            Err(e) => {
+                log::error!("store: link event: {e}");
+                None
+            }
         }
     }
 
@@ -591,6 +640,7 @@ mod tests {
     fn link(bssid: &str, rssi: i32, freq: u32, tx: f64) -> LinkInfo {
         LinkInfo {
             bssid: Some(bssid.into()),
+            ssid: None,
             ap_changes: None,
             rssi_dbm: Some(rssi),
             noise_dbm: None,
@@ -608,6 +658,7 @@ mod tests {
     fn mac_link(rssi: i32, freq: u32, tx: f64) -> LinkInfo {
         LinkInfo {
             bssid: None,
+            ssid: None,
             ap_changes: None,
             rssi_dbm: Some(rssi),
             noise_dbm: Some(-95),
@@ -637,6 +688,92 @@ mod tests {
             .rev()
             .map(|e| (e.kind, e.detail))
             .collect()
+    }
+
+    /// The person's names ride on the events in the history, the
+    /// addresses nowhere, and the queued records carry neither.
+    #[test]
+    fn a_roam_and_a_disconnection_keep_the_access_points_names_and_never_send_them() {
+        let s = Store::open_in_memory().unwrap();
+        let mut w = LinkWatch::new();
+        w.ap_names = Arc::new(ApNames::parse(
+            b"bssid,ap_name\n02:00:00:00:00:01,Kitchen\n02:00:00:00:00:02,Upstairs hallway\n",
+        ));
+        let a = link("02:00:00:00:00:01", -50, 5180, 600.0);
+        let b = link("02:00:00:00:00:02", -55, 5180, 600.0);
+        let unnamed = link("02:00:00:00:00:09", -60, 5180, 600.0);
+        w.sample(100.0, Some(&a), 0.0, &s);
+        w.sample(101.0, Some(&b), 0.0, &s);
+        // To an access point nobody named, and then gone and back.
+        w.sample(102.0, Some(&unnamed), 0.0, &s);
+        w.sample(103.0, Some(&a), 0.0, &s);
+        w.sample(104.0, Some(&a), 0.0, &s);
+        for t in 105..=111 {
+            w.sample(t as f64, None, 0.0, &s);
+        }
+        w.sample(112.0, Some(&b), 0.0, &s);
+        let events: Vec<_> = s.events(1e9, 100, 1e9).unwrap().into_iter().rev().collect();
+        let said: Vec<(&str, Option<String>)> = events
+            .iter()
+            .map(|e| (e.kind.as_str(), e.ap.as_ref().and_then(ApPair::clause)))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("roam", Some("Kitchen \u{2192} Upstairs hallway".into())),
+                ("roam", Some("from Upstairs hallway".into())),
+                ("roam", Some("to Kitchen".into())),
+                ("disassociate", Some("from Kitchen".into())),
+                ("associate", Some("to Upstairs hallway".into())),
+            ]
+        );
+        // The sentence itself is unchanged: names are beside it.
+        assert!(
+            events[0]
+                .detail
+                .starts_with("Roamed to another access point \u{b7}")
+        );
+        assert!(
+            !events.iter().any(|e| e.detail.contains("Kitchen")),
+            "{events:?}"
+        );
+        let queued: Vec<String> = s
+            .queue_peek(100)
+            .unwrap()
+            .into_iter()
+            .map(|(_, l)| l)
+            .collect();
+        assert_eq!(queued.len(), 5, "{queued:?}");
+        for line in &queued {
+            for secret in ["Kitchen", "Upstairs", "02:00:00", "\"ap\""] {
+                assert!(!line.contains(secret), "{secret} queued: {line}");
+            }
+        }
+        // A new file's names are what later events say; a sleep keeps them.
+        w.lose_sight(113.0, &s);
+        assert_eq!(w.ap_names.len(), 2);
+    }
+
+    /// Nobody named anything: no names column is written at all.
+    #[test]
+    fn without_names_an_event_keeps_none() {
+        let s = Store::open_in_memory().unwrap();
+        let mut w = LinkWatch::new();
+        w.sample(
+            100.0,
+            Some(&link("02:00:00:00:00:01", -50, 5180, 600.0)),
+            0.0,
+            &s,
+        );
+        w.sample(
+            101.0,
+            Some(&link("02:00:00:00:00:02", -50, 5180, 600.0)),
+            0.0,
+            &s,
+        );
+        let ev = s.events(1e9, 10, 1e9).unwrap();
+        assert_eq!(ev.len(), 1);
+        assert_eq!(ev[0].ap, None);
     }
 
     #[test]
@@ -1242,6 +1379,7 @@ mod tests {
         let mut w = LinkWatch::new();
         let no_signal = |bssid: &str| LinkInfo {
             bssid: Some(bssid.into()),
+            ssid: None,
             ap_changes: None,
             rssi_dbm: None,
             noise_dbm: None,

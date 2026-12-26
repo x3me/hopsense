@@ -50,6 +50,7 @@ mod png;
 mod power;
 mod reportbuild;
 mod samenetwork;
+mod settings;
 mod skill;
 mod tray;
 mod uninstall;
@@ -161,8 +162,11 @@ enum Command {
     /// and again each time one changes, until its reader goes away. A
     /// versioned contract (spec/local-v1.md); while it runs the agent
     /// writes `live` every 2 s and `recent` every 5 s. Sends nothing.
+    /// `apps`, named only, is the programs using the network (Linux):
+    /// while it is read the agent reads them every 3 s.
     Stream {
-        /// What to print: live, recent, or both when neither is named.
+        /// What to print: live, recent, apps; live and recent when none is
+        /// named.
         #[arg(value_enum)]
         keys: Vec<local::stream::Key>,
         /// Seconds between looks at the files where the system cannot say
@@ -178,7 +182,8 @@ enum Command {
     /// (spec/local-v1.md): the legs' p50, p95 and loss, the VPN and the
     /// network of each row. Reads only.
     Query {
-        /// How far back: 90m, 24h, 7d (at most 7d, and 24h by the minute).
+        /// How far back: 90m, 24h, 7d, 365d (at most 24h by the minute, 370d
+        /// by the hour).
         #[arg(long, default_value = "1h")]
         window: String,
         #[arg(long, value_enum, default_value = "minute")]
@@ -291,6 +296,24 @@ enum Command {
         #[arg(long = "v", default_value_t = local::V)]
         v: u32,
     },
+    /// Run a peak test: ask the running agent for the line's speed at its
+    /// peak (up to 400 MB down and 200 MB up), and wait to say the figures.
+    /// The peak test must be on (`modules on peak`); at most three an hour
+    /// and 1.5 GB a day (design/modules.md).
+    Peak {
+        /// Leave the press for the agent and return at once.
+        #[arg(long)]
+        no_wait: bool,
+    },
+    /// Your own settings for this computer: get [<key>] | set <key>
+    /// <value>. plan_down_mbps and plan_up_mbps (your plan, shown beside
+    /// the speed and never scored), check_interval_min (the speed check
+    /// less often than the service's schedule, never more), metered_checks
+    /// (on: checks run on a phone's hotspot and a metered link too).
+    Settings {
+        /// `get`, `get <key>` or `set <key> <value>`; every setting when none.
+        args: Vec<String>,
+    },
     /// The compiled-in brand pack (`--iss` for the installer's defines).
     Brand {
         #[arg(long)]
@@ -353,7 +376,7 @@ enum SupportCommand {
 /// `stream`, `query`, `events` and `tests`: the exit code, or `None` for
 /// any other command.
 fn local_cli(command: &Command, state_dir: &Path, log_level: Option<&str>) -> Option<i32> {
-    use local::history::{self, Ctx, MAX_WINDOW_S};
+    use local::history::{self, Ctx, MAX_HOUR_WINDOW_S, MAX_WINDOW_S};
     let ctx = || Ctx {
         state_dir,
         now: hopsense_core::wire::unix_now(),
@@ -383,7 +406,7 @@ fn local_cli(command: &Command, state_dir: &Path, log_level: Option<&str>) -> Op
             resolution,
             ..
         } => history::print(
-            window(w, MAX_WINDOW_S).and_then(|s| history::query(&ctx(), s, *resolution)),
+            window(w, MAX_HOUR_WINDOW_S).and_then(|s| history::query(&ctx(), s, *resolution)),
         ),
         Command::Events { window: w, .. } => {
             history::print(window(w, MAX_WINDOW_S).and_then(|s| history::events(&ctx(), s)))
@@ -572,6 +595,19 @@ fn main() {
             Ok(_) => {}
         }
     }
+    // Nor may reading the settings: it reads the store if there is one.
+    if let Command::Settings { args } = &command {
+        match settings::parse(args) {
+            Err(usage) => {
+                eprintln!("{usage}");
+                std::process::exit(2);
+            }
+            Ok(settings::Verb::Get(only)) => {
+                std::process::exit(settings_get(&state_dir, only));
+            }
+            Ok(_) => {}
+        }
+    }
     // Nor may taking the program away create the directory it then offers
     // to delete, or say it kept a history that was never there.
     if let Command::Uninstall { yes } = &command {
@@ -588,6 +624,11 @@ fn main() {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     if let Command::Update = &command {
         std::process::exit(update_cmd(&brand, &state_dir));
+    }
+    // Nor may pressing for a peak test: with no state folder there is no
+    // agent to ask.
+    if let Command::Peak { no_wait } = &command {
+        std::process::exit(peak_cmd(&brand, &state_dir, *no_wait));
     }
     // Nor may `doctor`: it reports what is on the machine and must not create
     // a missing state directory (2026-12-05).
@@ -634,6 +675,7 @@ fn main() {
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         Command::Update => unreachable!("handled before state initialization"),
+        Command::Peak { .. } => unreachable!("handled before state initialization"),
         Command::Run { headless } => run(cfg, &state_dir, headless, opened),
         Command::Enrol { code, sink, link } => enrol_cmd(&cfg, &state_dir, code, sink, link),
         Command::Unenrol { yes } => unenrol_cmd(&cfg, &state_dir, yes),
@@ -643,6 +685,7 @@ fn main() {
         Command::Report { hours, .. } => report(&state_dir, hours.unwrap_or(24)),
         Command::Updates { verb } => updates_cmd(&state_dir, &verb),
         Command::Modules { args, yes, .. } => modules_cmd(&state_dir, &args, yes),
+        Command::Settings { args } => settings_set(&state_dir, &args),
         Command::Skill { verb } => skill_cmd(&state_dir, &verb),
         #[cfg(any(target_os = "linux", windows))]
         Command::Open => launcher::open(&brand, &state_dir, cli.state_dir.as_deref()),
@@ -1267,6 +1310,28 @@ fn update_cmd(brand: &config::Brand, state_dir: &Path) -> i32 {
     )
 }
 
+/// The CLI's door to `peak`: the real terminal, clock and snapshot
+/// around `modules::peak_cli::peak`.
+fn peak_cmd(brand: &config::Brand, state_dir: &Path, no_wait: bool) -> i32 {
+    use modules::peak_cli as pc;
+    let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+    pc::peak(
+        state_dir,
+        &brand.name,
+        pc::Args { no_wait },
+        &mut pc::Console {
+            out: &mut out,
+            err: &mut err,
+        },
+        &mut pc::World {
+            now: &mut hopsense_core::probe::wall_now,
+            sleep: &mut std::thread::sleep,
+            running: &mut doctor::agent_running,
+            live: &mut pc::live_now,
+        },
+    )
+}
+
 fn updates_cmd(state_dir: &Path, verb: &str) -> i32 {
     let store = match Store::open(&state_dir.join("history.db")) {
         Ok(s) => s,
@@ -1298,6 +1363,58 @@ fn updates_cmd(state_dir: &Path, verb: &str) -> i32 {
             "updates are turned off: nothing installs without you, and with no account nothing is asked"
         }
     );
+    0
+}
+
+/// `settings` and `settings get [<key>]`: `key value` lines. Reads only:
+/// a computer with no history has chosen nothing, and no folder is made.
+fn settings_get(state_dir: &Path, only: Option<settings::Key>) -> i32 {
+    let db = state_dir.join("history.db");
+    let chosen = if db.exists() {
+        match Store::open_read_only(&db) {
+            Ok(store) => settings::LocalSettings::load(&store),
+            Err(e) => {
+                eprintln!("settings: the history could not be read: {e}");
+                return 1;
+            }
+        }
+    } else {
+        settings::LocalSettings::default()
+    };
+    for line in settings::lines(&chosen, only) {
+        println!("{line}");
+    }
+    0
+}
+
+/// `settings set <key> <value>`: written to the store's meta; the running
+/// agent reads it again within a few seconds.
+fn settings_set(state_dir: &Path, args: &[String]) -> i32 {
+    let Ok(settings::Verb::Set(key, value)) = settings::parse(args) else {
+        eprintln!("{}", settings::USAGE);
+        return 2;
+    };
+    let store = match Store::open(&state_dir.join("history.db")) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("settings: {e}");
+            return 1;
+        }
+    };
+    let chosen = match settings::LocalSettings::load(&store).with(key, &value) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("settings: {why}");
+            return 2;
+        }
+    };
+    if let Err(e) = chosen.save(&store) {
+        eprintln!("settings: {e}");
+        return 1;
+    }
+    for line in settings::lines(&chosen, Some(key)) {
+        println!("{line}");
+    }
     0
 }
 

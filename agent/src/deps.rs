@@ -72,6 +72,12 @@ pub trait Net {
     fn listen_mlme(&self, _frames: hopsense_core::kicks::Shared) -> Option<Box<dyn Send>> {
         None
     }
+    /// A reader of the system's TCP table off the loop (the `apps` and
+    /// `sockets` modules, `modules::apps`), alive until dropped. `None`
+    /// where the platform has none (only Linux does).
+    fn socket_sampler(&self) -> Option<Box<dyn crate::modules::apps::Sampler>> {
+        None
+    }
     /// The device's UTC offset now, seconds east.
     fn tz_offset_s(&self) -> Option<i32>;
     /// Every address a name has, for vetting a probe config.
@@ -335,6 +341,11 @@ impl Net for RealNet {
     }
     fn listen_mlme(&self, frames: hopsense_core::kicks::Shared) -> Option<Box<dyn Send>> {
         platform::listen_mlme(frames)
+    }
+    #[cfg(target_os = "linux")]
+    fn socket_sampler(&self) -> Option<Box<dyn crate::modules::apps::Sampler>> {
+        crate::modules::apps::Threaded::start()
+            .map(|t| Box::new(t) as Box<dyn crate::modules::apps::Sampler>)
     }
     fn latest_route(&self) -> Option<Option<Route>> {
         route_follower().route.lock().ok().and_then(|s| s.clone())
@@ -1482,6 +1493,83 @@ pub mod fakes {
         pub mlme_frames: RefCell<Option<hopsense_core::kicks::Shared>>,
         pub mlme_live: std::sync::Arc<std::sync::atomic::AtomicUsize>,
         pub mlme_refused: Cell<bool>,
+        /// The system's TCP table as the `apps` reader would read it, what
+        /// it was asked and how many readers are alive.
+        pub sockets: Rc<RefCell<FakeSockets>>,
+    }
+
+    /// The fake TCP table (`modules::apps`): each ask answered at once
+    /// with the connections and counters set here.
+    #[derive(Default)]
+    pub struct FakeSockets {
+        pub socks: Vec<hopsense_core::sockets::Sock>,
+        pub counters: Option<(u64, u64)>,
+        /// Each ask: when, and whether names were asked.
+        pub asked: Vec<(f64, bool)>,
+        pending: Option<f64>,
+        pub alive: usize,
+        pub refused: bool,
+        /// The next readings fail, or come back cut short (a partial
+        /// table), as many as each says.
+        pub fail: usize,
+        pub truncate: usize,
+        /// What the walk for names says on each reading with names.
+        pub walk: Option<hopsense_core::sockets::WalkStats>,
+    }
+
+    struct FakeSampler(Rc<RefCell<FakeSockets>>);
+    impl crate::modules::apps::Sampler for FakeSampler {
+        fn ask(&self, now: f64, names: bool, _route: Option<Route>) {
+            let mut t = self.0.borrow_mut();
+            t.asked.push((now, names));
+            t.pending = Some(now);
+        }
+        fn take(&self) -> Option<hopsense_core::sockets::Sample> {
+            let mut t = self.0.borrow_mut();
+            let at = t.pending.take()?;
+            let names = t.asked.last().is_some_and(|a| a.1);
+            if t.fail > 0 {
+                t.fail -= 1;
+                return Some(hopsense_core::sockets::Sample {
+                    t: at,
+                    failed: true,
+                    ..Default::default()
+                });
+            }
+            let truncated = t.truncate > 0;
+            if truncated {
+                t.truncate -= 1;
+            }
+            let keep = if truncated {
+                t.socks.len() / 2
+            } else {
+                t.socks.len()
+            };
+            Some(hopsense_core::sockets::Sample {
+                t: at,
+                truncated,
+                walk: if names { t.walk } else { None },
+                socks: t
+                    .socks
+                    .iter()
+                    .skip(t.socks.len() - keep)
+                    .cloned()
+                    .map(|mut s| {
+                        if !names && matches!(s.owner, hopsense_core::sockets::Owner::Program(_)) {
+                            s.owner = hopsense_core::sockets::Owner::Unnamed;
+                        }
+                        s
+                    })
+                    .collect(),
+                counters: t.counters,
+                ..Default::default()
+            })
+        }
+    }
+    impl Drop for FakeSampler {
+        fn drop(&mut self) {
+            self.0.borrow_mut().alive -= 1;
+        }
     }
 
     /// A fake listener: alive until dropped, as the real one's thread.
@@ -1522,6 +1610,7 @@ pub mod fakes {
                 mlme_frames: RefCell::new(None),
                 mlme_live: Default::default(),
                 mlme_refused: Cell::new(false),
+                sockets: Default::default(),
                 link: RefCell::new(None),
                 air: RefCell::new(None),
                 dns: RefCell::new(HashMap::from([
@@ -1650,6 +1739,13 @@ pub mod fakes {
             self.mlme_live
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Some(Box::new(FakeListener(self.mlme_live.clone())))
+        }
+        fn socket_sampler(&self) -> Option<Box<dyn crate::modules::apps::Sampler>> {
+            if self.sockets.borrow().refused {
+                return None;
+            }
+            self.sockets.borrow_mut().alive += 1;
+            Some(Box::new(FakeSampler(self.sockets.clone())))
         }
         fn latest_route(&self) -> Option<Option<Route>> {
             Some(self.route.borrow().clone())

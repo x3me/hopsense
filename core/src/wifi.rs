@@ -5,8 +5,10 @@
 //!
 //! What leaves the machine is the [`crate::wire::Link`] object: RSSI in
 //! dBm, band, width, rates, PHY. The BSSID is kept in memory only, for
-//! change detection, and is never persisted or sent; the SSID is never even
-//! read.
+//! change detection, and is never persisted or sent. The SSID is read where
+//! the platform gives it without a permission (since 2026-12-25), cleaned,
+//! and shown on this computer only: never stored, never sent
+//! (`crate::wifinames`, design/wifi-names.md).
 
 use crate::wire::Link;
 
@@ -15,6 +17,10 @@ use crate::wire::Link;
 pub struct LinkInfo {
     /// In memory only: for reassociation detection. Never stored, never sent.
     pub bssid: Option<String>,
+    /// The network's name, cleaned (`wifinames::ssid_from_bytes`), where the
+    /// platform gives it without a permission: Linux, and Windows before 11
+    /// 24H2. In memory and in `live.json` only; never stored, never sent.
+    pub ssid: Option<String>,
     /// In memory only, on macOS, which never reads a BSSID: how many times
     /// CoreWLAN has announced that the access point changed since the agent
     /// started (`bssidDidChange`, an event that carries no address). The
@@ -208,7 +214,9 @@ pub fn parse_iw_link(raw: &str) -> Option<LinkInfo> {
     }
     for line in raw.lines() {
         let line = line.trim();
-        if let Some(v) = line.strip_prefix("freq:") {
+        if let Some(v) = line.strip_prefix("SSID:") {
+            info.ssid = crate::wifinames::ssid_from_bytes(&crate::wifinames::unescape_iw(v.trim()));
+        } else if let Some(v) = line.strip_prefix("freq:") {
             info.freq_mhz = first_number(v).map(|f| f as u32);
         } else if let Some(v) = line.strip_prefix("signal:") {
             info.rssi_dbm = first_number(v).map(|f| f as i32);
@@ -589,20 +597,45 @@ mod tests {
     }
 
     #[test]
-    fn the_ssid_is_never_read_and_the_bssid_never_serialised() {
-        // The fixture's network name must not influence anything: the same
-        // reading with any other name is identical, and `LinkInfo` has no
-        // field for it at all.
+    fn the_ssid_is_read_in_memory_and_neither_name_nor_bssid_serialised() {
+        // The network's name is read for this computer's own surfaces, and
+        // decides nothing else: the same reading under another name differs
+        // only in it.
         let renamed = IW_LINK.replace("HomeNet-5G", "Another-Name");
-        assert_eq!(parse_iw_link(IW_LINK), parse_iw_link(&renamed));
-        let l = parse_iw_link(IW_LINK).unwrap();
-        let debug = format!("{l:?}");
-        assert!(!debug.contains("HomeNet"), "{debug}");
-        // The BSSID exists in memory for change detection only.
-        assert!(l.bssid.is_some());
-        let wire = serde_json::to_value(link_of(Some(&l))).unwrap();
+        let (a, b) = (
+            parse_iw_link(IW_LINK).unwrap(),
+            parse_iw_link(&renamed).unwrap(),
+        );
+        assert_eq!(a.ssid.as_deref(), Some("HomeNet-5G"));
+        assert_eq!(b.ssid.as_deref(), Some("Another-Name"));
+        assert_eq!(
+            LinkInfo {
+                ssid: None,
+                ..a.clone()
+            },
+            LinkInfo { ssid: None, ..b }
+        );
+        // The BSSID exists in memory for change detection only, and neither
+        // reaches the wire object.
+        assert!(a.bssid.is_some());
+        let wire = serde_json::to_value(link_of(Some(&a))).unwrap();
         assert!(wire.get("bssid").is_none());
         assert!(wire.get("ssid").is_none());
+        let text = wire.to_string();
+        assert!(
+            !text.contains("HomeNet") && !text.contains("02:00:00"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn iws_escaped_ssid_is_its_text_again_cleaned() {
+        let raw = IW_LINK.replace("HomeNet-5G", r"Caf\xc3\xa9\x0aline");
+        let l = parse_iw_link(&raw).unwrap();
+        assert_eq!(l.ssid.as_deref(), Some("Caf\u{e9}\u{FFFD}line"));
+        // A hidden network prints an empty name.
+        let hidden = IW_LINK.replace("HomeNet-5G", "");
+        assert_eq!(parse_iw_link(&hidden).unwrap().ssid, None);
     }
 
     #[test]

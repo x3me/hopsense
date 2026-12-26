@@ -29,11 +29,12 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::StandardItem;
 use ksni::{Icon, MenuItem, ToolTip, Tray};
 
-use super::{Measurement, handle_action, icon_size};
+use super::{Measurement, handle_action};
 use crate::config::AgentConfig;
 use crate::control::Shared;
 use crate::daemon::AGENT_VERSION;
-use crate::tray::icon::{Appearance, Mark, render};
+use crate::tray::display::TrayDisplay;
+use crate::tray::icon::{Appearance, Mark, Palette, render_digits, render_in};
 use crate::tray::panel::PanelProcess;
 use crate::tray::{Action, Caps, Model, RowIcon, mark_of, model, row_icons, rules_above};
 
@@ -48,6 +49,62 @@ const TICK: Duration = Duration::from_secs(1);
 /// implements this specification draws a dark bar. This backend is the
 /// tray of the published Linux binary.
 const APPEARANCE: Appearance = Appearance::Dark;
+
+/// The sizes the mark is drawn at, every one sent: a host takes the
+/// smallest that is at least the size it draws (Quickshell's
+/// `closestPixmap`), so the digits reach Omarchy's bar at its own pixels,
+/// 15 for its 12-point icon at 1.25×, rather than scaled down from 32 into
+/// a blur. Every other size a bar on Linux is likely to ask for, at 1× to
+/// 2×, is here too: 21 KB a change, against 4 KB for the one 32 px gauge
+/// sent before, drawn in 0.09 ms as digits and 1.1 ms as gauges (release
+/// build, this laptop, 2026-12-25), and only when the mark or the look
+/// changes.
+pub const SIZES: [u32; 9] = [12, 15, 16, 18, 20, 22, 24, 32, 44];
+
+/// How often, in ticks, the theme's files are looked at: five `lstat`s.
+const THEME_EVERY_TICKS: u32 = 5;
+
+/// What the icon is drawn in: the person's choice and the bar's colours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub display: TrayDisplay,
+    pub palette: Palette,
+}
+
+impl Look {
+    /// The look before the theme is read: `look.json`'s dark colours.
+    fn plain(display: TrayDisplay) -> Look {
+        Look {
+            display,
+            palette: crate::tray::icon::palette(APPEARANCE),
+        }
+    }
+}
+
+/// The mark at every size, as a host is sent it.
+fn pixmaps(mark: Mark, look: Look) -> Vec<Icon> {
+    SIZES
+        .iter()
+        .map(|&size| {
+            let rgba = match look.display {
+                TrayDisplay::Digits => render_digits(mark, size, &look.palette),
+                TrayDisplay::Icon => render_in(mark, size, &look.palette),
+            };
+            Icon {
+                width: size as i32,
+                height: size as i32,
+                data: rgba_to_argb32(&rgba),
+            }
+        })
+        .collect()
+}
+
+/// The person's home, where the theme is read from; none without one.
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|h| h.is_absolute())
+}
 
 /// RGBA with straight alpha, as the mark is drawn, into the ARGB32 in
 /// network byte order that the specification asks for.
@@ -94,10 +151,11 @@ pub struct HopTray {
     /// The picture beside each of `model.items`, as PNG.
     row_pngs: Vec<RowPng>,
     mark: Mark,
-    size: u32,
-    /// The mark drawn at that size, ARGB32. Kept because every change sent
-    /// to the bar asks for it, to see whether the picture is one of them.
-    icon: Vec<u8>,
+    look: Look,
+    /// The mark drawn at every size, ARGB32. Kept because every change
+    /// sent to the bar asks for it, to see whether the picture is one of
+    /// them; drawn again only when the mark or the look changes.
+    icons: Vec<Icon>,
     brand: String,
     state_dir: PathBuf,
     shared: Arc<Shared>,
@@ -109,11 +167,6 @@ pub struct HopTray {
     panel: Arc<Mutex<PanelProcess>>,
 }
 
-/// The mark as a host is sent it.
-fn argb(mark: Mark, size: u32) -> Vec<u8> {
-    rgba_to_argb32(&render(mark, size, APPEARANCE))
-}
-
 /// What the bar was last told, and what to tell it next: worked out on the
 /// refresher's thread, so a second in which nothing a host can see changed
 /// wakes neither ksni nor the bus. The mark can change with time alone (an
@@ -122,25 +175,53 @@ struct Watched {
     shared: Arc<Shared>,
     brand: String,
     caps: Caps,
-    told: Option<(Model, Mark)>,
+    told: Option<(Model, Mark, Look)>,
+    /// The bar's theme, looked at every few ticks; none where there is no
+    /// home to read it from (and in tests).
+    theme: Option<crate::tray::theme::Watch>,
+    ticks: u32,
 }
 
 impl Watched {
-    fn new(shared: Arc<Shared>, brand: String, caps: Caps) -> Watched {
+    fn new(
+        shared: Arc<Shared>,
+        brand: String,
+        caps: Caps,
+        theme: Option<crate::tray::theme::Watch>,
+    ) -> Watched {
         Watched {
             shared,
             brand,
             caps,
             told: None,
+            theme,
+            ticks: 0,
         }
     }
 
+    fn palette(&self) -> Palette {
+        self.theme
+            .as_ref()
+            .map_or(Look::plain(TrayDisplay::Digits).palette, |t| t.palette)
+    }
+
     /// The item as it is now, when that is not what was last told.
-    fn next(&mut self) -> Option<(Model, Mark)> {
+    fn next(&mut self) -> Option<(Model, Mark, Look)> {
+        self.ticks = self.ticks.wrapping_add(1);
+        if self.ticks % THEME_EVERY_TICKS == 0
+            && let Some(t) = self.theme.as_mut()
+            && t.look().is_some()
+        {
+            log::info!("tray: the bar's theme changed; the icon follows it");
+        }
         let snapshot = self.shared.snapshot();
         let now = (
             model(&snapshot, &self.brand, AGENT_VERSION, self.caps),
             mark_of(&snapshot, hopsense_core::probe::wall_now()),
+            Look {
+                display: snapshot.tray_display,
+                palette: self.palette(),
+            },
         );
         if self.told.as_ref() == Some(&now) {
             return None;
@@ -160,6 +241,7 @@ impl HopTray {
         brand: String,
         caps: Caps,
         panel: Arc<Mutex<PanelProcess>>,
+        palette: Palette,
     ) -> HopTray {
         // The first frame carries the enrolment the store already knows,
         // so the menu opens right rather than right one second later —
@@ -167,13 +249,16 @@ impl HopTray {
         let snapshot = crate::tray::seed_snapshot(shared.snapshot(), &state_dir);
         let model = model(&snapshot, &brand, AGENT_VERSION, caps);
         let mark = mark_of(&snapshot, hopsense_core::probe::wall_now());
-        let size = icon_size();
+        let look = Look {
+            display: snapshot.tray_display,
+            palette,
+        };
         HopTray {
             row_pngs: row_pngs(&row_icons(&model, APPEARANCE), &[]),
             model,
             mark,
-            size,
-            icon: argb(mark, size),
+            look,
+            icons: pixmaps(mark, look),
             brand,
             state_dir,
             shared,
@@ -185,7 +270,7 @@ impl HopTray {
 
     /// Take what the item is to show. ksni then compares what `icon_pixmap`,
     /// `tool_tip` and `menu` return and signals only a difference.
-    fn show(&mut self, next: Model, mark: Mark) {
+    fn show(&mut self, next: Model, mark: Mark, look: Look) {
         if next != self.model {
             // The pictures follow the model: a new score is a new gauge on
             // the Score row, sent by ksni as a property change on that one
@@ -193,9 +278,10 @@ impl HopTray {
             self.row_pngs = row_pngs(&row_icons(&next, APPEARANCE), &self.row_pngs);
             self.model = next;
         }
-        if mark != self.mark {
-            self.icon = argb(mark, self.size);
+        if mark != self.mark || look != self.look {
+            self.icons = pixmaps(mark, look);
             self.mark = mark;
+            self.look = look;
         }
     }
 
@@ -260,12 +346,7 @@ impl Tray for HopTray {
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {
-        let size = self.size as i32;
-        vec![Icon {
-            width: size,
-            height: size,
-            data: self.icon.clone(),
-        }]
+        self.icons.clone()
     }
 
     fn tool_tip(&self) -> ToolTip {
@@ -535,6 +616,10 @@ fn register(
         // `spawn` consumes the tray, so each attempt builds a fresh one. It
         // is cheap: a snapshot read and a capability probe.
         let caps = Caps::detect();
+        let theme = home().map(crate::tray::theme::Watch::new);
+        let palette = theme
+            .as_ref()
+            .map_or(Look::plain(TrayDisplay::Digits).palette, |t| t.palette);
         let tray = HopTray::with_caps(
             shared.clone(),
             running.clone(),
@@ -542,6 +627,7 @@ fn register(
             brand.to_string(),
             caps,
             panel.clone(),
+            palette,
         );
         match tray.spawn() {
             Ok(h) => {
@@ -554,7 +640,10 @@ fn register(
                         attempt + 1
                     );
                 }
-                return Some((h, Watched::new(shared.clone(), brand.to_string(), caps)));
+                return Some((
+                    h,
+                    Watched::new(shared.clone(), brand.to_string(), caps, theme),
+                ));
             }
             Err(e) => {
                 // Say it once, then stop filling the log with the same line
@@ -622,8 +711,8 @@ pub fn run(cfg: AgentConfig, state_dir: PathBuf, running: Arc<AtomicBool>) -> i3
                     if let Ok(mut panel) = panel.try_lock() {
                         panel.reap();
                     }
-                    if let Some((model, mark)) = watched.next() {
-                        handle.update(|t: &mut HopTray| t.show(model, mark));
+                    if let Some((model, mark, look)) = watched.next() {
+                        handle.update(|t: &mut HopTray| t.show(model, mark, look));
                     }
                     ticks = ticks.wrapping_add(1);
                     if ticks % REBIND_EVERY_TICKS != 0 {
@@ -829,6 +918,7 @@ mod tests {
             "HopSense".into(),
             Caps::detect(),
             Arc::default(),
+            crate::tray::icon::palette(APPEARANCE),
         )
     }
 
@@ -847,12 +937,11 @@ mod tests {
         );
         assert_eq!(t.title(), "HopSense");
         let icons = t.icon_pixmap();
-        assert_eq!(icons.len(), 1);
-        assert_eq!(icons[0].width, icons[0].height);
-        assert_eq!(
-            icons[0].data.len(),
-            (icons[0].width * icons[0].height * 4) as usize
-        );
+        assert_eq!(icons.len(), SIZES.len(), "every size a bar may draw");
+        for (icon, size) in icons.iter().zip(SIZES) {
+            assert_eq!((icon.width, icon.height), (size as i32, size as i32));
+            assert_eq!(icon.data.len(), (size * size * 4) as usize);
+        }
         // The tooltip the AppIndicator backend used to throw away.
         let tip = t.tool_tip();
         assert!(tip.title.starts_with("HopSense"), "{}", tip.title);
@@ -911,11 +1000,12 @@ mod tests {
             "HopSense".into(),
             Caps::LINUX,
             Arc::default(),
+            crate::tray::icon::palette(APPEARANCE),
         )
     }
 
     fn watched(t: &HopTray) -> Watched {
-        Watched::new(t.shared.clone(), t.brand.clone(), t.caps)
+        Watched::new(t.shared.clone(), t.brand.clone(), t.caps, None)
     }
 
     /// The bar is told of a change and of nothing else: not of a second that
@@ -928,7 +1018,7 @@ mod tests {
         };
         let t = linux_tray(fresh(scored(94, "excellent")));
         let mut w = watched(&t);
-        let (_, mark) = w
+        let (_, mark, _) = w
             .next()
             .expect("a new item is told once, whatever it was born with");
         assert_eq!(mark.state, crate::tray::icon::IconState::Scored(94));
@@ -944,15 +1034,20 @@ mod tests {
             t: hopsense_core::probe::wall_now() - 3600.0,
             ..scored(93, "excellent")
         });
-        let (_, mark) = w.next().expect("the mark goes idle");
+        let (_, mark, _) = w.next().expect("the mark goes idle");
         assert_eq!(mark.state, crate::tray::icon::IconState::Idle);
         assert_eq!(w.next(), None);
         // Registered again, the bar knows nothing.
         assert!(watched(&t).next().is_some());
     }
 
+    fn bytes(icons: &[Icon]) -> Vec<Vec<u8>> {
+        icons.iter().map(|i| i.data.clone()).collect()
+    }
+
     /// The mark is drawn when it changes, not each time a host is told of
-    /// something else; whoever asks gets the one that is current.
+    /// something else; whoever asks gets the one that is current. A new
+    /// look (the person's choice, the theme's colours) is a new drawing.
     #[test]
     fn the_mark_is_drawn_once_until_it_changes() {
         let mut t = linux_tray(scored(94, "excellent"));
@@ -960,17 +1055,161 @@ mod tests {
             state: crate::tray::icon::IconState::Scored(n),
             update: false,
         };
-        let (m, _) = watched(&t).next().unwrap();
-        t.show(m.clone(), mark(94));
-        let drawn = t.icon.as_ptr();
-        assert_eq!(t.icon_pixmap()[0].data, argb(mark(94), t.size));
+        let (m, _, look) = watched(&t).next().unwrap();
+        assert_eq!(
+            look.display,
+            TrayDisplay::Digits,
+            "digits unless turned off"
+        );
+        t.show(m.clone(), mark(94), look);
+        let drawn = t.icons[0].data.as_ptr();
+        assert_eq!(bytes(&t.icon_pixmap()), bytes(&pixmaps(mark(94), look)));
         let mut other = m.clone();
         other.tooltip.push('.');
-        t.show(other, mark(94));
-        assert_eq!(t.icon.as_ptr(), drawn, "the same drawing");
-        t.show(m, mark(58));
-        assert_eq!(t.icon_pixmap()[0].data, argb(mark(58), t.size));
-        assert_ne!(argb(mark(58), t.size), argb(mark(94), t.size));
+        t.show(other, mark(94), look);
+        assert_eq!(t.icons[0].data.as_ptr(), drawn, "the same drawing");
+        t.show(m.clone(), mark(58), look);
+        assert_eq!(bytes(&t.icon_pixmap()), bytes(&pixmaps(mark(58), look)));
+        assert_ne!(
+            bytes(&pixmaps(mark(58), look)),
+            bytes(&pixmaps(mark(94), look))
+        );
+        let plain = Look {
+            display: TrayDisplay::Icon,
+            ..look
+        };
+        t.show(m.clone(), mark(58), plain);
+        assert_eq!(bytes(&t.icon_pixmap()), bytes(&pixmaps(mark(58), plain)));
+        assert_ne!(
+            bytes(&pixmaps(mark(58), plain)),
+            bytes(&pixmaps(mark(58), look))
+        );
+        let light = Look {
+            palette: crate::tray::icon::palette(crate::tray::icon::Appearance::Light),
+            ..plain
+        };
+        t.show(m, mark(58), light);
+        assert_eq!(bytes(&t.icon_pixmap()), bytes(&pixmaps(mark(58), light)));
+    }
+
+    /// The person's choice reaches the bar from the snapshot, and only a
+    /// change of it is told.
+    #[test]
+    fn the_choice_of_digits_or_the_gauge_is_told_when_it_changes() {
+        let fresh = |display| Snapshot {
+            t: hopsense_core::probe::wall_now(),
+            tray_display: display,
+            ..scored(94, "excellent")
+        };
+        let t = linux_tray(fresh(TrayDisplay::Digits));
+        let mut w = watched(&t);
+        assert_eq!(w.next().unwrap().2.display, TrayDisplay::Digits);
+        t.shared.publish(fresh(TrayDisplay::Digits));
+        assert_eq!(w.next(), None);
+        t.shared.publish(fresh(TrayDisplay::Icon));
+        assert_eq!(w.next().unwrap().2.display, TrayDisplay::Icon);
+        // Each pixmap is the gauge as every platform drew it, at its size.
+        let p = crate::tray::icon::palette(APPEARANCE);
+        let icons = pixmaps(
+            mark_of(&fresh(TrayDisplay::Icon), hopsense_core::probe::wall_now()),
+            Look {
+                display: TrayDisplay::Icon,
+                palette: p,
+            },
+        );
+        assert_eq!(
+            icons[7].data,
+            rgba_to_argb32(&crate::tray::icon::render(
+                Mark {
+                    state: crate::tray::icon::IconState::Scored(94),
+                    update: false
+                },
+                32,
+                APPEARANCE
+            ))
+        );
+    }
+
+    /// What one redraw of every size costs (2026-12-25): `cargo test
+    /// --release --features tray-linux redraw_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn redraw_cost() {
+        let palette = crate::tray::icon::palette(APPEARANCE);
+        for display in [TrayDisplay::Digits, TrayDisplay::Icon] {
+            let look = Look { display, palette };
+            let t0 = std::time::Instant::now();
+            let mut bytes = 0;
+            for i in 0..100 {
+                let m = Mark {
+                    state: crate::tray::icon::IconState::Scored(i),
+                    update: false,
+                };
+                bytes = std::hint::black_box(pixmaps(m, look))
+                    .iter()
+                    .map(|p| p.data.len())
+                    .sum::<usize>();
+            }
+            eprintln!(
+                "{display:?}: {:?} a redraw, {bytes} bytes sent",
+                t0.elapsed() / 100
+            );
+        }
+        // Before: the gauge at one size, 32.
+        let t0 = std::time::Instant::now();
+        for i in 0..100 {
+            let m = Mark {
+                state: crate::tray::icon::IconState::Scored(i),
+                update: false,
+            };
+            std::hint::black_box(rgba_to_argb32(&crate::tray::icon::render(
+                m, 32, APPEARANCE,
+            )));
+        }
+        eprintln!(
+            "one gauge at 32: {:?} a redraw, 4096 bytes sent",
+            t0.elapsed() / 100
+        );
+    }
+
+    /// `HOPSENSE_TRAY_SHOT=<dir>`: the pixmap a bar takes at its size, in
+    /// this machine's theme, as PNGs to look at (the bar itself may be
+    /// behind a locked screen).
+    #[test]
+    fn the_pixmaps_written_to_look_at() {
+        let Some(dir) = std::env::var_os("HOPSENSE_TRAY_SHOT") else {
+            return;
+        };
+        let palette = super::home()
+            .map(|h| crate::tray::theme::palette_from(&h))
+            .unwrap_or(crate::tray::icon::palette(APPEARANCE));
+        for (name, state) in [
+            ("94", crate::tray::icon::IconState::Scored(94)),
+            ("76", crate::tray::icon::IconState::Scored(76)),
+            ("41", crate::tray::icon::IconState::Scored(41)),
+            ("down", crate::tray::icon::IconState::Outage),
+        ] {
+            for display in [TrayDisplay::Digits, TrayDisplay::Icon] {
+                let look = Look { display, palette };
+                for icon in pixmaps(
+                    Mark {
+                        state,
+                        update: false,
+                    },
+                    look,
+                ) {
+                    let rgba: Vec<u8> = icon
+                        .data
+                        .chunks_exact(4)
+                        .flat_map(|p| [p[1], p[2], p[3], p[0]])
+                        .collect();
+                    let png = crate::png::encode_rgba(&rgba, icon.width as u32);
+                    let path = std::path::Path::new(&dir)
+                        .join(format!("{name}-{display:?}-{}.png", icon.width));
+                    std::fs::write(path, png).unwrap();
+                }
+            }
+        }
     }
 
     /// Every row as a host reads it: a rule as `---`, an item as its label.
@@ -1123,13 +1362,13 @@ mod tests {
     fn a_new_score_redraws_the_gauge_without_changing_the_layout() {
         let mut t = linux_tray(scored(94, "excellent"));
         let mut w = watched(&t);
-        let (m, k) = w.next().unwrap();
-        t.show(m, k);
+        let (m, k, l) = w.next().unwrap();
+        t.show(m, k, l);
         let before = t.menu();
         assert_eq!(w.next(), None, "nothing changed, nothing to signal");
         t.shared.publish(scored(58, "fair"));
-        let (m, k) = w.next().expect("the score moved");
-        t.show(m, k);
+        let (m, k, l) = w.next().expect("the score moved");
+        t.show(m, k, l);
         let after = t.menu();
         assert_eq!(
             labels_of(&before).iter().filter(|l| *l == "---").count(),
@@ -1234,7 +1473,7 @@ mod tests {
         );
         // The mark converts to exactly four bytes a pixel, alpha first.
         let size = 32;
-        let px = render(
+        let px = crate::tray::icon::render(
             Mark {
                 state: crate::tray::icon::IconState::Scored(94),
                 update: false,

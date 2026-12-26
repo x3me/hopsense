@@ -189,6 +189,42 @@ fn agent_live(through_vpn: bool) -> crate::live::Live {
             retry_pct: Some(2.5),
             ..Link::of_kind("wifi")
         },
+        link_names: Some(crate::live::LinkNames {
+            ssid: Some("HomeNet-5G".into()),
+            ap_name: Some("Upstairs hallway".into()),
+        }),
+        public: Some(LivePublic {
+            ip: "203.0.113.45".into(),
+            family: "v4".into(),
+            country: Some("BG".into()),
+        }),
+        load: Some(LiveLoad {
+            window_s: 300.0,
+            idle_samples: 412,
+            loaded_samples: 96,
+            idle_p50: Some(8.4),
+            loaded_p50: Some(21.7),
+            loaded_p95: Some(48.2),
+            drain_ms: Some(1500.0),
+            drain_settled: Some(true),
+        }),
+        station: Some(LiveStation {
+            read_ts: NOW - 40.0,
+            tx_packets: Some(1_204_311),
+            tx_retries: Some(61_877),
+            tx_failed: Some(214),
+            beacon_loss: Some(3),
+        }),
+        settings: crate::settings::Published {
+            chosen: crate::settings::LocalSettings {
+                plan_down_mbps: Some(300.0),
+                plan_up_mbps: Some(50.0),
+                check_interval_min: Some(180),
+                metered_checks: false,
+            },
+            check_every_min: 180,
+            check_max_bytes: 44_000_000,
+        },
         paused: false,
         update: Some(crate::version::UpdateNotice {
             latest: "0.1.96".into(),
@@ -251,6 +287,77 @@ fn agent_live(through_vpn: bool) -> crate::live::Live {
         },
         notifications: vec!["Your speed is low".into()],
         notices: Default::default(),
+        tray_display: None,
+        modules: LiveModules {
+            peak: Some(hopsense_core::peak::Live {
+                running: true,
+                phase: Some("upload".into()),
+                asked: Some(NOW as i64 - 15),
+                waiting_for: None,
+                last_ts: Some(NOW as i64 - 3600),
+                last_down_mbps: Some(243.6),
+                last_up_mbps: Some(38.2),
+                last_failure: None,
+                outcome: Some(hopsense_core::peak::Outcome {
+                    id: "0123456789abcdef".into(),
+                    asked: NOW as i64 - 3620,
+                    at: NOW as i64 - 3598,
+                    result: "ok".into(),
+                    cap: String::new(),
+                    message: "Peak: 244 Mbit/s down \u{b7} 38.2 up".into(),
+                }),
+            }),
+            apps: Some(hopsense_core::sockets::Apps {
+                t: Some(NOW - 1.0),
+                interval_s: Some(3.0),
+                since: Some(NOW - 600.0),
+                top: vec![
+                    hopsense_core::sockets::App {
+                        name: Some("firefox".into()),
+                        other_user: false,
+                        down_bytes_per_s: Some(1_250_000.0),
+                        up_bytes_per_s: Some(31_000.0),
+                        conns: 14,
+                        down_total_bytes: 412_000_000,
+                        up_total_bytes: 9_800_000,
+                        rtt_ms: Some(23.4),
+                        queue_ms: Some(3.1),
+                        hist: vec![
+                            [NOW - 4.0, 900_000.0, 20_000.0],
+                            [NOW - 1.0, 1_250_000.0, 31_000.0],
+                        ],
+                    },
+                    hopsense_core::sockets::App {
+                        name: None,
+                        other_user: true,
+                        down_bytes_per_s: Some(0.0),
+                        up_bytes_per_s: Some(0.0),
+                        conns: 2,
+                        down_total_bytes: 51_000,
+                        up_total_bytes: 12_000,
+                        rtt_ms: None,
+                        queue_ms: None,
+                        hist: vec![[NOW - 4.0, 0.0, 0.0], [NOW - 1.0, 0.0, 0.0]],
+                    },
+                ],
+                other: Some(hopsense_core::sockets::Rates {
+                    down_bytes_per_s: 340_000.0,
+                    up_bytes_per_s: 12_000.0,
+                }),
+                truncated: false,
+            }),
+            sockets: Some(hopsense_core::sockets::Timing {
+                t: Some(NOW - 1.0),
+                sockets: 11,
+                rejected: 2,
+                rtt_p50_ms: Some(24.1),
+                rtt_p95_ms: Some(182.5),
+                floor_p50_ms: Some(19.8),
+                queue_p50_ms: Some(2.9),
+                queue_p95_ms: Some(31.0),
+                resent_sockets: 3,
+            }),
+        },
         upload: LiveUpload {
             enrolled: true,
             device_id: Some("d_SECRET".into()),
@@ -293,6 +400,8 @@ fn agent_recent() -> hopsense_core::recent::RecentFile {
                 local_loss: Some(0.0),
                 total_loss: Some(0.0),
                 sig: Some(-57),
+                rx_bps: Some(1_250_000),
+                tx_bps: Some(62_500),
             },
             // Sent and nothing came back: down, not a gap.
             RecentPoint {
@@ -307,6 +416,8 @@ fn agent_recent() -> hopsense_core::recent::RecentFile {
                 local_loss: Some(0.0),
                 total_loss: Some(1.0),
                 sig: None,
+                rx_bps: None,
+                tx_bps: None,
             },
             // Nothing sent: a gap.
             RecentPoint {
@@ -490,8 +601,9 @@ fn history_dir() -> tempfile::TempDir {
         )
         .unwrap();
     store.close_event(unseen, first + 960).unwrap();
-    // A roam the `kicks` module explained: the access point ended it.
-    store
+    // A roam the `kicks` module explained: the access point ended it, from
+    // an access point the person named to one they did not.
+    let kicked = store
         .put_caused_instant(
             first + 1500,
             "roam",
@@ -505,6 +617,15 @@ fn history_dir() -> tempfile::TempDir {
                 reason_text: Some("inactivity".into()),
             },
             false,
+        )
+        .unwrap();
+    store
+        .set_event_ap(
+            kicked,
+            &hopsense_core::wifinames::ApPair {
+                from: Some("Upstairs hallway".into()),
+                to: None,
+            },
         )
         .unwrap();
     store
@@ -524,6 +645,41 @@ fn history_dir() -> tempfile::TempDir {
         .unwrap();
     store
         .put_test(&check(first + 2000, Some(120.0), None, Some("wg0@FRA")))
+        .unwrap();
+    // A peak test someone pressed for (design/modules.md): its download
+    // and its upload, kept as module results and listed as one test.
+    let part = |ts: i64, direction, mbps: f64, bytes: u64| hopsense_core::wire::ModuleRecord {
+        kind_tag: "module".into(),
+        kind: "peak".into(),
+        ts,
+        ok: true,
+        target: "cloudflare".into(),
+        network: network(HOME),
+        direction: Some(direction),
+        streams: Some(4),
+        seconds: Some(10.0),
+        mbps: Some(mbps),
+        bytes: Some(bytes),
+        retrans_pct: None,
+        rtt_ms: None,
+        ooo_pct: None,
+        dest: None,
+        reached: None,
+        hops: None,
+        changed: None,
+        changed_ttl: None,
+        changed_from: None,
+        failure: None,
+        vpn: None,
+        band_mhz: Some(5180),
+        once: None,
+    };
+    use hopsense_core::wire::Direction;
+    store
+        .put_module_unsent(&part(first + 1600, Direction::Down, 243.6, 304_500_000))
+        .unwrap();
+    store
+        .put_module_unsent(&part(first + 1611, Direction::Up, 38.2, 47_750_000))
         .unwrap();
     dir
 }
@@ -585,6 +741,11 @@ fn documents() -> Vec<(&'static str, Value)> {
             doc(&super::recent(&r))
         }),
         ("recent-absent", doc(&super::recent(&Found::Refused))),
+        ("apps", doc(&super::apps_stream(&found_live(false), NOW))),
+        (
+            "apps-absent",
+            doc(&super::apps_stream(&Found::Missing, NOW)),
+        ),
         (
             "query-minute",
             doc(&history::query(&c, 20 * 60, Resolution::Minute).unwrap()),
@@ -593,10 +754,27 @@ fn documents() -> Vec<(&'static str, Value)> {
             "query-hour",
             doc(&history::query(&c, 6 * 3600, Resolution::Hour).unwrap()),
         ),
+        ("query-year", doc(&kept_hours_query())),
         ("events", doc(&history::events(&c, 86_400).unwrap())),
         ("tests", doc(&history::tests(&c, 24).unwrap())),
         ("modules", doc(&modules_doc())),
     ]
+}
+
+/// `query --window 31d --resolution hour` a month on, the minutes pruned:
+/// every row a kept hour (spec/local-v1.md, 2026-12-25).
+fn kept_hours_query() -> history::Query {
+    let dir = history_dir();
+    let store = Store::open(&dir.path().join("history.db")).unwrap();
+    store.fold_hours(NOW as i64, i64::from(TZ)).unwrap();
+    let later = NOW as i64 + 30 * 86_400;
+    store.prune(7, 7, later as f64).unwrap();
+    drop(store);
+    let month = Ctx {
+        now: later,
+        ..ctx(dir.path())
+    };
+    history::query(&month, 31 * 86_400, Resolution::Hour).unwrap()
 }
 
 /// `modules --json` on a server whose sink serves the capacity test and
@@ -619,6 +797,7 @@ fn modules_doc() -> hopsense_core::modules::Doc {
                 run_mb: 1000,
                 daily_mb: 10_000,
                 targets: vec!["cloudflare".into()],
+                once: None,
             }),
             trace: Some(TraceCfg {
                 enabled: true,
@@ -1008,6 +1187,49 @@ fn the_marks_last_as_long_as_the_stream() {
     assert!(!recent_mark.exists(), "taken away at the end");
 }
 
+/// The `apps` key, asked for by name only: the modules' readings out of
+/// `live.json`, and its own mark, which has the agent read the system's
+/// table every 3 s, and no other.
+#[test]
+fn the_apps_key_reads_the_modules_and_keeps_its_own_mark() {
+    assert_eq!(
+        stream::keys_of(&[Key::Apps, Key::Live]),
+        [Key::Live, Key::Apps]
+    );
+    let dir = tempfile::tempdir().unwrap();
+    write_live(dir.path(), NOW - 1.0);
+    let mut s = Stream::new(dir.path(), &[Key::Apps]);
+    let mut out = Vec::new();
+    s.look(NOW, &mut out).unwrap();
+    let l = lines(&mut out);
+    assert_eq!(l.len(), 1);
+    let doc: Value = serde_json::from_str(l[0].strip_prefix("apps ").unwrap()).unwrap();
+    assert_eq!(
+        (doc["v"].clone(), doc["running"].clone()),
+        (json!(1), json!(true))
+    );
+    assert_eq!(doc["apps"]["top"][0]["name"], "firefox");
+    assert_eq!(doc["sockets"]["sockets"], 11);
+    let mut marks = Marks::new(dir.path(), &[Key::Apps]);
+    marks.refresh(NOW);
+    assert!(
+        dir.path()
+            .join(hopsense_core::recent::READER_APPS_FILE)
+            .exists()
+    );
+    assert!(
+        !dir.path()
+            .join(hopsense_core::recent::READER_LIVE_FILE)
+            .exists()
+    );
+    marks.remove();
+    assert!(
+        !dir.path()
+            .join(hopsense_core::recent::READER_APPS_FILE)
+            .exists()
+    );
+}
+
 /// A state folder that is not there gets no mark, and is not made: with
 /// no agent there is nobody to tell.
 #[test]
@@ -1091,6 +1313,47 @@ fn no_history_is_an_empty_document_and_nothing_is_made() {
     assert!(!absent.exists());
 }
 
+/// An hour the history folded is the row its minutes give, and stays
+/// served by the hour after its minutes are gone, up to a year back.
+#[test]
+fn a_kept_hour_is_the_row_its_minutes_gave() {
+    let dir = history_dir();
+    let c = ctx(dir.path());
+    let before = history::query(&c, 6 * 3600, Resolution::Hour).unwrap();
+    let store = Store::open(&dir.path().join("history.db")).unwrap();
+    assert!(store.fold_hours(c.now, i64::from(TZ)).unwrap() >= 1);
+    let after = history::query(&c, 6 * 3600, Resolution::Hour).unwrap();
+    assert_eq!(after, before, "kept hours read as their minutes folded");
+    // A month on, the minutes pruned: the hours are what is left.
+    let later = c.now + 30 * 86_400;
+    store.prune(7, 7, later as f64).unwrap();
+    assert!(store.minutes_since(0).unwrap().is_empty());
+    drop(store);
+    let month = Ctx {
+        now: later,
+        ..ctx(dir.path())
+    };
+    let q = history::query(&month, 31 * 86_400, Resolution::Hour).unwrap();
+    let whole: Vec<_> = before
+        .rows
+        .iter()
+        .filter(|r| r.t >= q.from && r.t + 3600 <= c.now - (c.now + i64::from(TZ)).rem_euclid(3600))
+        .cloned()
+        .collect();
+    assert!(!whole.is_empty());
+    assert_eq!(q.rows, whole, "the finished hours, as they were");
+    for n in &q.networks {
+        assert!(q.rows.iter().any(|r| r.network == Some(n.n)));
+    }
+    assert!(history::query(&month, 370 * 86_400, Resolution::Hour).is_ok());
+    assert_eq!(
+        history::query(&month, 371 * 86_400, Resolution::Hour)
+            .unwrap_err()
+            .0,
+        2
+    );
+}
+
 #[test]
 fn an_hour_is_the_minutes_on_this_computers_clock() {
     let dir = history_dir();
@@ -1141,12 +1404,25 @@ fn an_event_says_how_it_ended() {
 #[test]
 fn tests_are_the_newest_first_within_the_limit() {
     let dir = history_dir();
-    let t = history::tests(&ctx(dir.path()), 2).unwrap();
-    assert_eq!(t.tests.len(), 2);
-    assert!(t.tests[0].ts > t.tests[1].ts);
+    let t = history::tests(&ctx(dir.path()), 3).unwrap();
+    assert_eq!(t.tests.len(), 3);
+    assert!(t.tests[0].ts > t.tests[1].ts && t.tests[1].ts > t.tests[2].ts);
     assert_eq!(t.tests[0].vpn.as_deref(), Some("wg0@FRA"));
-    assert_eq!(t.tests[1].failure.as_deref(), Some("down:http-429"));
-    assert!(!t.tests[1].ok && t.tests[1].down_mbps.is_none());
+    // A peak test pressed for is one test of its own kind, both ways.
+    let peak = &t.tests[1];
+    assert_eq!(
+        (peak.kind.as_str(), peak.ok, peak.asked),
+        ("peak", true, true)
+    );
+    assert_eq!(
+        (peak.down_mbps, peak.up_mbps, peak.bytes),
+        (Some(243.6), Some(38.2), Some(352_250_000))
+    );
+    assert_eq!(peak.ping_idle_ms, None, "no round trip measured beside it");
+    assert_eq!(t.tests[2].failure.as_deref(), Some("down:http-429"));
+    assert!(!t.tests[2].ok && t.tests[2].down_mbps.is_none());
+    let two = history::tests(&ctx(dir.path()), 2).unwrap();
+    assert_eq!(two.tests, t.tests[..2]);
 }
 
 /// `query` reads beside an agent that holds the history open and goes on

@@ -1,7 +1,9 @@
 //! The chart behind the window, read from the agent's own files.
 //!
 //! The live ranges read `recent.json`, five-second points of the last half
-//! hour; the longer ones read `history.db`'s minute rows. The store is
+//! hour; the hour and the day read `history.db`'s minute rows, and the week
+//! its hours (`Store::fold_hours`), the hour still going folded from its
+//! minutes by the same rule (`hopsense_core::hours`). The store is
 //! opened read-only, once a refresh ([`open`]), and the database is in WAL
 //! mode, so the measurement loop is not disturbed by a panel that opens
 //! every time somebody clicks the tray.
@@ -70,6 +72,96 @@ pub fn row_points(rows: &[MinuteRow], now: f64, range: TimeRange) -> Vec<RecentP
         .collect();
     out.sort_by(|a, b| a.t.total_cmp(&b.t));
     out
+}
+
+/// The week's points: one per hour, oldest first. An hour the history
+/// kept is its row; the hours it has not folded yet (the one still going)
+/// are folded here from their minutes, by the same function, so the
+/// newest bar moves as the minutes arrive. An hour with no minute is not
+/// there: a gap, never a zero.
+pub fn hour_points(
+    kept: &[hopsense_core::store::KeptHour],
+    minutes: &[MinuteRow],
+    now: f64,
+    tz: i64,
+) -> Vec<RecentPoint> {
+    use hopsense_core::hours::{HOUR_S, HourRow, hour_start, row};
+    let from = now - TimeRange::Week.seconds();
+    let point = |h: &HourRow| {
+        let pct = |v: Option<f64>| v.map(|p| hopsense_core::round::round_half_even(p / 100.0, 5));
+        RecentPoint {
+            t: h.t as f64,
+            local: h.local.p50_ms,
+            total: h.internet.p50_ms,
+            wan: h.wan.p50_ms,
+            loss: pct(h.probe_loss_pct),
+            vpn: h.vpn(),
+            local_loss: pct(h.local.loss_pct),
+            total_loss: pct(h.internet.loss_pct),
+            ..RecentPoint::default()
+        }
+    };
+    let kept_to = kept.last().map(|k| k.row.t + HOUR_S);
+    let mut buckets: std::collections::BTreeMap<i64, Vec<&MinuteRow>> = Default::default();
+    for m in minutes
+        .iter()
+        .filter(|m| kept_to.is_none_or(|end| m.ts >= end))
+    {
+        buckets.entry(hour_start(m.ts, tz)).or_default().push(m);
+    }
+    let mut out: Vec<RecentPoint> = kept
+        .iter()
+        .map(|k| point(&k.row))
+        .chain(buckets.iter().map(|(t, ms)| point(&row(*t, ms))))
+        .filter(|p| p.t + HOUR_S as f64 > from && p.t <= now)
+        .collect();
+    out.sort_by(|a, b| a.t.total_cmp(&b.t));
+    out
+}
+
+/// How much an event's severity weighs when a day's line picks the one
+/// to name: the agent's own scale, most severe first.
+fn weight(severity: &str) -> u8 {
+    match severity {
+        "critical" => 5,
+        "major" | "error" => 4,
+        "minor" => 3,
+        "warn" => 2,
+        "ok" => 0,
+        _ => 1,
+    }
+}
+
+/// The week's events, a line a day on this computer's clock, newest day
+/// first: the day's weightiest event in its own words (`event_text`; the
+/// most severe, then the longest, then the newest) and how many more the
+/// day had. Nothing is added to a sentence but the count.
+pub fn day_lines(events: Vec<hopsense_core::store::Event>, tz: i64) -> Vec<PanelEvent> {
+    let day = |ts: i64| (ts + tz).div_euclid(86_400);
+    let mut days: std::collections::BTreeMap<i64, Vec<hopsense_core::store::Event>> =
+        Default::default();
+    for e in events {
+        days.entry(day(e.ts)).or_default().push(e);
+    }
+    days.into_values()
+        .rev()
+        .filter_map(|mut list| {
+            let n = list.len();
+            list.sort_by_key(|e| {
+                let lasted = e
+                    .ended_ts
+                    .filter(|_| !hopsense_core::leg::end_unseen(&e.detail))
+                    .map_or(0, |end| end - e.ts);
+                (weight(&e.severity), lasted, e.ts)
+            });
+            let mut line = panel_event(list.pop()?);
+            if n > 1 {
+                line.text = format!("{} \u{b7} {} more", line.text, n - 1);
+            }
+            line.day_events = Some(n);
+            Some(line)
+        })
+        .collect()
 }
 
 /// A leg's typical latency, or nothing. A leg with no samples has no
@@ -314,6 +406,10 @@ pub fn open(state_dir: &std::path::Path) -> Option<Store> {
 /// hours from the panel its owner read it on (2026-09-22).
 pub const CAUSE_WINDOW_S: f64 = 24.0 * 3600.0;
 
+/// The most events the week's lines are folded from: the newest, a
+/// month's worth of a busy Wi-Fi's rate drops.
+pub const WEEK_EVENTS_READ: usize = 5_000;
+
 /// How far back Settings counts speed checks.
 pub const FOOTPRINT_WINDOW_S: f64 = 7.0 * 86_400.0;
 
@@ -355,13 +451,21 @@ fn panel_event(e: hopsense_core::store::Event) -> PanelEvent {
         ),
         None => (e.detail.clone(), None),
     };
+    let mut text = event_text(&e.kind, &e.leg, &detail, e.ended_ts.map(|end| end - e.ts));
+    // The person's names for the access points it was about (2026-12-25,
+    // design/wifi-names.md), from the history and never from the wire.
+    if let Some(clause) = e.ap.as_ref().and_then(|a| a.clause()) {
+        text.push_str(" \u{b7} ");
+        text.push_str(&clause);
+    }
     PanelEvent {
         ts: e.ts,
-        text: event_text(&e.kind, &e.leg, &detail, e.ended_ts.map(|end| end - e.ts)),
+        text,
         kind: e.kind,
         severity: e.severity,
         leg: e.leg,
         why,
+        day_events: None,
     }
 }
 
@@ -402,23 +506,48 @@ pub fn read(
     store: &Store,
     now: f64,
     range: TimeRange,
+    tz: i64,
 ) -> (Vec<RecentPoint>, Vec<PanelEvent>, Option<Coverage>) {
     // The live ranges draw from `recent.json`; only the longer ones need
-    // the minute rows.
-    let points = if range.live() {
-        Vec::new()
-    } else {
-        let rows = store
-            .minutes_since((now - range.seconds() - 60.0) as i64)
-            .unwrap_or_default();
-        row_points(&rows, now, range)
+    // the minute rows, and the week the hours and the minutes after them.
+    let points = match range {
+        _ if range.live() => Vec::new(),
+        TimeRange::Week => {
+            let from = (now - range.seconds()) as i64 - hopsense_core::hours::HOUR_S;
+            let kept = store
+                .hours_between(from, now as i64 + 1)
+                .unwrap_or_default();
+            let after = kept
+                .last()
+                .map_or(from, |k| k.row.t + hopsense_core::hours::HOUR_S);
+            let rows = store.minutes_since(after).unwrap_or_default();
+            hour_points(&kept, &rows, now, tz)
+        }
+        _ => {
+            let rows = store
+                .minutes_since((now - range.seconds() - 60.0) as i64)
+                .unwrap_or_default();
+            row_points(&rows, now, range)
+        }
     };
-    let events = store
-        .events(range.seconds(), 12, now)
-        .unwrap_or_default()
-        .into_iter()
-        .map(panel_event)
-        .collect();
+    let events = match range {
+        TimeRange::Week => day_lines(
+            store
+                .events_between(
+                    (now - range.seconds()) as i64,
+                    now as i64 + 1,
+                    WEEK_EVENTS_READ,
+                )
+                .unwrap_or_default(),
+            tz,
+        ),
+        _ => store
+            .events(range.seconds(), 12, now)
+            .unwrap_or_default()
+            .into_iter()
+            .map(panel_event)
+            .collect(),
+    };
     // Charged against a day watched on this network, read off the same
     // store's minute rows the agent scores from (spec 1.2.0,
     // design/reliability-per-network.md).
@@ -608,7 +737,11 @@ pub(crate) mod tests {
             (TimeRange::Day, 4),
         ] {
             let store = open(dir.path()).unwrap();
-            assert_eq!(read(&store, 100_000.0, range).1.len(), count, "{range:?}");
+            assert_eq!(
+                read(&store, 100_000.0, range, 0).1.len(),
+                count,
+                "{range:?}"
+            );
         }
     }
 
@@ -720,7 +853,7 @@ pub(crate) mod tests {
         assert_eq!(before.0, ["history.db"], "the agent closed it");
 
         let store = open(dir.path()).unwrap();
-        let (points, events, _) = read(&store, 10_000.0, TimeRange::Hour);
+        let (points, events, _) = read(&store, 10_000.0, TimeRange::Hour, 0);
         assert_eq!(points.len(), 1);
         assert_eq!(events.len(), 1);
         assert_eq!(read_link_events(&store, 10_000.0).0.len(), 1);
@@ -734,6 +867,190 @@ pub(crate) mod tests {
         );
     }
 
+    /// The week draws a bar an hour: the hours the agent kept, and the hour
+    /// still going folded from its minutes by the same rule.
+    #[test]
+    fn the_week_is_the_kept_hours_and_the_hour_still_going() {
+        let dir = tempfile::tempdir().unwrap();
+        let agent = Store::open(&dir.path().join("history.db")).unwrap();
+        let base = 1_000_000 * 3600;
+        for (ts, local) in [
+            (base, 2.0),
+            (base + 60, 4.0),
+            (base + 3600, 3.0),
+            (base + 7200, 5.0),
+        ] {
+            agent.put_minute(&row(ts, local, 20.0)).unwrap();
+        }
+        // The agent has folded the first two hours; the third is going.
+        assert_eq!(agent.fold_hours(base + 7260, 0).unwrap(), 2);
+        let now = (base + 7260) as f64;
+        let store = open(dir.path()).unwrap();
+        let (points, _, _) = read(&store, now, TimeRange::Week, 0);
+        assert_eq!(
+            points
+                .iter()
+                .map(|p| (p.t as i64 - base, p.local))
+                .collect::<Vec<_>>(),
+            [(0, Some(3.0)), (3600, Some(3.0)), (7200, Some(5.0))]
+        );
+        assert_eq!(points[0].total, Some(20.0));
+        // A minute more in the hour still going moves its bar.
+        agent.put_minute(&row(base + 7260, 9.0, 20.0)).unwrap();
+        let (points, _, _) = read(&store, now + 60.0, TimeRange::Week, 0);
+        assert_eq!(points.len(), 3);
+        assert_eq!(points[2].local, Some(7.0));
+        // No hour kept yet (a history the agent has not folded): every
+        // hour is folded from its minutes.
+        let none = hour_points(&[], &agent.minutes_since(0).unwrap(), now, 0);
+        assert_eq!(
+            none.iter().map(|p| p.local).collect::<Vec<_>>(),
+            [Some(3.0), Some(3.0), Some(7.0)]
+        );
+    }
+
+    /// The week's events are a line a day on the computer's clock, newest
+    /// day first: the day's weightiest event in its own words and how many
+    /// more there were.
+    #[test]
+    fn the_weeks_events_are_a_line_a_day() {
+        let e = |id: i64,
+                 ts: i64,
+                 kind: &str,
+                 severity: &str,
+                 leg: &str,
+                 detail: &str,
+                 end: Option<i64>| {
+            hopsense_core::store::Event {
+                id,
+                ts,
+                ended_ts: end,
+                kind: kind.into(),
+                severity: severity.into(),
+                leg: leg.into(),
+                detail: detail.into(),
+                cause: None,
+                ap: None,
+            }
+        };
+        let day = 86_400;
+        let tz = 3 * 3600;
+        // 22:00 UTC is the next day on a clock three hours east.
+        let events = vec![
+            e(
+                1,
+                10 * day + 3600,
+                "rate-drop",
+                "info",
+                "",
+                "Tx rate dropped to 258 Mbps",
+                None,
+            ),
+            e(
+                2,
+                10 * day + 7200,
+                "outage",
+                "major",
+                "local",
+                "",
+                Some(10 * day + 7320),
+            ),
+            e(
+                3,
+                10 * day + 9000,
+                "rate-drop",
+                "info",
+                "",
+                "Tx rate dropped to 144 Mbps",
+                None,
+            ),
+            e(
+                4,
+                11 * day - 2 * 3600,
+                "disruption",
+                "warn",
+                "wan",
+                "",
+                Some(11 * day - 2 * 3600 + 5),
+            ),
+        ];
+        let lines = day_lines(events, tz);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].day_events, Some(1), "the newest day first");
+        assert_eq!(lines[0].kind, "disruption");
+        assert_eq!(lines[1].day_events, Some(3));
+        assert_eq!(lines[1].kind, "outage", "the most severe of the day");
+        assert_eq!(
+            lines[1].text,
+            "The router was unreachable 2 min \u{b7} 2 more"
+        );
+        assert!(day_lines(Vec::new(), 0).is_empty());
+    }
+
+    /// What a refresh of the day and of the week costs on a real history
+    /// (2026-12-25): `HOPSENSE_BENCH_DB=<history.db> cargo test --release
+    /// bench_week -- --ignored --nocapture`. A copy is migrated and folded,
+    /// then each range read as the window reads it after a write.
+    #[test]
+    #[ignore]
+    fn bench_week_against_day() {
+        let Some(src) = std::env::var_os("HOPSENSE_BENCH_DB") else {
+            return;
+        };
+        // Kept beside the source, for `sqlite3` to measure the table.
+        let dir = std::path::PathBuf::from(&src).with_file_name("migrated");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("history.db");
+        std::fs::copy(&src, &db).unwrap();
+        let agent = Store::open(&db).unwrap();
+        let newest = agent.last_minute_ts().unwrap().unwrap();
+        let now = newest + 60;
+        let tz = i64::from(hopsense_core::platform::tz_offset_s().unwrap_or(0));
+        let t0 = std::time::Instant::now();
+        let (mut folded, mut calls, mut longest) = (0, 0, std::time::Duration::ZERO);
+        loop {
+            let t = std::time::Instant::now();
+            let n = agent.fold_hours(now, tz).unwrap();
+            longest = longest.max(t.elapsed());
+            if n == 0 {
+                break;
+            }
+            folded += n;
+            calls += 1;
+        }
+        eprintln!(
+            "fold: {folded} hours in {:?}, {calls} calls, the longest {longest:?}",
+            t0.elapsed()
+        );
+        let ms = agent.minutes_since(now - 3600 - 60).unwrap();
+        let refs: Vec<&MinuteRow> = ms.iter().collect();
+        let t0 = std::time::Instant::now();
+        for _ in 0..100 {
+            std::hint::black_box(hopsense_core::hours::row(now, &refs));
+        }
+        eprintln!(
+            "one hour's fold of {} minutes: {:?}",
+            refs.len(),
+            t0.elapsed() / 100
+        );
+        drop(agent);
+        let store = open(&dir).unwrap();
+        for range in [TimeRange::Hour, TimeRange::Day, TimeRange::Week] {
+            let t0 = std::time::Instant::now();
+            let mut points = 0;
+            for _ in 0..20 {
+                points = std::hint::black_box(read(&store, now as f64, range, tz))
+                    .0
+                    .len();
+            }
+            eprintln!(
+                "read {range:?}: {points} points, {:?} a refresh",
+                t0.elapsed() / 20
+            );
+        }
+    }
+
     /// Beside a running agent the newest minute is in the agent's log, not
     /// yet in the database: a refresh still draws it.
     #[test]
@@ -743,7 +1060,7 @@ pub(crate) mod tests {
         agent.put_minute(&row(9_840, 2.0, 12.0)).unwrap();
         let store = open(dir.path()).unwrap();
         agent.put_minute(&row(9_900, 3.0, 14.0)).unwrap();
-        let (points, _, coverage) = read(&store, 10_000.0, TimeRange::Hour);
+        let (points, _, coverage) = read(&store, 10_000.0, TimeRange::Hour, 0);
         assert_eq!(
             points.iter().map(|p| p.t).collect::<Vec<_>>(),
             [9_840.0, 9_900.0]
@@ -896,6 +1213,7 @@ pub(crate) mod tests {
             leg: "local".into(),
             detail: detail.into(),
             cause,
+            ap: None,
         };
         let kick = panel_event(event(
             "disassociate",
@@ -933,6 +1251,21 @@ pub(crate) mod tests {
         assert_eq!(roam.why, None);
         let plain = panel_event(event("disassociate", "Disconnected \u{b7} 3 s", None));
         assert_eq!(plain.why, None);
+        // The person's names for the access points ride after the sentence.
+        let named = panel_event(hopsense_core::store::Event {
+            ap: Some(hopsense_core::wifinames::ApPair {
+                from: Some("Kitchen".into()),
+                to: Some("Upstairs hallway".into()),
+            }),
+            ..event("roam", "Roamed to another access point", None)
+        });
+        assert_eq!(
+            named.text,
+            format!(
+                "{} \u{b7} Kitchen \u{2192} Upstairs hallway",
+                event_text("roam", "local", "Roamed to another access point", Some(12))
+            )
+        );
     }
 
     /// A row the agent closed without seeing it end carries where the leg

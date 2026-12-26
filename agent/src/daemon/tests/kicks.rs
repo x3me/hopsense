@@ -116,7 +116,10 @@ fn it_listens_by_default_and_keeps_the_cause_without_sending_it() {
     // The envelope names it, and says nothing of a module not served.
     h.run_for(70.0, replies);
     let req = h.sink.requests().last().unwrap().clone();
-    assert_eq!(req.modules, Some(vec!["kicks@1".to_string()]));
+    assert_eq!(
+        req.modules,
+        Some(vec!["peak@1".to_string(), "kicks@1".to_string()])
+    );
     assert_eq!(req.modules_said, None);
 }
 

@@ -230,6 +230,100 @@ pub struct LiveBlocked {
     pub since: f64,
 }
 
+/// The address the internet saw for this computer, from the trace fetch a
+/// speed check or a sign-in-page check makes on a host it already
+/// contacts, on the network it was fetched on (`Daemon::network`'s rule:
+/// another network drops it). Through a VPN it is the tunnel's exit.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LivePublic {
+    pub ip: String,
+    /// `v4` or `v6`.
+    pub family: String,
+    /// The country the answering service placed it in, when it said one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+}
+
+impl LivePublic {
+    pub fn of(addr: &hopsense_core::wire::PublicAddr) -> LivePublic {
+        let v6 = addr
+            .ip
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|a| a.is_ipv6());
+        LivePublic {
+            ip: addr.ip.clone(),
+            family: if v6 { "v6" } else { "v4" }.into(),
+            country: addr.country.clone(),
+        }
+    }
+}
+
+/// Latency under load over the load window (`load::BUFFERBLOAT_WINDOW_S`):
+/// the seated instruments' probes split by whether this computer carried
+/// traffic as each landed. Figures withheld below the sample floor are
+/// absent, never zero.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiveLoad {
+    pub window_s: f64,
+    pub idle_samples: usize,
+    pub loaded_samples: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_p50: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loaded_p50: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loaded_p95: Option<f64>,
+    /// How long the round trip took to come back after the load stopped
+    /// (`score::drain_after_load`): an upper bound when `drain_settled`,
+    /// else the lower bound of a recovery still under way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drain_ms: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drain_settled: Option<bool>,
+}
+
+impl LiveLoad {
+    /// The figures of `bloat`, each only over enough samples to mean
+    /// something (`load::MIN_LOAD_SPLIT_SAMPLES`), as `pressure` takes
+    /// them.
+    pub fn of(bloat: &hopsense_core::load::Bloat, window_s: f64) -> LiveLoad {
+        let floor = hopsense_core::load::MIN_LOAD_SPLIT_SAMPLES;
+        let idle = bloat.idle_samples >= floor;
+        let loaded = bloat.loaded_samples >= floor;
+        let drain = bloat.drain.ms.filter(|_| bloat.drain.source.is_some());
+        LiveLoad {
+            window_s,
+            idle_samples: bloat.idle_samples,
+            loaded_samples: bloat.loaded_samples,
+            idle_p50: bloat.idle_p50.filter(|_| idle),
+            loaded_p50: bloat.loaded_p50.filter(|_| loaded),
+            loaded_p95: bloat.loaded_p95.filter(|_| loaded),
+            drain_settled: drain.and(bloat.drain.settled),
+            drain_ms: drain,
+        }
+    }
+}
+
+/// The Wi-Fi station's counters as the kernel keeps them, from the
+/// association on: frames sent, retried and never acknowledged, and beacons
+/// lost. Read once a minute with the air report (`Daemon::minute_link`);
+/// nothing new is asked of the radio for them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiveStation {
+    /// When the counters were read.
+    pub read_ts: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tx_packets: Option<u64>,
+    /// Absent where the driver keeps no retries: zero after
+    /// `wifi::RETRIES_UNKEPT_AFTER_FRAMES` frames is not a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tx_retries: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tx_failed: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beacon_loss: Option<u64>,
+}
+
 /// The window a published lag was scored from (`Live::scored_from`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScoredFrom {
@@ -322,6 +416,33 @@ pub struct Live {
     pub loaded: bool,
     /// The Wi-Fi link as the minute row carries it.
     pub link: Link,
+    /// The Wi-Fi network's name and the person's name for the access point
+    /// (design/wifi-names.md), beside the link and never in it: the link is
+    /// the minute row's, and these never leave this computer. Absent off
+    /// Wi-Fi and when neither is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_names: Option<LinkNames>,
+    // ---- 2026-12-25, for the local read interface (spec/local-v1.md):
+    // figures the loop already holds, published here and nowhere else.
+    /// The address the internet sees for this computer on this network
+    /// (`LivePublic`); absent until a check has fetched one here. Local
+    /// only: the wire carries what it always carried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public: Option<LivePublic>,
+    /// Latency while idle and while carrying traffic over the load window,
+    /// and the drain after it (`load::bufferbloat`, already computed for
+    /// `inflation`). Absent from an older agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load: Option<LiveLoad>,
+    /// The Wi-Fi station's frame counters since association, as the last
+    /// minute read them; Linux only, absent elsewhere and off Wi-Fi.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub station: Option<LiveStation>,
+    /// The person's own settings (`crate::settings`) and what they make of
+    /// the speed check's schedule.
+    #[serde(default)]
+    pub settings: crate::settings::Published,
+    // ----
     pub paused: bool,
     pub update: Option<UpdateNotice>,
     pub content: LiveContent,
@@ -334,7 +455,47 @@ pub struct Live {
     /// panel's Settings shows what the agent will do.
     #[serde(default)]
     pub notices: crate::notices::NoticeSettings,
+    /// What the tray icon shows, digits or the gauge (`tray::display`):
+    /// only where a tray draws digits (Linux), so the panel's Settings
+    /// offers the switch there alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tray_display: Option<crate::tray::display::TrayDisplay>,
     pub upload: LiveUpload,
+    /// What the measurement modules publish (design/modules.md), each
+    /// present only while it is on. Absent while none is.
+    #[serde(default, skip_serializing_if = "LiveModules::is_empty")]
+    pub modules: LiveModules,
+}
+
+/// `live.json`'s `modules`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiveModules {
+    /// The peak test, while it is available (`hopsense_core::peak::Live`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak: Option<hopsense_core::peak::Live>,
+    /// The programs using the network, while `apps` runs
+    /// (`hopsense_core::sockets::Apps`, design/apps.md): on this computer
+    /// only, never in the history, a record or a report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apps: Option<hopsense_core::sockets::Apps>,
+    /// The round trip this computer's connections see, while `sockets`
+    /// runs (`hopsense_core::sockets::Timing`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sockets: Option<hopsense_core::sockets::Timing>,
+}
+
+impl LiveModules {
+    pub fn is_empty(&self) -> bool {
+        self.peak.is_none() && self.apps.is_none() && self.sockets.is_none()
+    }
+}
+
+/// [`Live::link_names`]: each cleaned (`hopsense_core::wifinames`), `None`
+/// when not known.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkNames {
+    pub ssid: Option<String>,
+    pub ap_name: Option<String>,
 }
 
 pub fn write(path: &Path, live: &Live) -> std::io::Result<()> {

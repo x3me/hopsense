@@ -21,7 +21,10 @@ pub mod macos_wifi;
 pub mod nl80211;
 #[cfg(all(target_os = "linux", feature = "networkmanager"))]
 mod nm;
+#[cfg(target_os = "linux")]
+pub mod procsock;
 pub mod resolvers;
+pub mod sockdiag;
 pub mod subprocess;
 pub mod tcpstats;
 #[cfg(windows)]

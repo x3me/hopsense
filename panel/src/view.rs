@@ -23,13 +23,15 @@ use serde::{Deserialize, Serialize};
 /// twenty is a long silence, not a slow tick.
 pub const STALE_AFTER_S: f64 = 20.0;
 
-/// A bounded selection: the panel can read at most a day of local history.
+/// A bounded selection: the panel reads at most a week of local history.
 ///
 /// The two short ranges are live (2026-09-15): five-second points from the
 /// agent's `recent.json`, moving as the window refreshes, the way Nexthop's
 /// panel draws its latency. The two long ones are a point per recorded
 /// minute. "1m" was one bar and "5m" five, a chart that never moved; a
-/// selection saved as "1m" opens the five-minute range.
+/// selection saved as "1m" opens the five-minute range. The week
+/// (2026-12-25) is a point per hour, from the hours the history keeps
+/// (`Store::fold_hours`), and its events a line a day.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TimeRange {
     #[serde(rename = "5m", alias = "1m")]
@@ -41,6 +43,8 @@ pub enum TimeRange {
     Hour,
     #[serde(rename = "24h")]
     Day,
+    #[serde(rename = "7d")]
+    Week,
 }
 
 impl TimeRange {
@@ -50,14 +54,16 @@ impl TimeRange {
             Self::HalfHour => 1800.0,
             Self::Hour => 3600.0,
             Self::Day => 86400.0,
+            Self::Week => 7.0 * 86400.0,
         }
     }
-    /// Seconds per point: `recent.json`'s buckets, or a minute row.
+    /// Seconds per point: `recent.json`'s buckets, a minute row, or an
+    /// hour's.
     pub fn bucket_seconds(self) -> f64 {
-        if self.live() {
-            hopsense_core::recent::RECENT_BUCKET_S
-        } else {
-            60.0
+        match self {
+            _ if self.live() => hopsense_core::recent::RECENT_BUCKET_S,
+            Self::Week => hopsense_core::hours::HOUR_S as f64,
+            _ => 60.0,
         }
     }
     /// Drawn from `recent.json` and moving, rather than from minute rows.
@@ -70,6 +76,7 @@ impl TimeRange {
             Self::HalfHour => "last 30 minutes",
             Self::Hour => "last hour",
             Self::Day => "last 24 hours",
+            Self::Week => "last 7 days",
         }
     }
 }
@@ -78,6 +85,10 @@ impl TimeRange {
 /// in the window, because a third fits and an outage plus its recovery is
 /// already two.
 pub const EVENT_LINES: usize = 3;
+
+/// The week's events: a line a day, at most the eight calendar days
+/// seven days touch.
+pub const EVENT_DAYS: usize = 8;
 
 /// One stop on the path: this machine, the router, the ISP's edge, the
 /// internet.
@@ -177,6 +188,11 @@ pub struct PanelEvent {
     /// says only who ended it. Absent everywhere else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// On the week's line for a day (`history::day_lines`): how many events
+    /// that day had. The row's time is then its day, and its text the
+    /// day's weightiest event with how many more there were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_events: Option<usize>,
 }
 
 /// What Settings shows beyond its switches (2026-10-08), read when it
@@ -312,6 +328,11 @@ pub struct PanelView {
     /// cannot say.
     #[serde(default)]
     pub network_kind: Option<String>,
+    /// Behind the (i) after the network's line on Wi-Fi (2026-12-25,
+    /// design/wifi-names.md): where the names come from, and why the
+    /// network's has none where the platform withholds it. Empty off Wi-Fi.
+    #[serde(default)]
+    pub network_tip: Vec<String>,
     /// What this computer is enrolled with, quieter, beside the brand: the
     /// sink's badge ("Enrolled with Example ISP", "Your home"), else
     /// "Enrolled with" the provider's name, else "Not enrolled". It used to
@@ -353,11 +374,32 @@ pub struct PanelView {
     /// The "Run a speed check" button's state.
     #[serde(default)]
     pub check: CheckView,
+    /// The "Run a peak test" button's state (design/modules.md): present
+    /// only while the agent says the peak test is on.
+    #[serde(default)]
+    pub peak: Option<PeakView>,
+    /// The Apps view (design/apps.md): present only while the agent says
+    /// `apps` or `sockets` runs.
+    #[serde(default)]
+    pub apps: Option<AppsView>,
     /// The agent's notification switches, as it last said them; `None`
     /// from an agent too old to have them, which would not act on a
     /// change, so Settings offers no switches then.
     #[serde(default)]
     pub notices: Option<NoticeSwitches>,
+    /// What the Linux tray icon shows, `digits` or `icon`, as the agent
+    /// last said it; `None` where the tray has no digits (macOS, Windows)
+    /// or from an agent before 2026-12-25, so Settings offers no switch.
+    #[serde(default)]
+    pub tray_display: Option<String>,
+    /// The address on the internet stop, masked until tapped; only from a
+    /// fresh snapshot (2026-12-25).
+    #[serde(default)]
+    pub public: Option<PublicView>,
+    /// The person's own settings as the agent last said them; `None` from
+    /// an agent before 2026-12-25, so Settings offers no rows.
+    #[serde(default)]
+    pub settings: Option<SettingsView>,
 }
 
 /// `live.json`'s `notices`: which desktop notifications the agent shows.
@@ -412,9 +454,338 @@ pub struct LiveFile {
     pub tray: LiveTray,
     /// Absent from an agent older than the switches.
     pub notices: Option<NoticeSwitches>,
+    /// `live.json`'s `tray_display` (`tray::display` in the agent).
+    pub tray_display: Option<String>,
+    /// The address the internet sees for this computer on this network
+    /// (2026-12-25); absent before a check has asked, and from an older
+    /// agent.
+    pub public: Option<LivePublic>,
+    /// The person's own settings (`settings` in the agent, 2026-12-25);
+    /// absent from an older agent, which would not act on a change.
+    pub settings: Option<SettingsView>,
     pub upload: LiveUpload,
     /// Present while the probes measure through a VPN.
     pub vpn: Option<LiveVpn>,
+    /// What the measurement modules publish; absent from an older agent
+    /// and while none is on.
+    pub modules: LiveModulesFile,
+    /// The Wi-Fi network's name and the person's name for the access point
+    /// (2026-12-25); absent off Wi-Fi, with neither known, and from older
+    /// agents.
+    #[serde(default)]
+    pub link_names: Option<LiveLinkNames>,
+}
+
+/// `live.json`'s `modules`.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct LiveModulesFile {
+    pub peak: Option<hopsense_core::peak::Live>,
+    /// The programs using the network, while `apps` runs (design/apps.md).
+    pub apps: Option<hopsense_core::sockets::Apps>,
+    /// The round trip this computer's connections see, while `sockets`
+    /// runs.
+    pub sockets: Option<hopsense_core::sockets::Timing>,
+}
+
+/// The Apps view (design/apps.md): there while `apps` or `sockets` runs
+/// and the snapshot is fresh, its words built here.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppsView {
+    /// `apps` runs and its first reading is still the baseline: the view
+    /// draws its skeleton.
+    pub collecting: bool,
+    /// The programs, busiest first; none while only `sockets` runs.
+    pub rows: Vec<AppView>,
+    /// What the interface carried that no row accounts for.
+    pub other: Option<AppView>,
+    /// When the totals began, unix seconds.
+    pub since: Option<f64>,
+    /// "24 ms round trip · 2.9 ms queueing", while `sockets` has figures.
+    pub timing: Option<String>,
+    /// Behind the timing line's (i).
+    pub timing_tip: Vec<String>,
+    /// While `sockets` runs with too few connections to time.
+    pub timing_absent: Option<String>,
+    /// `sockets` runs and has not read the table yet.
+    pub timing_collecting: bool,
+    /// `apps` runs (the rows are its), else only `sockets`.
+    pub apps: bool,
+}
+
+/// One row of the Apps view.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppView {
+    pub name: String,
+    pub other_user: bool,
+    pub down: String,
+    pub up: String,
+    /// Bytes a second, for the row's bar.
+    pub down_bps: f64,
+    pub up_bps: f64,
+    pub conns: u32,
+    /// "23 ms", its connections' median round trip.
+    pub rtt: Option<String>,
+    /// "412 MB down · 9.8 MB up" since the totals began.
+    pub total: Option<String>,
+    /// The last minute, `[t, down, up]` bytes a second.
+    pub hist: Vec<[f64; 3]>,
+}
+
+/// A rate as the panel says one: bits, as the line's speed is said.
+pub fn rate_words(bytes_per_s: f64) -> String {
+    let bits = (bytes_per_s * 8.0).max(0.0);
+    if bits >= 1e6 {
+        format!("{} Mbps", hopsense_core::figures::quote(bits / 1e6))
+    } else if bits >= 1e3 {
+        format!("{:.0} kbps", bits / 1e3)
+    } else if bits > 0.0 {
+        "under 1 kbps".into()
+    } else {
+        "0".into()
+    }
+}
+
+/// A total as Settings says one: 9.8 MB, 412 MB.
+pub fn bytes_words(n: u64) -> String {
+    let units = ["bytes", "KB", "MB", "GB", "TB"];
+    let mut v = n as f64;
+    let mut i = 0;
+    while v >= 1000.0 && i < units.len() - 1 {
+        v /= 1000.0;
+        i += 1;
+    }
+    match i {
+        0 => format!("{n} bytes"),
+        _ if v < 10.0 => format!("{v:.1} {}", units[i]),
+        _ => format!("{v:.0} {}", units[i]),
+    }
+}
+
+/// The Apps view from the agent's snapshot: none while both modules are
+/// off or the snapshot is stale.
+pub fn apps_view(live: Option<&LiveFile>, stale: bool) -> Option<AppsView> {
+    let m = &live.filter(|_| !stale)?.modules;
+    if m.apps.is_none() && m.sockets.is_none() {
+        return None;
+    }
+    let mut v = AppsView {
+        apps: m.apps.is_some(),
+        ..AppsView::default()
+    };
+    if let Some(a) = &m.apps {
+        v.collecting = a.interval_s.is_none();
+        v.since = a.since;
+        v.rows = a
+            .top
+            .iter()
+            .map(|r| AppView {
+                name: match (&r.name, r.other_user) {
+                    (_, true) | (None, _) => "Another user's programs".into(),
+                    (Some(n), false) => n.clone(),
+                },
+                other_user: r.other_user,
+                down: rate_words(r.down_bytes_per_s.unwrap_or(0.0)),
+                up: rate_words(r.up_bytes_per_s.unwrap_or(0.0)),
+                down_bps: r.down_bytes_per_s.unwrap_or(0.0),
+                up_bps: r.up_bytes_per_s.unwrap_or(0.0),
+                conns: r.conns,
+                rtt: r
+                    .rtt_ms
+                    .map(|ms| format!("{} ms", hopsense_core::figures::quote(ms))),
+                total: (r.down_total_bytes + r.up_total_bytes > 0).then(|| {
+                    format!(
+                        "{} down · {} up",
+                        bytes_words(r.down_total_bytes),
+                        bytes_words(r.up_total_bytes)
+                    )
+                }),
+                hist: r.hist.clone(),
+            })
+            .collect();
+        v.other = a.other.map(|o| AppView {
+            name: "Other".into(),
+            down: rate_words(o.down_bytes_per_s),
+            up: rate_words(o.up_bytes_per_s),
+            down_bps: o.down_bytes_per_s,
+            up_bps: o.up_bytes_per_s,
+            ..AppView::default()
+        });
+    }
+    if let Some(t) = &m.sockets {
+        let q = hopsense_core::figures::quote;
+        match (t.rtt_p50_ms, t.queue_p50_ms) {
+            (Some(rtt), Some(queue)) => {
+                v.timing = Some(format!(
+                    "{} ms round trip · {} ms queueing",
+                    q(rtt),
+                    q(queue)
+                ));
+                let mut tip = vec![format!("Medians over {} connections", t.sockets)];
+                if let (Some(r95), Some(q95)) = (t.rtt_p95_ms, t.queue_p95_ms) {
+                    tip.push(format!(
+                        "95th: {} ms round trip, {} ms queueing",
+                        q(r95),
+                        q(q95)
+                    ));
+                }
+                if let Some(floor) = t.floor_p50_ms {
+                    tip.push(format!("Lowest round trip {} ms", q(floor)));
+                }
+                if t.resent_sockets > 0 {
+                    tip.push(format!("{} sent data again", t.resent_sockets));
+                }
+                v.timing_tip = tip;
+            }
+            _ if t.t.is_some() => {
+                v.timing_absent = Some("Too few connections to time".into());
+            }
+            _ => v.timing_collecting = true,
+        }
+    }
+    Some(v)
+}
+
+/// The "Run a peak test" button's state, from what the agent says: `idle`,
+/// `running` (with `phase`), a wait (`starting`, `outage`, `sign-in`,
+/// `paused`, `check`, `no-network`), or the last press's result (`ok`,
+/// `failed`, `stopped`, `metered`, `off`, `cap`, `expired`, `busy`) for
+/// `CHECK_RESULT_SHOWN_S` after it, with the agent's own sentence.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PeakView {
+    pub stage: String,
+    pub phase: Option<String>,
+    /// The press this answers: its id, as the click got it back.
+    pub id: Option<String>,
+    pub message: Option<String>,
+}
+
+/// The peak button's state from the agent's snapshot: none while the
+/// test is off or the snapshot stale.
+pub fn peak_view(live: Option<&LiveFile>, stale: bool, now: f64) -> Option<PeakView> {
+    let p = live.filter(|_| !stale)?.modules.peak.as_ref()?;
+    if p.running {
+        return Some(PeakView {
+            stage: "running".into(),
+            phase: p.phase.clone(),
+            ..PeakView::default()
+        });
+    }
+    if let Some(w) = &p.waiting_for {
+        return Some(PeakView {
+            stage: w.clone(),
+            ..PeakView::default()
+        });
+    }
+    Some(match &p.outcome {
+        Some(o) if now - (o.at as f64) < CHECK_RESULT_SHOWN_S => PeakView {
+            stage: o.result.clone(),
+            phase: None,
+            id: Some(o.id.clone()),
+            message: Some(o.message.clone()),
+        },
+        _ => PeakView {
+            stage: "idle".into(),
+            ..PeakView::default()
+        },
+    })
+}
+
+/// `live.json`'s `link_names`, each already cleaned by the agent.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct LiveLinkNames {
+    pub ssid: Option<String>,
+    pub ap_name: Option<String>,
+}
+
+/// `live.json`'s `public`: the address, `v4` or `v6`, and its country.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct LivePublic {
+    pub ip: String,
+    pub family: String,
+    pub country: Option<String>,
+}
+
+/// The address on the internet stop (2026-12-25, Nexthop's rule): masked
+/// to its first two parts until a person taps it, because screenshots of
+/// the window travel; the tap is the page's and is never kept.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PublicView {
+    pub address: String,
+    pub masked: String,
+    /// The country beside it, when the answering service named one.
+    pub country: Option<String>,
+    /// The probes leave through a tunnel, so the address is its exit's.
+    pub vpn: bool,
+}
+
+/// The address with all but its first two parts left out.
+pub fn masked_address(ip: &str, family: &str) -> String {
+    if family == "v6" || ip.contains(':') {
+        format!(
+            "{}:\u{2026}",
+            ip.split(':').take(2).collect::<Vec<_>>().join(":")
+        )
+    } else {
+        format!(
+            "{}.\u{2026}",
+            ip.split('.').take(2).collect::<Vec<_>>().join(".")
+        )
+    }
+}
+
+fn public_view(live: &LiveFile) -> Option<PublicView> {
+    let p = live.public.as_ref().filter(|p| !p.ip.is_empty())?;
+    Some(PublicView {
+        address: p.ip.clone(),
+        masked: masked_address(&p.ip, &p.family),
+        country: p.country.clone().filter(|c| !c.is_empty()),
+        vpn: live.vpn.is_some(),
+    })
+}
+
+/// `live.json`'s `settings`, as Settings shows them and asks for a change.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SettingsView {
+    pub plan_down_mbps: Option<f64>,
+    pub plan_up_mbps: Option<f64>,
+    pub check_interval_min: Option<u64>,
+    /// The minutes between scheduled checks now.
+    pub check_every_min: u64,
+    pub metered_checks: bool,
+    /// The most one check moves, bytes: what Settings says a metered check
+    /// costs.
+    pub check_max_bytes: u64,
+}
+
+/// The last check against the plan, behind Speed's (i): display only, the
+/// pillar is judged against this line's own normal.
+fn plan_tip(live: &LiveFile) -> Vec<String> {
+    let Some(plan) = live.settings.as_ref() else {
+        return Vec::new();
+    };
+    let line = |dir: &str, got: Option<f64>, of: Option<f64>| {
+        let (got, of) = (got.filter(|g| g.is_finite())?, of.filter(|o| *o > 0.0)?);
+        Some(format!(
+            "Last check {} Mbps {dir}: {}% of your {} Mbps plan",
+            got.round(),
+            (got / of * 100.0).round(),
+            of
+        ))
+    };
+    [
+        line("down", live.content.last_down_mbps, plan.plan_down_mbps),
+        line("up", live.content.last_up_mbps, plan.plan_up_mbps),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// `live.json`'s `own_traffic` (design/own-traffic.md):
@@ -859,6 +1230,61 @@ fn network_line(live: &LiveFile) -> Option<String> {
     }
 }
 
+/// The network line with the Wi-Fi's names after it (2026-12-25): "On
+/// Wi-Fi · Home-5G · Upstairs hallway", the network's name where the
+/// platform gave it and the access point's where the person named it.
+fn with_wifi_names(line: Option<String>, live: &LiveFile) -> Option<String> {
+    let names = live.link_names.as_ref();
+    let on_wifi = live.route.as_ref().is_some_and(|r| r.kind == "wifi");
+    let parts: Vec<&str> = [
+        names.and_then(|n| n.ssid.as_deref()),
+        names.and_then(|n| n.ap_name.as_deref()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::trim)
+    .filter(|p| !p.is_empty())
+    .collect();
+    if !on_wifi || parts.is_empty() {
+        return line;
+    }
+    let mut out = line.unwrap_or_else(|| "On Wi-Fi".into());
+    for p in parts {
+        out.push_str(" \u{b7} ");
+        out.push_str(p);
+    }
+    Some(out)
+}
+
+/// What the network line's (i) says on Wi-Fi: why the network has no name
+/// where the platform withholds it, where access points are named, and
+/// that neither leaves this computer. Nothing off Wi-Fi.
+fn network_tip(live: &LiveFile, ap_file: Option<&str>) -> Vec<String> {
+    if !live.route.as_ref().is_some_and(|r| r.kind == "wifi") {
+        return Vec::new();
+    }
+    let mut tip = Vec::new();
+    let names = live.link_names.as_ref();
+    if names.and_then(|n| n.ssid.as_deref()).is_none() {
+        if cfg!(target_os = "macos") {
+            tip.push("The network's name is not available on macOS without Location.".into());
+        } else if cfg!(windows) {
+            tip.push(
+                "The network's name is not available on Windows 11 24H2 and later without \
+                 Location."
+                    .into(),
+            );
+        }
+    }
+    if let Some(file) = ap_file {
+        tip.push(format!(
+            "Name an access point with a line \u{201c}bssid,ap_name\u{201d} in {file}."
+        ));
+    }
+    tip.push("Names stay on this computer.".into());
+    tip
+}
+
 /// What kind of link the machine is on, from the route, whatever the
 /// words say: a VPN over anything, then a phone's hotspot, then the
 /// interface. `None` for a link the agent cannot name.
@@ -1061,6 +1487,9 @@ pub struct Local {
     /// Shown here and nowhere else: it names the person's VPN provider, and
     /// it never reaches `live.json`, the wire or a report.
     pub vpn_server: Option<String>,
+    /// Where the person names their access points (`access-points.csv` in
+    /// the state folder), for the network line's (i).
+    pub ap_file: Option<String>,
 }
 
 fn band_of(score: Option<f64>) -> String {
@@ -1511,6 +1940,7 @@ fn pillars(live: &LiveFile, outage: Option<Coverage>, now: f64) -> Vec<Pillar> {
     // fallback printed "Last check" under a median of three (2026-09-23).
     let speed = Pillar {
         period: speed_period(live, now),
+        tip: plan_tip(live),
         ..pillar("Speed", spd, "no check yet")
     };
     // A Speed with no figure because the newest check failed says how it
@@ -1978,7 +2408,15 @@ pub fn build(local: &Local, now: f64) -> PanelView {
         chart_from: now - local.history_range.seconds(),
         chart_to: now,
         chart_live: local.history_range.live(),
-        events: local.events.iter().take(EVENT_LINES).cloned().collect(),
+        events: local
+            .events
+            .iter()
+            .take(match local.history_range {
+                TimeRange::Week => EVENT_DAYS,
+                _ => EVENT_LINES,
+            })
+            .cloned()
+            .collect(),
         headline: headline(local.live.as_ref(), stale),
         state: local
             .live
@@ -1995,6 +2433,8 @@ pub fn build(local: &Local, now: f64) -> PanelView {
     };
     view.notes = notes(local.live.as_ref(), stale, &view.chart, local.history_range);
     view.check = check_view(local.live.as_ref(), stale, now);
+    view.peak = peak_view(local.live.as_ref(), stale, now);
+    view.apps = apps_view(local.live.as_ref(), stale);
     view.chart_legend = chart_legend(
         &local.chart,
         local.live.as_ref().is_some_and(|l| l.vpn.is_some()),
@@ -2071,6 +2511,14 @@ pub fn build(local: &Local, now: f64) -> PanelView {
     view.agent_version = live.agent_version.clone();
     view.paused = live.paused;
     view.notices = live.notices;
+    view.tray_display = live
+        .tray_display
+        .clone()
+        .filter(|d| d == "digits" || d == "icon");
+    view.settings = live.settings.clone();
+    // Never from a stale snapshot: an address another network gave is not
+    // this one's.
+    view.public = public_view(live).filter(|_| !view.stale);
     view.dashboard_url = dashboard_target(live).map(str::to_string);
     view.enrolled = live.upload.enrolled || live.tray.enrolled;
     view.provider = live
@@ -2080,8 +2528,9 @@ pub fn build(local: &Local, now: f64) -> PanelView {
         .map(str::trim)
         .filter(|t| view.enrolled && !t.is_empty())
         .map(str::to_string);
-    view.network = network_line(live);
+    view.network = with_wifi_names(network_line(live), live);
     view.network_kind = network_kind(live).map(str::to_string);
+    view.network_tip = network_tip(live, local.ap_file.as_deref());
     view.enrolment = Some(enrolment_line(
         view.enrolled,
         live.tray.badge.as_deref(),
@@ -2175,6 +2624,67 @@ mod tests {
     /// in the sink's words while it vouches for this network and the
     /// route's otherwise, and what it is enrolled with, never the bare
     /// provider's name standing where the network belongs.
+    /// On Wi-Fi the line names the network and the access point when they
+    /// are known (2026-12-25): "On Wi-Fi · Home-5G · Upstairs hallway", one
+    /// clause, and the (i) says where the names come from.
+    #[test]
+    fn the_header_names_the_wifi_network_and_the_access_point() {
+        let mut live = healthy();
+        let view = |live: &LiveFile| {
+            build(
+                &Local {
+                    ap_file: Some("/state/access-points.csv".into()),
+                    ..local(Some(live.clone()))
+                },
+                1_001.0,
+            )
+        };
+        let v = view(&live);
+        assert_eq!(
+            v.network.as_deref(),
+            Some("On Wi-Fi"),
+            "nothing known, nothing added"
+        );
+        assert!(
+            v.network_tip
+                .iter()
+                .any(|l| l.contains("/state/access-points.csv"))
+        );
+        live.link_names = Some(LiveLinkNames {
+            ssid: Some("Home-5G".into()),
+            ap_name: None,
+        });
+        assert_eq!(
+            view(&live).network.as_deref(),
+            Some("On Wi-Fi \u{b7} Home-5G")
+        );
+        live.link_names = Some(LiveLinkNames {
+            ssid: Some("Home-5G".into()),
+            ap_name: Some("Upstairs hallway".into()),
+        });
+        let v = view(&live);
+        assert_eq!(
+            v.network.as_deref(),
+            Some("On Wi-Fi \u{b7} Home-5G \u{b7} Upstairs hallway")
+        );
+        assert_eq!(
+            v.network_tip.last().map(String::as_str),
+            Some("Names stay on this computer.")
+        );
+        // The sink's words keep their place, with the names after them.
+        live.tray.network_words = Some("At home \u{b7} Example ISP".into());
+        assert_eq!(
+            view(&live).network.as_deref(),
+            Some("At home \u{b7} Example ISP \u{b7} Home-5G \u{b7} Upstairs hallway")
+        );
+        // Off Wi-Fi a stale name from the file says nothing, and no (i).
+        live.tray.network_words = None;
+        live.route.as_mut().unwrap().kind = "ethernet".into();
+        let v = view(&live);
+        assert_eq!(v.network.as_deref(), Some("On a wired network"));
+        assert!(v.network_tip.is_empty());
+    }
+
     #[test]
     fn the_header_says_where_the_machine_is_and_what_it_is_enrolled_with() {
         let mut live = healthy();
@@ -2304,6 +2814,87 @@ mod tests {
         live.notices = older.notices;
         assert_eq!(build(&local(Some(live)), 1_001.0).notices, None);
         assert_eq!(build(&local(None), 1_001.0).notices, None);
+    }
+
+    /// What the tray shows comes from the agent's own word, and only the
+    /// two choices it knows; an agent that says nothing (macOS, Windows, an
+    /// older one) offers no switch.
+    #[test]
+    fn the_tray_display_follows_the_agent() {
+        let mut live = healthy();
+        for (said, shown) in [
+            (serde_json::json!("icon"), Some("icon")),
+            (serde_json::json!("digits"), Some("digits")),
+            (serde_json::json!("sparkles"), None),
+            (serde_json::Value::Null, None),
+        ] {
+            let file: LiveFile =
+                serde_json::from_value(serde_json::json!({ "tray_display": said })).unwrap();
+            live.tray_display = file.tray_display;
+            let v = build(&local(Some(live.clone())), 1_001.0);
+            assert_eq!(v.tray_display.as_deref(), shown);
+        }
+        assert_eq!(build(&local(None), 1_001.0).tray_display, None);
+    }
+
+    /// The address on the internet stop is masked to its first two parts
+    /// (the page reveals it on a tap), only from a fresh snapshot, and
+    /// absent before a check has asked.
+    #[test]
+    fn the_public_address_is_masked_and_only_from_a_fresh_snapshot() {
+        assert_eq!(masked_address("203.0.113.45", "v4"), "203.0.\u{2026}");
+        assert_eq!(
+            masked_address("2001:db8:85a3::8a2e:370:7334", "v6"),
+            "2001:db8:\u{2026}"
+        );
+        let mut live = healthy();
+        assert_eq!(build(&local(Some(live.clone())), 1_001.0).public, None);
+        live.public = serde_json::from_value(
+            serde_json::json!({ "ip": "203.0.113.45", "family": "v4", "country": "BG" }),
+        )
+        .unwrap();
+        let v = build(&local(Some(live.clone())), 1_001.0);
+        assert_eq!(
+            v.public,
+            Some(PublicView {
+                address: "203.0.113.45".into(),
+                masked: "203.0.\u{2026}".into(),
+                country: Some("BG".into()),
+                vpn: false,
+            })
+        );
+        let stale = build(&local(Some(live)), 1_000.0 + STALE_AFTER_S + 60.0);
+        assert!(stale.stale);
+        assert_eq!(stale.public, None);
+    }
+
+    /// The plan is said against the last check behind Speed's (i), and the
+    /// pillar's figure is the agent's, untouched.
+    #[test]
+    fn the_plan_is_said_beside_speed_and_never_scores() {
+        let mut live = healthy();
+        let before = build(&local(Some(live.clone())), 1_001.0);
+        live.settings = Some(SettingsView {
+            plan_down_mbps: Some(400.0),
+            plan_up_mbps: None,
+            check_every_min: 60,
+            ..Default::default()
+        });
+        live.content.last_down_mbps = Some(300.0);
+        let v = build(&local(Some(live)), 1_001.0);
+        let speed = |v: &PanelView| {
+            v.pillars
+                .iter()
+                .find(|p| p.name == "Speed")
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(speed(&v).value, speed(&before).value);
+        assert_eq!(
+            speed(&v).tip,
+            vec!["Last check 300 Mbps down: 75% of your 400 Mbps plan".to_string()]
+        );
+        assert_eq!(v.settings.as_ref().unwrap().check_every_min, 60);
     }
 
     /// This computer's traffic is a line under This machine only while it
@@ -2499,6 +3090,7 @@ mod tests {
             leg: "local".into(),
             text: text.into(),
             why: None,
+            day_events: None,
         }
     }
 
@@ -2926,6 +3518,171 @@ mod tests {
         let view = build(&blocked, 1_002.0);
         assert!(view.update_required);
         assert!(view.notes.iter().any(|n| n.contains("Update required")));
+    }
+
+    /// The Apps view is there only while the agent says `apps` or
+    /// `sockets` runs, draws its skeleton until a first interval, and
+    /// says its rates in bits, as the line's speed is said.
+    #[test]
+    fn the_apps_view_is_there_while_either_module_runs() {
+        use hopsense_core::sockets::{App, Apps, Rates, Timing};
+        let mut live = healthy();
+        assert_eq!(apps_view(Some(&live), false), None, "both off");
+        live.modules.apps = Some(Apps {
+            t: Some(1_000.0),
+            since: Some(400.0),
+            ..Apps::default()
+        });
+        let v = apps_view(Some(&live), false).unwrap();
+        assert!(v.collecting && v.apps && v.rows.is_empty());
+        assert_eq!(apps_view(Some(&live), true), None, "stale");
+        live.modules.apps = Some(Apps {
+            t: Some(1_000.0),
+            interval_s: Some(3.0),
+            since: Some(400.0),
+            top: vec![
+                App {
+                    name: Some("firefox".into()),
+                    down_bytes_per_s: Some(1_250_000.0),
+                    up_bytes_per_s: Some(31_000.0),
+                    conns: 14,
+                    down_total_bytes: 412_000_000,
+                    up_total_bytes: 9_800_000,
+                    rtt_ms: Some(23.4),
+                    ..App::default()
+                },
+                App {
+                    name: None,
+                    other_user: true,
+                    down_bytes_per_s: Some(0.0),
+                    up_bytes_per_s: Some(0.0),
+                    conns: 2,
+                    ..App::default()
+                },
+            ],
+            other: Some(Rates {
+                down_bytes_per_s: 400.0,
+                up_bytes_per_s: 0.0,
+            }),
+            truncated: false,
+        });
+        let v = apps_view(Some(&live), false).unwrap();
+        assert!(!v.collecting);
+        let firefox = &v.rows[0];
+        assert_eq!(
+            (
+                firefox.down.as_str(),
+                firefox.up.as_str(),
+                firefox.rtt.as_deref()
+            ),
+            ("10 Mbps", "248 kbps", Some("23 ms"))
+        );
+        assert_eq!(firefox.total.as_deref(), Some("412 MB down · 9.8 MB up"));
+        let theirs = &v.rows[1];
+        assert_eq!(
+            (
+                theirs.name.as_str(),
+                theirs.down.as_str(),
+                theirs.total.as_deref()
+            ),
+            ("Another user's programs", "0", None)
+        );
+        let other = v.other.as_ref().unwrap();
+        assert_eq!(
+            (other.name.as_str(), other.down.as_str()),
+            ("Other", "3 kbps")
+        );
+        assert_eq!(
+            (v.timing.as_deref(), v.timing_absent.as_deref()),
+            (None, None)
+        );
+        // Timing alone: no rows, the line, and its (i).
+        live.modules.apps = None;
+        live.modules.sockets = Some(Timing {
+            t: Some(1_000.0),
+            sockets: 11,
+            rtt_p50_ms: Some(24.1),
+            rtt_p95_ms: Some(182.5),
+            floor_p50_ms: Some(19.8),
+            queue_p50_ms: Some(2.9),
+            queue_p95_ms: Some(31.0),
+            resent_sockets: 3,
+            ..Timing::default()
+        });
+        let v = apps_view(Some(&live), false).unwrap();
+        assert!(!v.apps && v.rows.is_empty());
+        assert_eq!(
+            v.timing.as_deref(),
+            Some("24 ms round trip · 2.9 ms queueing")
+        );
+        assert_eq!(
+            v.timing_tip,
+            [
+                "Medians over 11 connections",
+                "95th: 182 ms round trip, 31 ms queueing",
+                "Lowest round trip 20 ms",
+                "3 sent data again"
+            ]
+        );
+        live.modules.sockets = Some(Timing {
+            t: Some(1_000.0),
+            sockets: 2,
+            ..Timing::default()
+        });
+        let v = apps_view(Some(&live), false).unwrap();
+        assert_eq!(
+            v.timing_absent.as_deref(),
+            Some("Too few connections to time")
+        );
+        assert_eq!(rate_words(0.1), "under 1 kbps");
+        assert_eq!(bytes_words(999), "999 bytes");
+    }
+
+    /// The peak button is there only while the agent says the test is on,
+    /// and follows its account as the check's does.
+    #[test]
+    fn the_peak_button_is_there_while_the_test_is_on_and_follows_the_agent() {
+        use hopsense_core::peak::{Live, Outcome};
+        let mut live = healthy();
+        assert_eq!(peak_view(Some(&live), false, 1_000.0), None, "off");
+        live.modules.peak = Some(Live::default());
+        let stage = |l: &LiveFile, now: f64| peak_view(Some(l), false, now).unwrap().stage;
+        assert_eq!(stage(&live, 1_000.0), "idle");
+        assert_eq!(peak_view(Some(&live), true, 1_000.0), None, "stale");
+        let p = live.modules.peak.as_mut().unwrap();
+        p.asked = Some(990);
+        p.waiting_for = Some("check".into());
+        assert_eq!(stage(&live, 1_000.0), "check");
+        let p = live.modules.peak.as_mut().unwrap();
+        p.waiting_for = None;
+        p.running = true;
+        p.phase = Some("upload".into());
+        let v = peak_view(Some(&live), false, 1_000.0).unwrap();
+        assert_eq!(
+            (v.stage.as_str(), v.phase.as_deref()),
+            ("running", Some("upload"))
+        );
+        let p = live.modules.peak.as_mut().unwrap();
+        p.running = false;
+        p.phase = None;
+        p.outcome = Some(Outcome {
+            id: "abc".into(),
+            asked: 990,
+            at: 1_010,
+            result: "cap".into(),
+            cap: "hourly".into(),
+            message: "Three peak tests an hour at most: the next can run at 11:00.".into(),
+        });
+        let v = peak_view(Some(&live), false, 1_020.0).unwrap();
+        assert_eq!(
+            (v.stage.as_str(), v.id.as_deref(), v.message.as_deref()),
+            (
+                "cap",
+                Some("abc"),
+                Some("Three peak tests an hour at most: the next can run at 11:00.")
+            )
+        );
+        assert_eq!(stage(&live, 1_010.0 + CHECK_RESULT_SHOWN_S), "idle");
     }
 
     /// The button's stage comes from what the agent says (2026-09-18):
@@ -4270,6 +5027,7 @@ mod tests {
                 leg: "local".into(),
                 text: format!("event {i}"),
                 why: None,
+                day_events: None,
             })
             .collect();
         let v = build(

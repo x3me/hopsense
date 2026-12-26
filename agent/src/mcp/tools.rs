@@ -27,7 +27,7 @@ use hopsense_core::apps::{self, Leg};
 use hopsense_core::minute::MinuteRow;
 use hopsense_core::probe::dns_check;
 use hopsense_core::reportfile::{self, LegLatency, NetworkEntry, fmt_duration};
-use hopsense_core::round::{median, round_half_even};
+use hopsense_core::round::round_half_even;
 use hopsense_core::score::{self, EdgeLegs};
 use hopsense_core::series::Stats;
 use hopsense_core::store::{self, Store};
@@ -1645,15 +1645,6 @@ fn number(v: Option<f64>) -> Value {
         .map_or(Value::Null, |x| json!(x))
 }
 
-fn median_of(values: impl Iterator<Item = Option<f64>>) -> Option<f64> {
-    let mut v: Vec<f64> = values.flatten().filter(|x| x.is_finite()).collect();
-    if v.is_empty() {
-        return None;
-    }
-    v.sort_by(f64::total_cmp);
-    Some(median(&v))
-}
-
 /// A leg's p50 and p95 into a row, to a tenth.
 fn push_latency(row: &mut Vec<Value>, l: Option<LegLatency>) {
     row.push(number(l.and_then(|l| l.p50).map(r1)));
@@ -1695,21 +1686,7 @@ pub(crate) fn bucket_figures<K: Ord + Copy>(
     has_edge: bool,
     ids: &BTreeMap<&str, K>,
 ) -> BucketFigures<K> {
-    let edge = |of: &dyn Fn(&MinuteRow, &Stats) -> Stats| {
-        if !has_edge {
-            return None;
-        }
-        reportfile::leg_latency(ms.iter().filter_map(|m| m.edge.as_ref().map(|e| of(m, e))))
-    };
-    let (mut rx, mut tx, mut seconds) = (0.0, 0.0, 0.0);
-    for t in ms.iter().filter_map(|m| m.traffic.as_ref()) {
-        if t.span_s > 0.0 {
-            rx += t.rx_bytes as f64;
-            tx += t.tx_bytes as f64;
-            seconds += t.span_s;
-        }
-    }
-    let mbps = |bytes: f64| (seconds > 0.0).then(|| r1(bytes * 8.0 / seconds / 1e6));
+    let f = hopsense_core::hours::figures(ms, has_edge);
     let mut votes: BTreeMap<K, usize> = BTreeMap::new();
     for m in ms {
         if let Some(id) = m
@@ -1720,21 +1697,20 @@ pub(crate) fn bucket_figures<K: Ord + Copy>(
             *votes.entry(*id).or_default() += 1;
         }
     }
-    let far: Vec<Stats> = ms.iter().map(|m| m.far_leg()).collect();
     BucketFigures {
-        minutes: ms.len(),
-        local: reportfile::leg_latency(ms.iter().map(|m| m.local.clone())),
-        local_loss_pct: reportfile::loss_pct(ms.iter().map(|m| m.local.loss)),
-        local_jitter_ms: median_of(ms.iter().map(|m| m.local.jitter)),
-        wan_loss_pct: reportfile::loss_pct(far.iter().map(|s| s.loss)),
-        wan: reportfile::leg_latency(far.into_iter()),
-        isp: edge(&|m, e| score::wan_from(e, &m.local)),
-        beyond: edge(&|m, e| score::wan_from(&m.internet, e)),
-        internet: reportfile::leg_latency(ms.iter().map(|m| m.internet.clone())),
-        internet_loss_pct: reportfile::loss_pct(ms.iter().map(|m| m.internet.loss)),
-        internet_jitter_ms: median_of(ms.iter().map(|m| m.internet.jitter)),
-        own_down_mbps: mbps(rx),
-        own_up_mbps: mbps(tx),
+        minutes: f.minutes,
+        local: f.local,
+        local_loss_pct: f.local_loss_pct,
+        local_jitter_ms: f.local_jitter_ms,
+        wan: f.wan,
+        wan_loss_pct: f.wan_loss_pct,
+        isp: f.isp,
+        beyond: f.beyond,
+        internet: f.internet,
+        internet_loss_pct: f.internet_loss_pct,
+        internet_jitter_ms: f.internet_jitter_ms,
+        own_down_mbps: f.own_down_mbps,
+        own_up_mbps: f.own_up_mbps,
         network: votes
             .into_iter()
             .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))

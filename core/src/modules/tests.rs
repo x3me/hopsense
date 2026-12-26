@@ -420,9 +420,19 @@ fn kicks_runs_by_default_and_uploads_only_when_the_sink_asks() {
 fn the_manifests_name_what_the_envelope_advertises() {
     let built: Vec<&str> = MANIFESTS
         .iter()
+        .filter(|m| m.advertised())
         .flat_map(|m| m.versions.iter().copied())
         .collect();
     assert_eq!(built, crate::wire::MODULES_SUPPORTED);
+    // Every module is built; the two that never upload are not named to a
+    // sink, which has no section for them.
+    assert!(MANIFESTS.iter().all(Manifest::built));
+    let unnamed: Vec<&str> = MANIFESTS
+        .iter()
+        .filter(|m| !m.advertised())
+        .map(|m| m.name)
+        .collect();
+    assert_eq!(unnamed, ["apps", "sockets"]);
     for m in MANIFESTS {
         for v in m.versions {
             assert_eq!(v.split('@').next(), Some(m.name), "{v}");
@@ -465,26 +475,66 @@ fn store() -> (tempfile::TempDir, Store) {
 }
 
 #[test]
-fn a_module_not_built_says_so_and_refuses_on() {
+fn a_module_not_built_or_not_for_this_system_says_so_and_refuses_on() {
     let (_d, s) = store();
-    let here = Here::this(false);
+    let mac = Here {
+        os: "macos",
+        server: false,
+    };
     assert_eq!(
-        set_choice(&s, here, "apps", true),
-        Err(Refused::Unavailable("apps", Unavailable::NotBuilt))
+        set_choice(&s, mac, "apps", true),
+        Err(Refused::Unavailable("apps", Unavailable::Platform))
     );
     assert_eq!(choice(&s, "apps"), Choice::Unset);
     // A no ahead of it is kept.
-    set_choice(&s, here, "apps", false).unwrap();
+    set_choice(&s, mac, "apps", false).unwrap();
     assert_eq!(choice(&s, "apps"), Choice::Off);
     assert!(matches!(
-        set_choice(&s, here, "nonesuch", false),
+        set_choice(&s, mac, "nonesuch", false),
         Err(Refused::Unknown(_))
     ));
-    let doc = doc(Some(&s), here, false, 1);
+    let doc = doc(Some(&s), mac, false, 1);
     let apps = doc.modules.iter().find(|e| e.name == "apps").unwrap();
     assert_eq!(apps.state, State::Unavailable);
-    assert_eq!(apps.why, Some(Unavailable::NotBuilt));
-    assert_eq!(apps.version, None);
+    assert_eq!(apps.why, Some(Unavailable::Platform));
+    assert_eq!(apps.by, Some(By::You), "the no is the person's");
+    // A module listed ahead of its release: none is now, so a made-up one.
+    let ahead = Manifest {
+        versions: &[],
+        ..built(Class::Private, true, Upload::Never, false)
+    };
+    assert_eq!(ahead.availability(PERSONAL), Err(Unavailable::NotBuilt));
+    let d = decide(&ahead, PERSONAL, inputs(Choice::On, false, PERSONAL));
+    assert_eq!((d.state, d.runs), (State::Unavailable, false));
+    assert_eq!(ahead.version(), None);
+    assert_eq!(Unavailable::NotBuilt.words(), "not in this version yet");
+}
+
+/// `apps` and `sockets` on a person's Linux computer: off with no choice,
+/// on by the person or the plugin, never anything the sink decides (they
+/// have no section), and never an upload.
+#[test]
+fn apps_and_sockets_are_the_persons_alone() {
+    let (_d, s) = store();
+    for name in ["apps", "sockets"] {
+        let m = manifest(name).unwrap();
+        assert_eq!(
+            (m.class, m.local, m.upload),
+            (Class::Private, true, Upload::Never)
+        );
+        assert_eq!(m.availability(PERSONAL), Ok(()));
+        let none = decide(m, PERSONAL, inputs(Choice::Unset, false, PERSONAL));
+        assert_eq!((none.state, none.runs), (State::Off, false), "{name}");
+        for choice in [Choice::On, Choice::Nexthop] {
+            let d = decide(m, PERSONAL, inputs(choice, false, PERSONAL));
+            assert!(
+                d.runs && !d.uploads && d.said.is_none(),
+                "{name} {choice:?}"
+            );
+        }
+        set_choice(&s, PERSONAL, name, true).unwrap();
+        assert_eq!(choice(&s, name), Choice::On);
+    }
 }
 
 #[test]
@@ -510,21 +560,22 @@ fn a_servers_only_module_is_switched_on_a_server_only() {
 #[test]
 fn the_plugins_defaults_never_rewrite_a_choice() {
     let (_d, s) = store();
-    // Of the four, `kicks` is built, on Linux only: a Mac gets nothing.
+    // Of the four, `peak` is built everywhere and `kicks` on Linux only:
+    // a Mac gets the peak test alone.
     let mac = Here {
         os: "macos",
         server: false,
     };
     let (_m, on_mac) = store();
-    assert_eq!(
-        defaults_nexthop(&on_mac, mac, 1000).unwrap(),
-        Vec::<&str>::new()
-    );
+    assert_eq!(defaults_nexthop(&on_mac, mac, 1000).unwrap(), vec!["peak"]);
     let here = Here {
         os: "linux",
         server: false,
     };
-    assert_eq!(defaults_nexthop(&s, here, 1000).unwrap(), vec!["kicks"]);
+    assert_eq!(
+        defaults_nexthop(&s, here, 1000).unwrap(),
+        vec!["apps", "sockets", "peak", "kicks"]
+    );
     assert_eq!(
         s.meta_get(&defaults_key()).unwrap().as_deref(),
         Some("1000")
@@ -535,9 +586,7 @@ fn the_plugins_defaults_never_rewrite_a_choice() {
         Some("1000"),
         "the first run's time is kept"
     );
-    s.meta_set(&choice_key("peak"), "garbage").unwrap();
-    assert_eq!(choice(&s, "peak"), Choice::Unset);
-    // The one it wrote is said once.
+    // The ones it wrote are said once.
     let d = doc(Some(&s), here, false, 1);
     assert_eq!(
         d.defaults,
@@ -545,10 +594,30 @@ fn the_plugins_defaults_never_rewrite_a_choice() {
             by: "nexthop".into(),
             at: Some(1000),
             told: false,
-            line: Some("Wi-Fi drop reasons are on, as in Nexthop.".into())
+            line: Some(
+                "Apps, socket timing, the peak test and Wi-Fi drop reasons are on, as in Nexthop."
+                    .into()
+            )
         })
     );
-    // Nothing is on in its name on the Mac, so nobody is told anything.
+    // An unreadable choice is no choice: nothing is on in its name.
+    s.meta_set(&choice_key("apps"), "garbage").unwrap();
+    assert_eq!(choice(&s, "apps"), Choice::Unset);
+    assert_eq!(
+        doc(Some(&s), here, false, 1)
+            .defaults
+            .and_then(|d| d.line)
+            .as_deref(),
+        Some("Socket timing, the peak test and Wi-Fi drop reasons are on, as in Nexthop.")
+    );
+    let d = doc(Some(&on_mac), mac, false, 1);
+    assert_eq!(
+        d.defaults.and_then(|d| d.line).as_deref(),
+        Some("The peak test is on, as in Nexthop.")
+    );
+    // Nothing is on in its name once the person said no to it, so nobody
+    // is told anything.
+    set_choice(&on_mac, mac, "peak", false).unwrap();
     let d = doc(Some(&on_mac), mac, false, 1);
     assert_eq!(
         d.defaults,
@@ -574,12 +643,14 @@ fn told_once_and_off_stays_off() {
         os: "linux",
         server: false,
     };
-    // `peak` is not built: only `kicks` is on in Nexthop's name.
     let d = doc(Some(&s), here, false, 1);
     assert_eq!(
         d.defaults.as_ref().unwrap().line.as_deref(),
-        Some("Wi-Fi drop reasons are on, as in Nexthop.")
+        Some("The peak test and Wi-Fi drop reasons are on, as in Nexthop.")
     );
+    // What a run of the defaults would write for the other two.
+    s.meta_set(&choice_key("apps"), "nexthop").unwrap();
+    s.meta_set(&choice_key("sockets"), "nexthop").unwrap();
     // The line itself, from the names.
     assert_eq!(
         told_line(&["apps", "sockets", "peak", "kicks"]).as_deref(),
@@ -604,10 +675,11 @@ fn told_once_and_off_stays_off() {
 
 #[test]
 fn served_sections_are_the_ones_on() {
-    use crate::wire::{CapacityCfg, Direction, KicksCfg, Modules, TraceCfg};
+    use crate::wire::{CapacityCfg, Direction, KicksCfg, Modules, PeakCfg, TraceCfg};
     let capacity = |enabled: bool, target: &str| CapacityCfg {
         enabled,
         targets: vec![target.into()],
+        once: None,
         every_min: 60,
         window: None,
         direction: vec![Direction::Down],
@@ -626,8 +698,9 @@ fn served_sections_are_the_ones_on() {
         capacity: Some(capacity(true, "cloudflare")),
         trace: Some(trace.clone()),
         kicks: Some(KicksCfg { enabled: true }),
+        peak: Some(PeakCfg { enabled: true }),
     };
-    assert_eq!(served(&both), ["capacity", "trace", "kicks"]);
+    assert_eq!(served(&both), ["capacity", "trace", "kicks", "peak"]);
     let off = Modules {
         capacity: Some(capacity(false, "cloudflare")),
         trace: Some(TraceCfg {
@@ -635,6 +708,7 @@ fn served_sections_are_the_ones_on() {
             ..trace
         }),
         kicks: Some(KicksCfg { enabled: false }),
+        peak: Some(PeakCfg { enabled: false }),
     };
     assert_eq!(served(&off), Vec::<&str>::new());
 }
@@ -660,10 +734,14 @@ fn a_panel_request_is_taken_once_and_answered() {
     write_outcome(dir.path(), &out).unwrap();
     assert_eq!(read_outcome(dir.path()), Some(out));
 
+    let mac = Here {
+        os: "macos",
+        server: false,
+    };
     let refused = write_choice(dir.path(), "apps", true, 1000).unwrap();
-    let out = answer(&s, server, &refused, 1003);
+    let out = answer(&s, mac, &refused, 1003);
     assert!(
-        !out.ok && out.message.contains("not in this version"),
+        !out.ok && out.message.contains("not on this system"),
         "{out:?}"
     );
 

@@ -12,7 +12,7 @@
 [package]
 name = "hopsense-panel"
 description = "The HopSense panel: the whole model at a glance, read from this machine's own state"
-version = "0.1.95"
+version = "0.1.96"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/x3me/hopsense"

@@ -108,6 +108,8 @@ pub struct Control {
 /// Published by the loop, read by the tray about once a second.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
+    /// Digits or the gauge on a Linux bar (`tray::display`), as chosen.
+    pub tray_display: crate::tray::display::TrayDisplay,
     pub t: f64,
     /// `ok`, `local-down`, `wan-down`, `tunnel-down`, `no-route`,
     /// `captive`, `paused`; empty before the loop's first publication.

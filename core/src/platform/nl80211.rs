@@ -95,6 +95,8 @@ pub const NL80211_STA_INFO_RX_DROP_MISC: u16 = 28;
 /// IEEE 802.11 element 11, BSS Load: the station count, the channel
 /// utilisation out of 255 and the admission capacity, five bytes.
 const EID_BSS_LOAD: u8 = 11;
+/// The SSID element (IEEE Std 802.11-2020, 9.4.2.2).
+const EID_SSID: u8 = 0;
 const BSS_LOAD_LEN: usize = 5;
 
 pub const NL80211_RATE_INFO_BITRATE: u16 = 1;
@@ -475,6 +477,34 @@ pub struct BssInfo {
     /// Over several links at once (Wi-Fi 7): the access point's one address
     /// for all of them, where `bssid` is this link's.
     pub mld: Option<[u8; 6]>,
+    /// The network's name, as the access point's SSID element carries it.
+    pub ssid: Option<Ssid>,
+}
+
+/// An SSID element's bytes, at most 32 (the 802.11 maximum), held without
+/// an allocation so the scan entry stays plain data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ssid {
+    bytes: [u8; 32],
+    len: u8,
+}
+
+impl Ssid {
+    pub fn new(raw: &[u8]) -> Option<Ssid> {
+        if raw.len() > 32 {
+            return None;
+        }
+        let mut bytes = [0u8; 32];
+        bytes[..raw.len()].copy_from_slice(raw);
+        Some(Ssid {
+            bytes,
+            len: raw.len() as u8,
+        })
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes[..self.len as usize]
+    }
 }
 
 impl BssInfo {
@@ -501,14 +531,27 @@ impl BssLoad {
 /// The BSS Load element among a frame's information elements; one of any
 /// other length is not it, as `iw` has it.
 fn parse_bss_load(ies: &[u8]) -> Option<BssLoad> {
+    let body = element(ies, EID_BSS_LOAD)?;
+    (body.len() == BSS_LOAD_LEN).then(|| BssLoad {
+        stations: u16::from_le_bytes([body[0], body[1]]),
+        utilisation: body[2],
+    })
+}
+
+/// The SSID element (id 0) among a frame's information elements; one longer
+/// than 32 bytes is not an SSID.
+fn parse_ssid(ies: &[u8]) -> Option<Ssid> {
+    Ssid::new(element(ies, EID_SSID)?)
+}
+
+/// The body of the first element `want` among information elements, or
+/// nothing when it is absent or the elements run short before it.
+fn element(ies: &[u8], want: u8) -> Option<&[u8]> {
     let mut rest = ies;
     while let [id, len, tail @ ..] = rest {
         let body = tail.get(..*len as usize)?;
-        if *id == EID_BSS_LOAD {
-            return (body.len() == BSS_LOAD_LEN).then(|| BssLoad {
-                stations: u16::from_le_bytes([body[0], body[1]]),
-                utilisation: body[2],
-            });
+        if *id == want {
+            return Some(body);
         }
         rest = &tail[body.len()..];
     }
@@ -618,6 +661,7 @@ fn parse_bss_attr(buf: &[u8]) -> Option<BssInfo> {
         signal_dbm,
         load: elements.or(beacon).and_then(parse_bss_load),
         mld,
+        ssid: elements.or(beacon).and_then(parse_ssid),
     })
 }
 
@@ -782,6 +826,9 @@ pub fn build_link_info(bss: BssInfo, sta: Option<StationLink>) -> LinkInfo {
     let sta = sta.unwrap_or_default();
     LinkInfo {
         bssid: Some(format_mac(bss.bssid)),
+        ssid: bss
+            .ssid
+            .and_then(|s| crate::wifinames::ssid_from_bytes(s.bytes())),
         rssi_dbm: sta.rssi_dbm.or(bss.signal_dbm),
         freq_mhz: bss.freq_mhz,
         width_mhz: sta.width_mhz,
@@ -905,6 +952,7 @@ mod tests {
                 signal_dbm: Some(-42),
                 load: None,
                 mld: None,
+                ssid: None,
             })
         );
     }
@@ -949,6 +997,7 @@ mod tests {
             signal_dbm: Some(-41),
             load: None,
             mld: None,
+            ssid: None,
         };
         let link = build_link_info(bss, Some(parsed));
         assert_eq!(link.source, "nl80211");
@@ -989,6 +1038,46 @@ mod tests {
             push_nla(&mut bss, NL80211_BSS_BEACON_IES, b);
         }
         parse_bss_attr(&bss)
+    }
+
+    #[test]
+    fn the_networks_name_is_the_ssid_element_cleaned_and_never_the_beacons_over_it() {
+        let ssid = |p: Option<&[u8]>, b: Option<&[u8]>| {
+            build_link_info(scan_with_ies(p, b).unwrap(), None).ssid
+        };
+        let mut ies = vec![0, 10];
+        ies.extend_from_slice(b"HomeNet-5G");
+        ies.extend_from_slice(&[11, 5, 10, 0, 96, 0, 0]);
+        assert_eq!(ssid(Some(&ies), None).as_deref(), Some("HomeNet-5G"));
+        // A hidden network's beacon carries zeros; the probe answer's name
+        // is the one read, and with only the beacon there is none.
+        let hidden = [0u8, 4, 0, 0, 0, 0];
+        assert_eq!(
+            ssid(Some(&ies), Some(&hidden)).as_deref(),
+            Some("HomeNet-5G")
+        );
+        assert_eq!(ssid(None, Some(&hidden)), None);
+        // A name with a newline and a bidi override is shown as tampered.
+        let mut odd = vec![0u8, 0];
+        odd.extend_from_slice("a\nb\u{202E}c".as_bytes());
+        odd[1] = (odd.len() - 2) as u8;
+        assert_eq!(
+            ssid(Some(&odd), None).as_deref(),
+            Some("a\u{FFFD}b\u{FFFD}c")
+        );
+        // An element longer than 32 bytes is not an SSID; one that runs past
+        // the elements is nothing.
+        let mut long = vec![0u8, 33];
+        long.extend_from_slice(&[b'a'; 33]);
+        assert_eq!(ssid(Some(&long), None), None);
+        assert_eq!(ssid(Some(&[0, 9, b'a']), None), None);
+        // The name never reaches the wire object.
+        let link = build_link_info(scan_with_ies(Some(&ies), None).unwrap(), None);
+        let wire = serde_json::to_string(&crate::wifi::link_of(Some(&link))).unwrap();
+        assert!(
+            !wire.contains("HomeNet") && !wire.contains("ssid"),
+            "{wire}"
+        );
     }
 
     #[test]

@@ -268,7 +268,7 @@ probes, built into the agent and off unless a sink serves a section for
 them. They never touch the index, its pillars, Speed or the per-app
 verdicts. The section is absent when no module is on, and never sent empty.
 One key per module: `capacity`, since 2026-12-13 `trace`, and since
-2026-12-25 `kicks`:
+2026-12-25 `kicks` and `peak`:
 
 ```json
 "modules": {
@@ -276,9 +276,22 @@ One key per module: `capacity`, since 2026-12-13 `trace`, and since
                "direction": ["up", "down"], "streams": [1, 4], "seconds": 10,
                "run_mb": 100, "daily_mb": 1000, "targets": ["cloudflare"]},
   "trace":    {"enabled": true, "every_min": 10, "targets": ["cloudflare", "google"]},
-  "kicks":    {"enabled": true}
+  "kicks":    {"enabled": true},
+  "peak":     {"enabled": true}
 }
 ```
+
+- `peak` (`peak@1`, 2026-12-25, `design/modules.md`) is the peak test: the
+  line's speed at its peak, a download part and then an upload part on
+  four connections, about 10 s each, with the `capacity` engine to
+  `speed.cloudflare.com`. It runs only when the person at the machine
+  presses for it, with the test on by their own choice, and never on a
+  schedule; its caps are compiled into the agent (at most 400 MB down and
+  200 MB up a press, three presses an hour and 1.5 GB a day) and no
+  section widens them. The section is the sink asking for the results: with
+  `enabled` true, and the person having turned the test on themselves, each
+  part is sent as a `module` record of kind `peak` (*Module* below). It
+  has no other field; `enabled` is required.
 
 - `kicks` (`kicks@1`, 2026-12-25, `design/wifi-drops.md`) is who ended a
   Wi-Fi association and the 802.11 reason code, read on Linux from the
@@ -338,6 +351,28 @@ One key per module: `capacity`, since 2026-12-13 `trace`, and since
   start where it ends. A section with `enabled` false is held to the same
   bounds. Integers are the agent's widths (a negative or a fraction does
   not parse).
+- `once` (optional, `capacity@3`, since 2026-12-25) is one run now, which
+  an operator asked for (*Run a test now*), beside the schedule:
+  `"once": {"id": "7f3a9c2e5b1d4068", "until": 1767001800}`. `id` is a
+  short token, 1 to 32 of `A-Z`, `a-z`, `0-9`, `_` and `-`; `until` is
+  Unix seconds, which a sink sets no more than an hour after its own clock
+  (half an hour, when it closes a request no run has met). Both are
+  required, and a `once` of any other shape makes the agent refuse the
+  whole configuration; one past its time is a valid section. The agent
+  runs one capacity run for it as soon as the guards below allow, at any
+  hour (the `window` holds only the schedule), only while its own clock is
+  before `until` and no more than an hour before it, and never again under
+  the same `id`, whether or not it reaches its sink in between: it keeps
+  the ids it has run or given up, the sixteen latest by `until`, in its
+  store, and runs one only once its id is kept. A guard that skips a
+  scheduled run for its interval (a metered link, the day's allowance
+  spent or not readable, an allowance or an id that cannot be written)
+  gives the one-shot up for good. Past `until` it is ignored, whether or
+  not the sink was reached since. Its run counts as the schedule's last,
+  so the next scheduled run is `every_min` after it; the schedule is
+  otherwise unchanged, and the one-shot is never a schedule. Each part of
+  its run carries the `id` (*Module* below, `once`). A sink never stores
+  a `once`, and serves one only to an agent that names `capacity@3`.
 - Targets are names compiled into the agent and declared in `EGRESS.md`,
   never an address or a URL a sink hands down: `cloudflare` is the content
   check's host (`__up` and `__down`), on kept-alive connections.
@@ -370,12 +405,14 @@ One key per module: `capacity`, since 2026-12-13 `trace`, and since
   not allowed. A household tenant is served no `modules`. A sink
   serves a module only in answer to an upload whose envelope names it at
   a version the sink serves (`modules`), at the newest version both name:
-  `capacity@2` as resolved, `capacity@1` with `run_mb` and `daily_mb`
-  lowered to that version's bounds where the section is wider, so an agent
-  that runs only `@1` keeps running and never refuses the configuration.
-  At enrolment, which has no envelope, only to an agent whose
-  `agent_version` is at least the module version's first (`capacity@1`:
-  0.1.87, `capacity@2`: 0.1.88, `trace@1`: 0.1.92, `kicks@1`: 0.1.95). The tenant's `version` rises only
+  `capacity@3` as resolved, `capacity@2` without a `once`, `capacity@1`
+  without it and with `run_mb` and `daily_mb` lowered to that version's
+  bounds where the section is wider, so an agent that runs only `@1` keeps
+  running and never refuses the configuration. At enrolment, which has no
+  envelope, only to an agent whose `agent_version` is at least the module
+  version's first (`capacity@1`: 0.1.87, `capacity@2`: 0.1.88, `trace@1`:
+  0.1.92, `kicks@1`: 0.1.95, `peak@1` and `capacity@3`: 0.1.96). The
+  tenant's `version` rises only
   when some machine's resolved section changes, and an agent handed a
   configuration that differs from its own only in `version` and `modules`
   stores it and reconfigures its modules without rebuilding its probes
@@ -418,10 +455,12 @@ section* above). Since 2026-12-25 an agent names every version this
 install could run if asked, whatever the person at it chose (that is
 `modules_said`): on a person's computer, the modules a person could
 consent to. `capacity` and `trace` run in server mode only; `kicks@1`
-(2026-12-25) is named by every Linux install, first in the list
-(`["kicks@1", "capacity@1", "capacity@2", "trace@1"]` on a Linux server),
-so a person's Linux computer sends `["kicks@1"]` and a Mac or Windows
-computer still sends none. The sink keeps it for nothing else.
+(2026-12-25) is named by every Linux install, and `peak@1` (2026-12-25)
+by every install, first in the list (`["peak@1", "kicks@1", "capacity@1",
+"capacity@2", "capacity@3", "trace@1"]` on a Linux server, `capacity@3`
+since 2026-12-25), so a person's Linux computer
+sends `["peak@1", "kicks@1"]` and a Mac or Windows computer `["peak@1"]`.
+The sink keeps it for nothing else.
 
 `modules_said` (additive, 2026-12-25) is, for each module the sink's
 configuration serves this machine, the person's answer, by module name:
@@ -807,7 +846,7 @@ is read from the platform, and the network name is never in a detail):
 | `associate` | ok | The link came up, or came back after a gap | `Connected · 5 GHz · 866 Mbps` (whichever parts the platform gave) |
 | `disassociate` | warn | The link was gone for the gap window; closed when it returns, so it carries a duration. On macOS also (2026-10-05) when the system announced the access point gone and back between two readings, too briefly for the gap window: opened at the last reading with the link and closed at the first after it | `Disconnected · 12 s`, with ` · −48 → −50 dBm` when the signal was read on both sides of the gap |
 | `roam` | ok | Same band, different access point: a BSSID change, read on Linux and on Windows's older Wi-Fi path (before 11 24H2), held in memory and never sent; or on macOS exactly one announcement from the system that the BSSID changed between two readings (the address itself is never read; two or more are a `disassociate`). Windows 11 24H2 and later reads no BSSID, so a roam there shows only as a band or channel change or a gap (2026-10-05) | `Roamed to another access point`, then ` · N s gap` only when a gap was actually seen, ` · channel 149 → 161` when the channel also changed, ` · −43 → −53 dBm` when the signal was read either side |
-| `network-change` | ok | The network underneath the agent changed: a different gateway, gateway MAC, interface or interface kind. **Not** the SSID, which is never read (location-gated on both desktop platforms), so this says *that* the network changed and never which one. A roam between access points of one network keeps the same fingerprint and stays a `roam`. A new gateway MAC alone is said only once it has stayed ten seconds and the public address shows another line, so a mesh node answering for the router is neither this event nor a new fingerprint (2026-11-04). The first network of a run is not an event, and losing the route is a `disassociate` rather than a change | `Moved from the cable to Wi-Fi` or `Moved from Wi-Fi to the cable` when the interface kind changed between the two, otherwise `Joined a different network`; then ` · tethered` when the new network is a phone's hotspot (2026-10-01; before it, ` · private` too, which a sink reads as saying nothing). A sink may say the move for an older agent's `Joined a different network` from the link kind of the minute before the event and of the event's own minute |
+| `network-change` | ok | The network underneath the agent changed: a different gateway, gateway MAC, interface or interface kind. **Not** the SSID, which is never sent and never in the fingerprint (location-gated on macOS and on Windows 11 24H2 and later; read where it is not only for this computer's own surfaces, `design/wifi-names.md`), so this says *that* the network changed and never which one. A roam between access points of one network keeps the same fingerprint and stays a `roam`. A new gateway MAC alone is said only once it has stayed ten seconds and the public address shows another line, so a mesh node answering for the router is neither this event nor a new fingerprint (2026-11-04). The first network of a run is not an event, and losing the route is a `disassociate` rather than a change | `Moved from the cable to Wi-Fi` or `Moved from Wi-Fi to the cable` when the interface kind changed between the two, otherwise `Joined a different network`; then ` · tethered` when the new network is a phone's hotspot (2026-10-01; before it, ` · private` too, which a sink reads as saying nothing). A sink may say the move for an older agent's `Joined a different network` from the link kind of the minute before the event and of the event's own minute |
 | `band-change` | ok | The frequency crossed a band boundary. macOS reports this without a BSSID, and it explains most "it got slow when I walked to the kitchen" complaints | `Moved to 2.4 GHz from 5 GHz` |
 | `channel-change` | ok | Same band, different channel | `Changed channel · 149 to 36` |
 | `rate-drop` | warn | The transmit rate stayed low under traffic; closed on recovery | `Tx rate dropped to 50 Mbps` |
@@ -932,8 +971,9 @@ not reporting when someone simply shut their laptop.
   colour like one — that is the whole point of sending it.
 
 Test (`"type": "test"`), one per content check. `kind` is `content` (the
-scheduled check) or `peak` (a manual saturating test; not produced by the
-agent in its first release, but a valid record):
+scheduled check) or `peak` (a manual saturating test, which a sink's Speed
+reads; no agent produces one, and the agent's peak test of 2026-12-25 is a
+module record instead, so that it never reaches Speed):
 
 ```json
 {"type": "test", "kind": "content", "ts": 1757301000, "engine": "cloudflare",
@@ -1000,8 +1040,8 @@ ran, and from an older agent. The sink rejects a figure outside 0 to 100000
 as `schema`; an older sink ignores the field.
 
 Module (`"type": "module"`, since 2026-12-09), one per part of a measurement
-module's run (*The `modules` section* above). `kind` is `capacity` or,
-since 2026-12-13, `trace` (below).
+module's run (*The `modules` section* above). `kind` is `capacity`,
+since 2026-12-13 `trace`, or since 2026-12-25 `peak` (below).
 
 ```json
 {"type": "module", "kind": "capacity", "ts": 1757316060, "ok": true,
@@ -1056,12 +1096,44 @@ the direction, `:`, then one word of at most 32 characters from `a-z`,
 `empty`, `other`), or the guard that stopped the run (`network-changed`,
 `no-network`, `vpn`, `outage`, `asleep`, `paused`, `off`, `revoked`,
 `too-old`, `stopping`, and from 2026-12-10 `budget`: a day's allowance
-lowered during a run, with no room left for the next part). A guard that
+lowered during a run, with no room left for the next part, and from
+2026-12-25 `unkept`: the part's allowance could not be written, so it
+was not started). A guard that
 stops a run between two parts (since 2026-12-10) is named on the part it
 kept from starting: `ok` false, `bytes` 0, its own direction and
 `streams`. The sink refuses `ok` true with a `failure`, and a
 `failure` of any other shape, as `schema`, and a module it does not know
 as `kind`.
+
+`once` (since 2026-12-25, `capacity@3`) is on every part of a `capacity`
+run that a one-shot started, the one-shot's `id` (*The `modules`
+section*), a part a guard cut short or kept from starting included, and
+absent on a scheduled run. A sink takes a part carrying it as the test
+request with that id met. It refuses a `once` of another shape, or on a
+`peak` or `trace` record, as `schema`; an older sink stores the line
+whole.
+
+A `peak` record (2026-12-25) is one part of a peak test a person pressed
+for, a `capacity` part in every field, with `streams` 4 and `target`
+`cloudflare`, and two of its own, each optional: `vpn`, the tunnel the
+part ran through as a test's `vpn` names it (`wg0`, `wg0@AMS`), and
+`band_mhz`, the Wi-Fi frequency it ran on as a test's. A press is a
+`down` part and then an `up` part a second or more later; an `up` part
+the press never started names why (`up:off`, `up:daily-cap`,
+`up:unkept`, a guard).
+
+```json
+{"type": "module", "kind": "peak", "ts": 1757317700, "ok": true,
+ "target": "cloudflare",
+ "network": {"fingerprint": "3f9a1c0e7b2d4a61", "kind": "private"},
+ "direction": "down", "streams": 4, "seconds": 10.0, "mbps": 243.6,
+ "bytes": 304500000, "ooo_pct": 0.08, "vpn": "wg0@AMS", "band_mhz": 5180}
+```
+
+It is never a `test` record: a `test` of kind `peak` reads into a sink's
+Speed (*Test* above), and the peak test feeds no pillar and no index. The
+sink refuses `vpn` or `band_mhz` on any other module, an empty `vpn` or
+one past 128 bytes, and a `band_mhz` past 100000, as `schema`.
 
 A `trace` record is one kept trace to one target:
 
@@ -1120,7 +1192,7 @@ stores its devices' module lines whether or not the module is still
 allowed or switched on, so parts measured before a switch-off still
 arrive. A sink before modules answers `unknown_type`, and is never sent
 one, because it serves no `modules`. The machine's page shows its
-`capacity` parts and its `trace` paths on a Tests tab, and the operator's fleet page compares the
+`capacity` parts, its `peak` tests and its `trace` paths on a Tests tab, and the operator's fleet page compares the
 probes' parts by site.
 
 Response `200`:
@@ -1535,7 +1607,7 @@ for v1 from now on:
   echoes the version it applied; an agent must echo `probe_config_version`.
 - Enumerations: `load` is `idle|loaded|mixed`; event `leg` is
   `local|edge|wan|tunnel`; test `kind` is `content|peak`; module `kind` is
-  `capacity|trace` and a capacity part's `direction` `up|down`; minute `vpn.type`
+  `capacity|trace|peak` and a capacity or peak part's `direction` `up|down`; minute `vpn.type`
   is `wireguard|tailscale|tun|ppp|tunnel` and `vpn.scope` `full|partial`.
 - Enrolment codes are 8 characters from a 27-symbol alphabet (38.0 bits),
   stored hashed; the single use and the ten-minute expiry are the real

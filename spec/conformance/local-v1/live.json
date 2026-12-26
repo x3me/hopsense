@@ -43,6 +43,17 @@
     "best_ms": 9.0,
     "icmp_ms": 11.0,
     "inflation": 1.1,
+    "load": {
+      "added_ms": 13.3,
+      "drain_ms": 1500.0,
+      "drain_settled": true,
+      "idle_p50_ms": 8.4,
+      "idle_samples": 412,
+      "loaded_p50_ms": 21.7,
+      "loaded_p95_ms": 48.2,
+      "loaded_samples": 96,
+      "window_s": 300.0
+    },
     "now_ms": 11.9,
     "pressure": {
       "queue_ms": 1.2,
@@ -116,13 +127,22 @@
     }
   },
   "link": {
+    "ap_name": "Upstairs hallway",
     "band_mhz": 5180,
     "kind": "wifi",
     "noise_dbm": -92,
     "retry_pct": 2.5,
     "rx_rate_mbps": 780,
     "signal_dbm": -58,
+    "ssid": "HomeNet-5G",
     "standard": "802.11ax",
+    "station": {
+      "beacon_loss": 3,
+      "read_ts": 1791215736.0,
+      "tx_failed": 214,
+      "tx_packets": 1204311,
+      "tx_retries": 61877
+    },
     "tx_rate_mbps": 866,
     "width_mhz": 80
   },
@@ -139,6 +159,95 @@
     "cause": "silent",
     "tunnel": "wg0",
     "whose": "router"
+  },
+  "modules": {
+    "apps": {
+      "interval_s": 3.0,
+      "other": {
+        "down_bytes_per_s": 340000.0,
+        "up_bytes_per_s": 12000.0
+      },
+      "since": 1791215176.0,
+      "t": 1791215775.0,
+      "top": [
+        {
+          "conns": 14,
+          "down_bytes_per_s": 1250000.0,
+          "down_total_bytes": 412000000,
+          "hist": [
+            [
+              1791215772.0,
+              900000.0,
+              20000.0
+            ],
+            [
+              1791215775.0,
+              1250000.0,
+              31000.0
+            ]
+          ],
+          "name": "firefox",
+          "other_user": false,
+          "queue_ms": 3.1,
+          "rtt_ms": 23.4,
+          "up_bytes_per_s": 31000.0,
+          "up_total_bytes": 9800000
+        },
+        {
+          "conns": 2,
+          "down_bytes_per_s": 0.0,
+          "down_total_bytes": 51000,
+          "hist": [
+            [
+              1791215772.0,
+              0.0,
+              0.0
+            ],
+            [
+              1791215775.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "name": null,
+          "other_user": true,
+          "queue_ms": null,
+          "rtt_ms": null,
+          "up_bytes_per_s": 0.0,
+          "up_total_bytes": 12000
+        }
+      ],
+      "truncated": false
+    },
+    "peak": {
+      "asked": 1791215761,
+      "last_down_mbps": 243.6,
+      "last_failure": null,
+      "last_ts": 1791212176,
+      "last_up_mbps": 38.2,
+      "outcome": {
+        "asked": 1791212156,
+        "at": 1791212178,
+        "cap": null,
+        "id": "0123456789abcdef",
+        "message": "Peak: 244 Mbit/s down · 38.2 up",
+        "result": "ok"
+      },
+      "phase": "upload",
+      "running": true,
+      "waiting_for": null
+    },
+    "sockets": {
+      "floor_p50_ms": 19.8,
+      "queue_p50_ms": 2.9,
+      "queue_p95_ms": 31.0,
+      "rejected": 2,
+      "resent_sockets": 3,
+      "rtt_p50_ms": 24.1,
+      "rtt_p95_ms": 182.5,
+      "sockets": 11,
+      "t": 1791215775.0
+    }
   },
   "observed": {
     "quic-anchor": {
@@ -157,6 +266,11 @@
     "reliability": 100.0,
     "responsiveness": 96.0,
     "speed": 93.0
+  },
+  "public": {
+    "address": "203.0.113.45",
+    "country": "BG",
+    "family": "ipv4"
   },
   "rates": {
     "down_bytes_per_s": 125000.0,
@@ -179,6 +293,14 @@
   "router_blocked": "The router's probe is refused",
   "router_unprobed": true,
   "running": true,
+  "settings": {
+    "check_every_min": 180,
+    "check_interval_min": 180,
+    "check_max_bytes": 44000000,
+    "metered_checks": false,
+    "plan_down_mbps": 300.0,
+    "plan_up_mbps": 50.0
+  },
   "since": {
     "captive": 1791215626.0,
     "lookups_failing": 1791215686.0,

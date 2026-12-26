@@ -235,6 +235,8 @@ struct CachedStore {
 struct CachedHistory {
     data_version: Option<i64>,
     range: TimeRange,
+    /// The clock the week's hours and days were cut on.
+    tz: i64,
     at: f64,
     rows: Vec<hopsense_core::recent::RecentPoint>,
     events: Vec<view::PanelEvent>,
@@ -523,19 +525,22 @@ fn gather_cached(
     let (rows, events, outage, spark_events, band_move) = match store_entry {
         Some((store, reopened)) => {
             let dv = store.data_version().ok();
+            let tz = i64::from(hopsense_core::platform::tz_offset_s().unwrap_or(0));
             let hit = !reopened
                 && history_slot.as_ref().is_some_and(|h| {
                     h.data_version == dv
                         && h.range == range
+                        && h.tz == tz
                         && now >= h.at
                         && now - h.at < HISTORY_CACHE_MAX_AGE_S
                 });
             if !hit {
-                let (rows, events, outage) = history::read(store, now, range);
+                let (rows, events, outage) = history::read(store, now, range, tz);
                 let (spark_events, band_move) = history::read_link_events(store, now);
                 *history_slot = Some(CachedHistory {
                     data_version: dv,
                     range,
+                    tz,
                     at: now,
                     rows,
                     events,
@@ -616,6 +621,13 @@ fn gather_cached(
             brand: paths.brand.clone(),
             tunnel_baseline,
             vpn_server,
+            ap_file: Some(
+                paths
+                    .state_dir
+                    .join(hopsense_core::wifinames::ACCESS_POINTS_FILE)
+                    .display()
+                    .to_string(),
+            ),
         },
         now,
     )
@@ -958,6 +970,7 @@ async fn panel_view(
     paths: tauri::State<'_, Arc<Paths>>,
     cache: tauri::State<'_, Arc<Mutex<PanelCache>>>,
     range: Option<TimeRange>,
+    apps: Option<bool>,
 ) -> Result<PanelView, String> {
     let paths = paths.inner().clone();
     let cache = cache.inner().clone();
@@ -965,6 +978,9 @@ async fn panel_view(
     tauri::async_runtime::spawn_blocking(move || {
         let now = wall_now();
         mark_open(&paths.live_dir, now);
+        if apps == Some(true) {
+            mark_apps(&paths.live_dir, now);
+        }
         refresh(&paths, now, range, &cache, || held_open(&app))
     })
     .await
@@ -1003,6 +1019,17 @@ fn refresh(
 fn mark_open(live_dir: &Path, now: f64) {
     let _ = std::fs::write(
         live_dir.join(hopsense_core::recent::PANEL_OPEN_FILE),
+        format!("{now}"),
+    );
+}
+
+/// Tell the agent the Apps view is open (design/apps.md): it then reads
+/// the system's table every 3 s rather than every 30
+/// (`recent::READER_APPS_FILE`). Written at each refresh while the view
+/// shows, left to go stale once it closes.
+fn mark_apps(live_dir: &Path, now: f64) {
+    let _ = std::fs::write(
+        live_dir.join(hopsense_core::recent::READER_APPS_FILE),
         format!("{now}"),
     );
 }
@@ -1201,6 +1228,21 @@ fn request_check(
     Ok(now)
 }
 
+/// "Run a peak test" (design/modules.md): a press left for the agent in
+/// `peak-request.json`, which the agent takes and answers in `live.json`'s
+/// `modules.peak.outcome` under the id returned here. The panel measures
+/// nothing and talks to nobody.
+#[tauri::command]
+fn request_peak(
+    paths: tauri::State<'_, Arc<Paths>>,
+    gate: tauri::State<'_, Dismiss>,
+) -> Result<String, String> {
+    let _ = decide(&gate, dismiss::Event::Used);
+    hopsense_core::peak::write_request(&paths.state_dir, "panel", wall_now() as i64)
+        .map(|r| r.id)
+        .map_err(|e| e.to_string())
+}
+
 /// [`request_check`]'s file, apart from the window: `panel-request.json`
 /// in the state directory, asked at `now`.
 fn write_check_request(state_dir: &Path, now: f64) -> Result<(), String> {
@@ -1238,6 +1280,70 @@ fn set_notices(
     let body = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
     hopsense_core::atomic::write(&path, &body, hopsense_core::atomic::Claim::Replace)
         .map_err(|e| e.to_string())
+}
+
+/// Settings chose what the Linux tray icon shows: the index as digits or
+/// the gauge. The agent owns it; the panel leaves the request, the way it
+/// asks for the notification switches, and the agent says it back in
+/// `live.json`'s `tray_display`.
+#[tauri::command]
+fn set_tray_display(
+    paths: tauri::State<'_, Arc<Paths>>,
+    gate: tauri::State<'_, Dismiss>,
+    digits: bool,
+) -> Result<(), String> {
+    let _ = decide(&gate, dismiss::Event::Used);
+    write_tray_request(&paths.state_dir, wall_now(), digits)
+}
+
+/// [`set_tray_display`]'s file: `panel-tray.json` in the state directory.
+fn write_tray_request(state_dir: &Path, now: f64, digits: bool) -> Result<(), String> {
+    let body = serde_json::json!({
+        "kind": "tray",
+        "t": now,
+        "display": if digits { "digits" } else { "icon" },
+    });
+    let body = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+    hopsense_core::atomic::write(
+        &state_dir.join("panel-tray.json"),
+        &body,
+        hopsense_core::atomic::Claim::Replace,
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Settings changed the person's own settings: the plan, the check's
+/// interval, metered checks. The agent owns them; the panel leaves the
+/// whole set as one request, the way it leaves the notification switches,
+/// and the agent checks each value, saves them and says them back in
+/// `live.json`'s `settings`.
+#[tauri::command]
+fn set_settings(
+    paths: tauri::State<'_, Arc<Paths>>,
+    gate: tauri::State<'_, Dismiss>,
+    settings: view::SettingsView,
+) -> Result<(), String> {
+    let _ = decide(&gate, dismiss::Event::Used);
+    write_settings_request(&paths.state_dir, wall_now(), settings)
+}
+
+/// [`set_settings`]'s file: `panel-settings.json` in the state directory.
+fn write_settings_request(state_dir: &Path, now: f64, s: view::SettingsView) -> Result<(), String> {
+    let body = serde_json::json!({
+        "kind": "settings",
+        "t": now,
+        "plan_down_mbps": s.plan_down_mbps,
+        "plan_up_mbps": s.plan_up_mbps,
+        "check_interval_min": s.check_interval_min,
+        "metered_checks": s.metered_checks,
+    });
+    let body = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+    hopsense_core::atomic::write(
+        &state_dir.join("panel-settings.json"),
+        &body,
+        hopsense_core::atomic::Claim::Replace,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// The window is exactly as tall as what is in it.
@@ -1443,7 +1549,10 @@ fn main() {
             about,
             open_site,
             request_check,
+            request_peak,
             set_notices,
+            set_tray_display,
+            set_settings,
             fit_height,
             panel_fit_settled,
             start_drag,
@@ -2131,6 +2240,12 @@ mod tests {
     fn the_window_tells_the_agent_it_is_open() {
         let dir = tempfile::tempdir().unwrap();
         mark_open(dir.path(), 1234.5);
+        mark_apps(dir.path(), 1234.5);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(hopsense_core::recent::READER_APPS_FILE))
+                .unwrap(),
+            "1234.5"
+        );
         let text = std::fs::read_to_string(dir.path().join(hopsense_core::recent::PANEL_OPEN_FILE))
             .unwrap();
         assert_eq!(text.trim().parse::<f64>().unwrap(), 1234.5);
@@ -3107,6 +3222,54 @@ mod tests {
         }
         // A state directory that is gone is said, not passed over.
         assert!(write_check_request(&dir.path().join("missing"), 1.0).is_err());
+    }
+
+    /// The tray's choice is the file the agent takes
+    /// (`agent/src/tray/display.rs`, `take_request`): this name, this kind,
+    /// the time asked and the display chosen.
+    #[test]
+    fn a_tray_request_is_the_file_the_agent_takes() {
+        let dir = tempfile::tempdir().unwrap();
+        for (digits, display) in [(false, "icon"), (true, "digits")] {
+            write_tray_request(dir.path(), 1234.5, digits).unwrap();
+            let back: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(dir.path().join("panel-tray.json")).unwrap())
+                    .unwrap();
+            assert_eq!(
+                back,
+                serde_json::json!({ "kind": "tray", "t": 1234.5, "display": display })
+            );
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    /// The settings are the file the agent takes (`agent/src/settings.rs`,
+    /// `take_request`): this name, this kind, the time asked and every
+    /// setting, a cleared one as null.
+    #[test]
+    fn a_settings_request_is_the_file_the_agent_takes() {
+        let dir = tempfile::tempdir().unwrap();
+        write_settings_request(
+            dir.path(),
+            1234.5,
+            view::SettingsView {
+                plan_down_mbps: Some(300.0),
+                check_interval_min: Some(360),
+                metered_checks: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let back: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.path().join("panel-settings.json")).unwrap())
+                .unwrap();
+        assert_eq!(
+            back,
+            serde_json::json!({
+                "kind": "settings", "t": 1234.5, "plan_down_mbps": 300.0,
+                "plan_up_mbps": null, "check_interval_min": 360, "metered_checks": true
+            })
+        );
     }
 }
 

@@ -154,6 +154,9 @@ pub(crate) fn record_of(
         changed_ttl: at.as_ref().map(|(ttl, _)| *ttl),
         changed_from: at.map(|(_, from)| from),
         failure,
+        vpn: None,
+        band_mhz: None,
+        once: None,
     })
 }
 

@@ -861,6 +861,9 @@ fn records() -> Vec<String> {
         changed_ttl: None,
         changed_from: None,
         failure: None,
+        vpn: None,
+        band_mhz: None,
+        once: None,
     };
     out.push(serde_json::to_string(&capacity).unwrap());
     let capacity_refused = ModuleRecord {
@@ -1083,6 +1086,87 @@ fn records() -> Vec<String> {
             reason_text: None,
         },
     ));
+    // The peak test (`peak@1`, 2026-12-25, design/modules.md), appended
+    // last: one press, its download on four connections and its upload,
+    // through a tunnel on 5 GHz Wi-Fi; then a press whose download the
+    // per-address quota refused, on no tunnel, and its upload measured.
+    let peak_down = ModuleRecord {
+        kind_tag: "module".into(),
+        kind: "peak".into(),
+        ts: 1757317700,
+        ok: true,
+        target: "cloudflare".into(),
+        network: network(),
+        direction: Some(Direction::Down),
+        streams: Some(4),
+        seconds: Some(10.0),
+        mbps: Some(243.6),
+        bytes: Some(304_500_000),
+        retrans_pct: None,
+        rtt_ms: None,
+        ooo_pct: Some(0.08),
+        dest: None,
+        reached: None,
+        hops: None,
+        changed: None,
+        changed_ttl: None,
+        changed_from: None,
+        failure: None,
+        vpn: Some("wg0@AMS".into()),
+        band_mhz: Some(5180),
+        once: None,
+    };
+    out.push(serde_json::to_string(&peak_down).unwrap());
+    let peak_up = ModuleRecord {
+        ts: 1757317711,
+        direction: Some(Direction::Up),
+        mbps: Some(38.2),
+        bytes: Some(47_750_000),
+        retrans_pct: Some(0.31),
+        rtt_ms: Some(21.4),
+        ooo_pct: None,
+        ..peak_down.clone()
+    };
+    out.push(serde_json::to_string(&peak_up).unwrap());
+    let peak_refused = ModuleRecord {
+        ts: 1757318000,
+        ok: false,
+        seconds: None,
+        mbps: None,
+        bytes: Some(0),
+        ooo_pct: None,
+        failure: Some("down:http-429".into()),
+        vpn: None,
+        ..peak_down
+    };
+    out.push(serde_json::to_string(&peak_refused).unwrap());
+    let peak_up_after = ModuleRecord {
+        ts: 1757318003,
+        vpn: None,
+        ..peak_up
+    };
+    out.push(serde_json::to_string(&peak_up_after).unwrap());
+    // A test request's one-shot (`capacity@3`, 2026-12-25,
+    // design/modules.md), appended last: both parts of the run it started
+    // carry its id, one of them cut off by a guard.
+    let once_down = ModuleRecord {
+        ts: 1757318100,
+        once: Some("7f3a9c2e5b1d4068".into()),
+        ..capacity_down
+    };
+    out.push(serde_json::to_string(&once_down).unwrap());
+    let once_stopped = ModuleRecord {
+        ts: 1757318111,
+        ok: false,
+        streams: Some(4),
+        seconds: None,
+        mbps: None,
+        bytes: Some(1_200_000),
+        ooo_pct: None,
+        failure: Some("down:network-changed".into()),
+        ..once_down.clone()
+    };
+    out.push(serde_json::to_string(&once_stopped).unwrap());
     out
 }
 
@@ -1660,6 +1744,63 @@ fn the_agent_derives_the_pairing_id_the_sink_does() {
         } else {
             assert_eq!(pairing::id(secret), None, "{why}");
         }
+    }
+}
+
+/// A test request's one-shot (`capacity@3`, 2026-12-25,
+/// `design/modules.md`), against the sink's own fixture
+/// (`spec/conformance/capacity-once.json`): what the sink serves each
+/// capacity version while one is open is a configuration this agent takes,
+/// the one-shot only at `@3` and live at the moment it was asked; every
+/// one-shot the sink refuses, this agent refuses too; and the two bounds
+/// are the same numbers on both sides.
+#[test]
+fn the_agent_takes_the_one_shot_as_the_sink_serves_it_and_refuses_what_it_refuses() {
+    use hopsense_core::wire::{
+        CAPACITY_ONCE_AHEAD_MAX_S, CAPACITY_ONCE_ID_MAX, Modules, ProbeConfig,
+    };
+    let fixture: Value = serde_json::from_str(
+        &read_lf(conformance_dir().join("capacity-once.json"))
+            .expect("spec/conformance/capacity-once.json; regenerate it from the sink"),
+    )
+    .expect("capacity-once.json is JSON");
+    assert_eq!(fixture["id_max"], CAPACITY_ONCE_ID_MAX);
+    assert_eq!(fixture["ahead_max_s"], CAPACITY_ONCE_AHEAD_MAX_S);
+    let asked = fixture["asked_at"].as_f64().unwrap();
+    let served = fixture["served"].as_object().unwrap();
+    assert_eq!(served.len(), 3, "capacity@1 to @3");
+    for (version, section) in served {
+        let cfg = ProbeConfig {
+            modules: serde_json::from_value::<Modules>(section.clone())
+                .unwrap_or_else(|e| panic!("{version}: {e}")),
+            ..ProbeConfig::default()
+        };
+        assert_eq!(cfg.validate(), Ok(()), "{version}");
+        let cap = cfg.modules.capacity.as_ref().expect("capacity served");
+        assert_eq!(cap.every_min, 180, "{version}: the stored schedule");
+        match (version.as_str(), &cap.once) {
+            ("capacity@3", Some(once)) => {
+                assert!(wire::once_id_ok(&once.id), "{}", once.id);
+                assert!(once.live(asked), "live when it was asked");
+                assert!(once.live(asked + 1799.0));
+                assert!(!once.live(asked + 1800.0), "not at its until");
+            }
+            ("capacity@3", None) => panic!("capacity@3 served no one-shot"),
+            (_, None) => {}
+            (v, Some(once)) => panic!("{v} served a one-shot: {once:?}"),
+        }
+    }
+    let refused = fixture["refused"].as_array().unwrap();
+    assert!(refused.len() >= 8, "{} cases", refused.len());
+    for case in refused {
+        let name = case["name"].as_str().unwrap();
+        let taken = serde_json::from_value::<Modules>(case["modules"].clone())
+            .map(|modules| ProbeConfig {
+                modules,
+                ..ProbeConfig::default()
+            })
+            .is_ok_and(|cfg| cfg.validate().is_ok());
+        assert!(!taken, "{name}: the agent takes what the sink refuses");
     }
 }
 

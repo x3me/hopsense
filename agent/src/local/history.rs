@@ -2,31 +2,35 @@
 //! history each (spec/local-v1.md), read from `history.db` opened
 //! read-only beside the running agent, which it never blocks or writes
 //! (`mcp::tools::open_history`, `Store::open_read_only`). The folds are
-//! the assistant tools' own (`bucket_figures`, `event_network`), so the
+//! the assistant tools' own (`hours::row`, `event_network`), so the
 //! two front ends cannot give different figures for the same minutes.
 //!
 //! Every document is bounded: a window of at most the seven days the agent
-//! keeps (a day at minute resolution), at most [`MAX_EVENTS`] events and
+//! keeps its minutes (a day at minute resolution, a year by the hour, from
+//! the hours the history keeps), at most [`MAX_EVENTS`] events and
 //! [`MAX_TESTS`] checks, and every string copied out of the history cut to
 //! one line of 300 characters.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use hopsense_core::hours::HourRow;
 use hopsense_core::minute::MinuteRow;
-use hopsense_core::reportfile::LegLatency;
 use hopsense_core::store::{self, Store};
 use serde::Serialize;
 
 use super::V;
 use crate::mcp::clock;
 use crate::mcp::tools::{
-    EVENT_NETWORK_NEAR_S, EVENTS_READ, KEPT_S, bucket_figures, clip, current_network,
-    event_network, open_history, read_error,
+    EVENT_NETWORK_NEAR_S, EVENTS_READ, KEPT_S, clip, current_network, event_network, open_history,
+    read_error,
 };
 
 /// The longest window: what the agent keeps (`history_days`).
 pub const MAX_WINDOW_S: i64 = KEPT_S;
+/// The longest window by the hour: the hours the history keeps
+/// (`hours::KEEP_HOURS_DAYS`), 8,880 rows.
+pub const MAX_HOUR_WINDOW_S: i64 = hopsense_core::hours::KEEP_HOURS_DAYS * 86_400;
 /// The longest window at minute resolution: 1,440 rows.
 pub const MAX_MINUTE_WINDOW_S: i64 = 86_400;
 /// The most events one document lists: the newest, when there are more.
@@ -115,12 +119,21 @@ pub struct Network {
     pub current: bool,
 }
 
-/// Every network the history keeps, by fingerprint.
-fn directory(store: Option<&Store>) -> Result<BTreeMap<String, Network>, String> {
-    let kept = match store {
+/// Every network the history keeps, by fingerprint: those of its
+/// minutes and checks, and with `hours` those only its kept hours name,
+/// by their first and last hour.
+fn directory(store: Option<&Store>, hours: bool) -> Result<BTreeMap<String, Network>, String> {
+    let mut kept = match store {
         Some(s) => s.kept_networks().map_err(read_error)?,
         None => Vec::new(),
     };
+    if let (Some(s), true) = (store, hours) {
+        for h in s.hour_networks().map_err(read_error)? {
+            if !kept.iter().any(|k| k.fingerprint == h.fingerprint) {
+                kept.push(h);
+            }
+        }
+    }
     let current = current_network(store);
     Ok(kept
         .into_iter()
@@ -155,24 +168,8 @@ fn listed(dir: &BTreeMap<String, Network>, used: &BTreeSet<u32>) -> Vec<Network>
 
 /// A leg over a row: the median of the minutes' p50s, the mean of their
 /// p95s, loss in percent, jitter the median of theirs; null when nothing
-/// was measured.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct RowLeg {
-    pub p50_ms: Option<f64>,
-    pub p95_ms: Option<f64>,
-    pub loss_pct: Option<f64>,
-    pub jitter_ms: Option<f64>,
-}
-
-fn row_leg(l: Option<LegLatency>, loss: Option<f64>, jitter: Option<f64>) -> RowLeg {
-    use super::r2;
-    RowLeg {
-        p50_ms: r2(l.and_then(|l| l.p50)),
-        p95_ms: r2(l.and_then(|l| l.p95)),
-        loss_pct: r2(loss),
-        jitter_ms: r2(jitter),
-    }
-}
+/// was measured (`hopsense_core::hours`, the one fold).
+pub use hopsense_core::hours::RowLeg;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Row {
@@ -213,27 +210,45 @@ pub struct Query {
     pub rows: Vec<Row>,
 }
 
-fn row(t: i64, ms: &[&MinuteRow], ids: &BTreeMap<&str, u32>) -> Row {
-    let has_edge = ms.iter().any(|m| m.edge.is_some());
-    let f = bucket_figures(ms, has_edge, ids);
-    let count = |pick: &dyn Fn(&MinuteRow) -> bool| ms.iter().filter(|m| pick(m)).count();
-    let vpn_minutes = count(&|m| m.vpn.is_some());
+/// A document's row from a folded bucket and the network most of its
+/// minutes were on.
+fn doc_row(h: HourRow, network: Option<u32>) -> Row {
     Row {
-        t,
-        minutes: f.minutes,
-        local: row_leg(f.local, f.local_loss_pct, f.local_jitter_ms),
-        wan: row_leg(f.wan, f.wan_loss_pct, None),
-        internet: row_leg(f.internet, f.internet_loss_pct, f.internet_jitter_ms),
-        isp: has_edge.then(|| row_leg(f.isp, None, None)),
-        beyond: has_edge.then(|| row_leg(f.beyond, None, None)),
-        own_down_mbps: f.own_down_mbps,
-        own_up_mbps: f.own_up_mbps,
-        vpn: vpn_minutes * 2 > ms.len(),
-        vpn_minutes,
-        captive_minutes: count(&|m| m.captive),
-        outage_minutes: count(&|m| m.outage.is_some()),
-        network: f.network,
+        t: h.t,
+        minutes: h.minutes,
+        vpn: h.vpn(),
+        local: h.local,
+        wan: h.wan,
+        internet: h.internet,
+        isp: h.isp,
+        beyond: h.beyond,
+        own_down_mbps: h.own_down_mbps,
+        own_up_mbps: h.own_up_mbps,
+        vpn_minutes: h.vpn_minutes,
+        captive_minutes: h.captive_minutes,
+        outage_minutes: h.outage_minutes,
+        network,
     }
+}
+
+fn row(t: i64, ms: &[&MinuteRow], ids: &BTreeMap<&str, u32>) -> Row {
+    // Most of its minutes; a tie goes to the smaller number, as
+    // `bucket_figures` votes.
+    let mut votes: BTreeMap<u32, usize> = BTreeMap::new();
+    for m in ms {
+        if let Some(id) = m
+            .network
+            .as_ref()
+            .and_then(|n| ids.get(n.fingerprint.as_str()))
+        {
+            *votes.entry(*id).or_default() += 1;
+        }
+    }
+    let network = votes
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(id, _)| id);
+    doc_row(hopsense_core::hours::row(t, ms), network)
 }
 
 /// The minute rows of the last `window_s` seconds, one row a minute or an
@@ -241,7 +256,7 @@ fn row(t: i64, ms: &[&MinuteRow], ids: &BTreeMap<&str, u32>) -> Row {
 pub fn query(ctx: &Ctx<'_>, window_s: i64, resolution: Resolution) -> Result<Query, Fail> {
     let max = match resolution {
         Resolution::Minute => MAX_MINUTE_WINDOW_S,
-        Resolution::Hour => MAX_WINDOW_S,
+        Resolution::Hour => MAX_HOUR_WINDOW_S,
     };
     if !(60..=max).contains(&window_s) {
         return Err(bad(match resolution {
@@ -254,25 +269,44 @@ pub fn query(ctx: &Ctx<'_>, window_s: i64, resolution: Resolution) -> Result<Que
     }
     let (from, to) = (ctx.now - window_s, ctx.now);
     let store = open_history(ctx.state_dir).map_err(unread)?;
-    let minutes = match &store {
-        Some(s) => s
-            .minutes_between(from, to)
-            .map_err(|e| unread(read_error(e)))?,
-        None => Vec::new(),
-    };
-    let dir = directory(store.as_ref()).map_err(unread)?;
-    let ids: BTreeMap<&str, u32> = dir.iter().map(|(fp, n)| (fp.as_str(), n.n)).collect();
     let len = resolution.bucket_s();
+    // By the hour, every hour the history kept that lies whole inside the
+    // window is its kept row, the fold of the same minutes; only the
+    // minutes outside them are read (a part hour at the window's start,
+    // the hour still going).
+    let kept = match (&store, resolution) {
+        (Some(s), Resolution::Hour) => s
+            .hours_between(from, to - len + 1)
+            .map_err(|e| unread(read_error(e)))?,
+        _ => Vec::new(),
+    };
+    let spans: Vec<(i64, i64)> = match (kept.first(), kept.last()) {
+        (Some(first), Some(last)) => vec![(from, first.row.t), (last.row.t + len, to)],
+        _ => vec![(from, to)],
+    };
+    let mut minutes = Vec::new();
+    if let Some(s) = &store {
+        for (a, b) in spans.into_iter().filter(|(a, b)| a < b) {
+            minutes.extend(s.minutes_between(a, b).map_err(|e| unread(read_error(e)))?);
+        }
+    }
+    let dir = directory(store.as_ref(), !kept.is_empty()).map_err(unread)?;
+    let ids: BTreeMap<&str, u32> = dir.iter().map(|(fp, n)| (fp.as_str(), n.n)).collect();
     let tz = i64::from(ctx.tz_offset_s);
     let mut buckets: BTreeMap<i64, Vec<&MinuteRow>> = BTreeMap::new();
     for m in &minutes {
         let start = m.ts - (m.ts + tz).rem_euclid(len);
         buckets.entry(start).or_default().push(m);
     }
-    let rows: Vec<Row> = buckets
+    let mut rows: Vec<Row> = buckets
         .iter()
         .map(|(start, ms)| row(*start, ms, &ids))
         .collect();
+    rows.extend(kept.into_iter().map(|h| {
+        let n = h.network.as_deref().and_then(|fp| ids.get(fp).copied());
+        doc_row(h.row, n.or(h.number))
+    }));
+    rows.sort_by_key(|r| r.t);
     let used: BTreeSet<u32> = rows.iter().filter_map(|r| r.network).collect();
     Ok(Query {
         v: V,
@@ -312,8 +346,20 @@ pub struct Event {
     /// `roam` or `disassociate` the `kicks` module explained; null
     /// otherwise (2026-12-25).
     pub cause: Option<hopsense_core::kicks::Cause>,
+    /// The person's names for the access points a Wi-Fi event was about
+    /// (`access-points.csv`, design/wifi-names.md): `from` the one left, `to`
+    /// the one joined, each `null` without a name; `null` when neither has
+    /// one. Never an address.
+    pub ap: Option<EventAps>,
     /// The network it happened on (`networks`), when a minute says.
     pub network: Option<u32>,
+}
+
+/// [`Event::ap`].
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EventAps {
+    pub from: Option<String>,
+    pub to: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -355,7 +401,7 @@ pub fn events(ctx: &Ctx<'_>, window_s: i64) -> Result<Events, Fail> {
             .map_err(|e| unread(read_error(e)))?,
         _ => Vec::new(),
     };
-    let dir = directory(store.as_ref()).map_err(unread)?;
+    let dir = directory(store.as_ref(), false).map_err(unread)?;
     let events: Vec<Event> = kept
         .iter()
         .map(|e: &store::Event| {
@@ -371,6 +417,10 @@ pub fn events(ctx: &Ctx<'_>, window_s: i64) -> Result<Events, Fail> {
                 leg: clip(&e.leg),
                 detail: clip(&e.detail),
                 cause: e.cause.clone(),
+                ap: e.ap.as_ref().map(|a| EventAps {
+                    from: a.from.as_deref().map(clip),
+                    to: a.to.as_deref().map(clip),
+                }),
                 network: event_network(e, &minutes)
                     .and_then(|m| dir.get(&m.fingerprint))
                     .map(|n| n.n),
@@ -393,7 +443,8 @@ pub fn events(ctx: &Ctx<'_>, window_s: i64) -> Result<Events, Fail> {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Test {
     pub ts: i64,
-    /// `content`: the speed check.
+    /// `content`: the speed check; `peak`: a peak test someone pressed
+    /// for (its download and upload, never Speed's).
     pub kind: String,
     pub engine: String,
     pub ok: bool,
@@ -439,11 +490,37 @@ pub fn tests(ctx: &Ctx<'_>, limit: usize) -> Result<Tests, Fail> {
             .map_err(|e| unread(read_error(e)))?,
         None => Vec::new(),
     };
-    let dir = directory(store.as_ref()).map_err(unread)?;
-    let tests: Vec<Test> = read
+    // The peak tests a person pressed for (kind `peak`, design/modules.md),
+    // two stored parts a press, beside the speed checks by time.
+    let peak_parts = match &store {
+        Some(s) => s
+            .modules_between("peak", ctx.now - MAX_WINDOW_S, ctx.now + 1)
+            .map_err(|e| unread(read_error(e)))?,
+        None => Vec::new(),
+    };
+    let dir = directory(store.as_ref(), false).map_err(unread)?;
+    let peaks: Vec<Test> = hopsense_core::peak::presses(&peak_parts)
         .iter()
-        .rev()
-        .take(limit)
+        .map(|p| Test {
+            ts: p.ts(),
+            kind: "peak".into(),
+            engine: "cloudflare".into(),
+            ok: p.ok(),
+            down_mbps: figure(p.down_mbps()),
+            up_mbps: figure(p.up_mbps()),
+            ping_idle_ms: None,
+            ping_loaded_ms: None,
+            jitter_ms: None,
+            bytes: Some(p.bytes()),
+            failure: p.failure().map(clip),
+            asked: true,
+            vpn: p.vpn().map(clip),
+            band_mhz: p.band_mhz(),
+            network: dir.get(p.network()).map(|n| n.n),
+        })
+        .collect();
+    let mut tests: Vec<Test> = read
+        .iter()
         .map(|t| Test {
             ts: t.ts,
             kind: clip(&t.kind),
@@ -461,7 +538,11 @@ pub fn tests(ctx: &Ctx<'_>, limit: usize) -> Result<Tests, Fail> {
             band_mhz: t.band_mhz,
             network: dir.get(&t.network.fingerprint).map(|n| n.n),
         })
+        .chain(peaks)
         .collect();
+    // Newest first; a check and a press of one second in the order kept.
+    tests.sort_by_key(|t| std::cmp::Reverse(t.ts));
+    tests.truncate(limit);
     let used: BTreeSet<u32> = tests.iter().filter_map(|t| t.network).collect();
     Ok(Tests {
         v: V,

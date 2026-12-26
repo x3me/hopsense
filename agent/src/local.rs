@@ -212,6 +212,39 @@ pub struct Lag {
     /// Loaded over idle round trip, a ratio.
     pub inflation: Option<f64>,
     pub pressure: Pressure,
+    /// Latency while idle and while this computer carried traffic, over
+    /// the load window (2026-12-25).
+    pub load: Load,
+}
+
+/// Latency under load: the seated instruments' probes over the load
+/// window, split by whether this computer carried traffic as each landed.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Load {
+    /// The window, seconds (300); null from an agent before 2026-12-25.
+    pub window_s: Option<f64>,
+    pub idle_samples: i64,
+    pub loaded_samples: i64,
+    /// The median round trip of each half, ms, and the loaded half's p95;
+    /// null below ten samples in that half.
+    pub idle_p50_ms: Option<f64>,
+    pub loaded_p50_ms: Option<f64>,
+    pub loaded_p95_ms: Option<f64>,
+    /// What load added to the median, ms: `loaded_p50_ms - idle_p50_ms`,
+    /// none below zero; null without both, or when the loaded median is
+    /// under 95 % of the idle one (a result wrong in direction).
+    pub added_ms: Option<f64>,
+    /// How long the round trip took to come back after the load stopped,
+    /// ms: an upper bound when `drain_settled`, else the lower bound of a
+    /// recovery still under way.
+    pub drain_ms: Option<f64>,
+    pub drain_settled: Option<bool>,
+}
+
+/// What load added to the median, by the rule [`Load::added_ms`] says.
+fn added_ms(idle: Option<f64>, loaded: Option<f64>) -> Option<f64> {
+    let (i, l) = (finite(idle)?, finite(loaded)?);
+    (i > 0.0 && l >= i * 0.95).then(|| round_half_even((l - i).max(0.0), 2))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -299,6 +332,58 @@ pub struct Link {
     pub rx_rate_mbps: Option<i64>,
     pub standard: Option<String>,
     pub retry_pct: Option<f64>,
+    /// The Wi-Fi network's name, where the platform gives it without a
+    /// permission, and the person's name for the access point
+    /// (`access-points.csv`); each cleaned, `null` when not known
+    /// (design/wifi-names.md).
+    pub ssid: Option<String>,
+    pub ap_name: Option<String>,
+    /// The Wi-Fi station's counters since association (2026-12-25); null
+    /// off Wi-Fi and where the platform gives none (only Linux does).
+    pub station: Option<Station>,
+}
+
+/// The Wi-Fi station's frame counters, cumulative from the association
+/// on, as the kernel keeps them and the agent read them once a minute.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Station {
+    /// When they were read.
+    pub read_ts: Option<f64>,
+    /// Frames sent, sends retried, frames never acknowledged, and beacons
+    /// lost.
+    pub tx_packets: Option<i64>,
+    pub tx_retries: Option<i64>,
+    pub tx_failed: Option<i64>,
+    pub beacon_loss: Option<i64>,
+}
+
+/// The address the internet sees for this computer.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Public {
+    pub address: Option<String>,
+    /// `ipv4` or `ipv6`.
+    pub family: Option<String>,
+    /// Two letters, the country the answering service placed it in.
+    pub country: Option<String>,
+}
+
+/// The person's own settings, and what they make of the schedule.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Settings {
+    /// The plan's download and upload as the person typed them, Mbit/s;
+    /// shown beside the speed, never scored.
+    pub plan_down_mbps: Option<f64>,
+    pub plan_up_mbps: Option<f64>,
+    /// The person's interval for the speed check, minutes; null keeps the
+    /// service's schedule.
+    pub check_interval_min: Option<i64>,
+    /// The minutes between scheduled checks now: the longer of the
+    /// service's and the person's.
+    pub check_every_min: Option<i64>,
+    /// The check runs on a phone's hotspot and a metered link too.
+    pub metered_checks: bool,
+    /// The most one check moves on this install, both ways, bytes.
+    pub check_max_bytes: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -382,6 +467,192 @@ pub struct Update {
     pub updated: Option<String>,
 }
 
+/// What the measurement modules publish, each `null` while it is off.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Modules {
+    pub peak: Option<Peak>,
+    /// The programs using the network (`design/apps.md`), Linux only.
+    pub apps: Option<Apps>,
+    /// The round trip this computer's own connections see, Linux only.
+    pub sockets: Option<Sockets>,
+}
+
+/// `apps`: the busiest programs and the remainder no program accounts for.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Apps {
+    /// When the system's table was last read; null before the first.
+    pub t: Option<f64>,
+    /// The seconds the rates are over; null on a first reading.
+    pub interval_s: Option<f64>,
+    /// When the totals began.
+    pub since: Option<f64>,
+    pub top: Vec<AppRow>,
+    pub other: Option<AppRates>,
+    pub truncated: bool,
+}
+
+/// One program, or every other user's program as one row.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct AppRow {
+    pub name: Option<String>,
+    pub other_user: bool,
+    pub down_bytes_per_s: Option<f64>,
+    pub up_bytes_per_s: Option<f64>,
+    pub conns: Option<i64>,
+    pub down_total_bytes: Option<i64>,
+    pub up_total_bytes: Option<i64>,
+    pub rtt_ms: Option<f64>,
+    pub queue_ms: Option<f64>,
+    /// `[t, down_bytes_per_s, up_bytes_per_s]`, oldest first.
+    pub hist: Vec<[f64; 3]>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct AppRates {
+    pub down_bytes_per_s: Option<f64>,
+    pub up_bytes_per_s: Option<f64>,
+}
+
+/// `sockets`: medians over this computer's qualifying connections.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Sockets {
+    pub t: Option<f64>,
+    pub sockets: Option<i64>,
+    pub rejected: Option<i64>,
+    pub rtt_p50_ms: Option<f64>,
+    pub rtt_p95_ms: Option<f64>,
+    pub floor_p50_ms: Option<f64>,
+    pub queue_p50_ms: Option<f64>,
+    pub queue_p95_ms: Option<f64>,
+    pub resent_sockets: Option<i64>,
+}
+
+fn apps_of(l: &Value) -> Option<Apps> {
+    let a = at(l, &["modules", "apps"]).filter(|v| v.is_object())?;
+    let row = |r: &Value| AppRow {
+        name: text(r, &["name"]),
+        other_user: flag(r, &["other_user"]),
+        down_bytes_per_s: num(r, &["down_bytes_per_s"]),
+        up_bytes_per_s: num(r, &["up_bytes_per_s"]),
+        conns: int(r, &["conns"]),
+        down_total_bytes: int(r, &["down_total_bytes"]),
+        up_total_bytes: int(r, &["up_total_bytes"]),
+        rtt_ms: num(r, &["rtt_ms"]),
+        queue_ms: num(r, &["queue_ms"]),
+        hist: r
+            .get("hist")
+            .and_then(Value::as_array)
+            .map(|h| {
+                h.iter()
+                    .filter_map(|p| {
+                        let p = p.as_array()?;
+                        let n = |i: usize| p.get(i)?.as_f64().filter(|x| x.is_finite());
+                        Some([n(0)?, n(1)?, n(2)?])
+                    })
+                    .take(hopsense_core::sockets::HIST_MAX)
+                    .collect()
+            })
+            .unwrap_or_default(),
+    };
+    Some(Apps {
+        t: num(a, &["t"]),
+        interval_s: num(a, &["interval_s"]),
+        since: num(a, &["since"]),
+        top: a
+            .get("top")
+            .and_then(Value::as_array)
+            .map(|t| {
+                t.iter()
+                    .filter(|r| r.is_object())
+                    .take(hopsense_core::sockets::TOP)
+                    .map(row)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        other: at(a, &["other"])
+            .filter(|v| v.is_object())
+            .map(|o| AppRates {
+                down_bytes_per_s: num(o, &["down_bytes_per_s"]),
+                up_bytes_per_s: num(o, &["up_bytes_per_s"]),
+            }),
+        truncated: flag(a, &["truncated"]),
+    })
+}
+
+fn sockets_of(l: &Value) -> Option<Sockets> {
+    let s = at(l, &["modules", "sockets"]).filter(|v| v.is_object())?;
+    Some(Sockets {
+        t: num(s, &["t"]),
+        sockets: int(s, &["sockets"]),
+        rejected: int(s, &["rejected"]),
+        rtt_p50_ms: num(s, &["rtt_p50_ms"]),
+        rtt_p95_ms: num(s, &["rtt_p95_ms"]),
+        floor_p50_ms: num(s, &["floor_p50_ms"]),
+        queue_p50_ms: num(s, &["queue_p50_ms"]),
+        queue_p95_ms: num(s, &["queue_p95_ms"]),
+        resent_sockets: int(s, &["resent_sockets"]),
+    })
+}
+
+/// The peak test (`design/modules.md`), while it is on: available, and
+/// what became of the last press.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Peak {
+    pub running: bool,
+    /// `download` or `upload` while running.
+    pub phase: Option<String>,
+    /// When the press now waiting or running was made, and what it waits
+    /// for (`starting`, `outage`, `sign-in`, `paused`, `check`,
+    /// `no-network`).
+    pub asked: Option<i64>,
+    pub waiting_for: Option<String>,
+    /// The newest press kept, on any network.
+    pub last_ts: Option<i64>,
+    pub last_down_mbps: Option<f64>,
+    pub last_up_mbps: Option<f64>,
+    pub last_failure: Option<String>,
+    pub outcome: Option<PeakOutcome>,
+}
+
+/// What became of the last press, for ten minutes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct PeakOutcome {
+    /// The request's id, which `peak-request.json` carried.
+    pub id: Option<String>,
+    pub asked: Option<i64>,
+    pub at: Option<i64>,
+    /// `ok`, `failed`, `stopped`, `metered`, `off`, `cap`, `expired`,
+    /// `busy`; open.
+    pub result: Option<String>,
+    /// `hourly` or `daily` with `cap`, else null.
+    pub cap: Option<String>,
+    pub message: Option<String>,
+}
+
+fn peak_of(l: &Value) -> Option<Peak> {
+    let p = at(l, &["modules", "peak"]).filter(|v| v.is_object())?;
+    Some(Peak {
+        running: flag(p, &["running"]),
+        phase: text(p, &["phase"]),
+        asked: int(p, &["asked"]),
+        waiting_for: text(p, &["waiting_for"]),
+        last_ts: int(p, &["last_ts"]),
+        last_down_mbps: num(p, &["last_down_mbps"]),
+        last_up_mbps: num(p, &["last_up_mbps"]),
+        last_failure: text(p, &["last_failure"]),
+        outcome: at(p, &["outcome"])
+            .filter(|v| v.is_object())
+            .map(|o| PeakOutcome {
+                id: text(o, &["id"]),
+                asked: int(o, &["asked"]),
+                at: int(o, &["at"]),
+                result: text(o, &["result"]),
+                cap: text(o, &["cap"]),
+                message: text(o, &["message"]),
+            }),
+    })
+}
+
 /// `stream`'s `live` document: the reading the tray and the details window
 /// show now.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -430,6 +701,12 @@ pub struct Live {
     pub since: Since,
     pub lookups_cause: Option<LookupsCause>,
     pub update: Update,
+    pub modules: Modules,
+    /// The address the internet sees for this computer on this network,
+    /// once a check has asked (2026-12-25); null before.
+    pub public: Option<Public>,
+    /// The person's own settings (2026-12-25).
+    pub settings: Settings,
 }
 
 /// The agent's reading is recent enough to be the present.
@@ -540,6 +817,20 @@ pub fn live(found: &Found, now: f64) -> Live {
                 queue_ms: num(l, &["pressure", "queue_ms"]),
                 source: text(l, &["pressure", "source"]),
             },
+            load: Load {
+                window_s: num(l, &["load", "window_s"]),
+                idle_samples: int(l, &["load", "idle_samples"]).unwrap_or(0),
+                loaded_samples: int(l, &["load", "loaded_samples"]).unwrap_or(0),
+                idle_p50_ms: r2(num(l, &["load", "idle_p50"])),
+                loaded_p50_ms: r2(num(l, &["load", "loaded_p50"])),
+                loaded_p95_ms: r2(num(l, &["load", "loaded_p95"])),
+                added_ms: added_ms(
+                    num(l, &["load", "idle_p50"]),
+                    num(l, &["load", "loaded_p50"]),
+                ),
+                drain_ms: r2(num(l, &["load", "drain_ms"])),
+                drain_settled: at(l, &["load", "drain_settled"]).and_then(Value::as_bool),
+            },
         },
         instruments: list(l, "instruments", instrument),
         observed: l
@@ -595,6 +886,18 @@ pub fn live(found: &Found, now: f64) -> Live {
             rx_rate_mbps: int(l, &["link", "rx_rate_mbps"]),
             standard: text(l, &["link", "phy"]),
             retry_pct: r2(num(l, &["link", "retry_pct"])),
+            ssid: text(l, &["link_names", "ssid"]),
+            ap_name: text(l, &["link_names", "ap_name"]),
+            station: l
+                .get("station")
+                .filter(|v| v.is_object())
+                .map(|st| Station {
+                    read_ts: num(st, &["read_ts"]),
+                    tx_packets: int(st, &["tx_packets"]),
+                    tx_retries: int(st, &["tx_retries"]),
+                    tx_failed: int(st, &["tx_failed"]),
+                    beacon_loss: int(st, &["beacon_loss"]),
+                }),
         },
         rates: Rates {
             down_bytes_per_s: r2(pair(l, "rates", 0)),
@@ -651,7 +954,64 @@ pub fn live(found: &Found, now: f64) -> Live {
             checked_ts: int(l, &["update", "checked_ts"]),
             updated: text(l, &["tray", "updated"]),
         },
+        modules: Modules {
+            peak: peak_of(l),
+            apps: apps_of(l),
+            sockets: sockets_of(l),
+        },
+        public: l.get("public").filter(|v| v.is_object()).map(|p| Public {
+            address: text(p, &["ip"]),
+            family: match text(p, &["family"]).as_deref() {
+                Some("v4") => Some("ipv4".into()),
+                Some("v6") => Some("ipv6".into()),
+                _ => None,
+            },
+            country: text(p, &["country"]),
+        }),
+        settings: Settings {
+            plan_down_mbps: num(l, &["settings", "plan_down_mbps"]),
+            plan_up_mbps: num(l, &["settings", "plan_up_mbps"]),
+            check_interval_min: int(l, &["settings", "check_interval_min"]),
+            check_every_min: int(l, &["settings", "check_every_min"]),
+            metered_checks: flag(l, &["settings", "metered_checks"]),
+            check_max_bytes: int(l, &["settings", "check_max_bytes"]),
+        },
         agent_version,
+    }
+}
+
+// ------------------------------------------------------------ apps
+
+/// `stream`'s `apps` document (2026-12-25, `design/apps.md`): the programs
+/// using the network and the timing their connections see, as `live`'s
+/// `modules` has them, for a reader that shows them. Streaming it is what
+/// has the agent read the system's table every 3 s (`reader-apps`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct AppsStream {
+    pub v: u32,
+    pub t: Option<f64>,
+    pub running: bool,
+    pub absent: Option<&'static str>,
+    pub apps: Option<Apps>,
+    pub sockets: Option<Sockets>,
+}
+
+pub fn apps_stream(found: &Found, now: f64) -> AppsStream {
+    let Found::Read(l) = found else {
+        return AppsStream {
+            v: V,
+            absent: found.absent(),
+            ..AppsStream::default()
+        };
+    };
+    let t = num(l, &["t"]);
+    AppsStream {
+        v: V,
+        t,
+        running: running(t, now),
+        absent: None,
+        apps: apps_of(l),
+        sockets: sockets_of(l),
     }
 }
 
@@ -678,6 +1038,10 @@ pub struct Point {
     pub signal_dbm: Option<i64>,
     /// A tunnel carried the internet side for some of the bucket.
     pub vpn: bool,
+    /// This computer's traffic in the bucket, bytes a second (2026-12-25);
+    /// null across a seam or with no counters.
+    pub down_bytes_per_s: Option<f64>,
+    pub up_bytes_per_s: Option<f64>,
 }
 
 /// `stream`'s `recent` document: the last half hour in five-second points.
@@ -720,6 +1084,8 @@ pub fn recent(found: &Found) -> Recent {
             internet_loss_pct: pct(num(p, &["total_loss"])),
             signal_dbm: int(p, &["sig"]),
             vpn: flag(p, &["vpn"]),
+            down_bytes_per_s: num(p, &["rx"]),
+            up_bytes_per_s: num(p, &["tx"]),
         }),
     }
 }

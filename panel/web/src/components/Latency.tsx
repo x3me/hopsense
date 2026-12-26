@@ -4,8 +4,9 @@
 // five columns that changed once a minute, a chart that looked asleep while
 // the agent probed twice a second. This is Nexthop's picture instead: the
 // leg past the router as a line over the router's own band, five-second
-// points on the short ranges (the agent's `recent.json`) and a point per
-// recorded minute on the long ones, packet loss as ticks on the floor.
+// points on the short ranges (the agent's `recent.json`), a point per
+// recorded minute on the hour and the day and per hour on the week,
+// packet loss as ticks on the floor.
 //
 // The rules the columns kept still hold. A stretch with nothing measured is
 // a break in the line, never a line drawn through it and never a zero. A
@@ -24,6 +25,12 @@ export const CHART_H = 84
 export const CHART_MIN_H = 44
 const TOP = 3
 const FLOOR_MS = 10 // the smallest full-height scale, so a quiet line stays low
+/**
+ * The least loss an hour's bar is ticked for: the Wi-Fi leg's amber, 0.5 %
+ * (design/wifi-loss.md). A minute is ticked for any loss; nearly every hour
+ * loses a probe somewhere, and a tick on every bar says nothing.
+ */
+const HOUR_TICK_LOSS = 0.005
 
 type Props = {
   points: ChartPoint[]
@@ -80,6 +87,8 @@ export function LatencyChart({ points, from, to, live, label, legend, now, tzOff
     setHover(best >= 0 && bestD <= bucketSeconds * 1.5 ? best : null)
   }
   const shown = hover !== null ? points[hover] : undefined
+  const hourly = bucketSeconds >= 3600
+  const ticked = (loss: number | null) => loss !== null && loss > (hourly ? HOUR_TICK_LOSS - 1e-9 : 0)
 
   return (
     <div className="chart">
@@ -146,7 +155,7 @@ export function LatencyChart({ points, from, to, live, label, legend, now, tzOff
             )
           })}
           {points.map((p, i) =>
-            p.total !== null && p.loss !== null && p.loss > 0 ? (
+            p.total !== null && ticked(p.loss) ? (
               <rect key={`x${i}`} x={x(p.t) - 1} y={BASE - 8} width={2} height={8} fill="var(--sig-bad)" data-chart-loss />
             ) : null,
           )}
@@ -158,7 +167,7 @@ export function LatencyChart({ points, from, to, live, label, legend, now, tzOff
             role="status"
             data-chart-readout
           >
-            {readout(shown, live, tzOffsetS)}
+            {readout(shown, live, tzOffsetS, hourly)}
           </div>
         ) : null}
       </div>
@@ -166,7 +175,7 @@ export function LatencyChart({ points, from, to, live, label, legend, now, tzOff
           under every chart (2026-09-24, "still a ton of text"). */}
       <div
         className="legend"
-        title={`${live ? 'A point every 5 seconds.' : 'A point per recorded minute.'} A gap is no measurement, or on the past-router line a moment the router answered more slowly than the internet behind it.`}
+        title={`${live ? 'A point every 5 seconds.' : hourly ? 'A point per hour, the median of its minutes.' : 'A point per recorded minute.'} A gap is no measurement, or on the past-router line a moment the router answered more slowly than the internet behind it.`}
       >
         <span><i style={{ background: 'var(--bar-local, var(--ink-4))' }} />{legend[0] ?? 'local'}</span>
         {legend[1] ? <span><i style={{ background: 'var(--sig-beyond)' }} />{legend[1]}</span> : null}
@@ -193,10 +202,11 @@ function legBar(p: ChartPoint): { local: number; past: number; tunnel: boolean }
   return { local, past: p.wan ?? 0, tunnel: !!p.vpn }
 }
 
-function readout(p: ChartPoint, live: boolean, tzOffsetS: number): string {
+function readout(p: ChartPoint, live: boolean, tzOffsetS: number, hourly = false): string {
   const d = new Date((p.t + tzOffsetS) * 1000)
   const two = (n: number) => String(n).padStart(2, '0')
-  const at = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}${live ? `:${two(d.getUTCSeconds())}` : ''}`
+  const day = hourly ? `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} ${d.getUTCDate()} ` : ''
+  const at = `${day}${two(d.getUTCHours())}:${two(d.getUTCMinutes())}${live ? `:${two(d.getUTCSeconds())}` : ''}`
   if (p.total === null && p.local === null) return p.loss !== null && p.loss > 0 ? `${at} · nothing answered` : `${at} · no measurement`
   const parts = [at]
   if (p.total !== null && p.wan === null && p.local !== null) {

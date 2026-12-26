@@ -93,10 +93,14 @@ struct LiveKey {
     lookups_cause: Option<hopsense_core::probe::dns_check::Finding>,
     paused: bool,
     notices: crate::notices::NoticeSettings,
+    tray_display: Option<crate::tray::display::TrayDisplay>,
     running: bool,
     asked: Option<f64>,
     waiting_for: Option<String>,
     outcome: Option<crate::live::CheckOutcome>,
+    /// The peak test: a press taken, waiting, running, its phase or its
+    /// outcome, which `hopsense-agent peak` and the panel wait on.
+    peak: Option<hopsense_core::peak::Live>,
 }
 
 impl LiveKey {
@@ -106,10 +110,12 @@ impl LiveKey {
             lookups_cause: snapshot.lookups_cause.clone(),
             paused: live.paused,
             notices: live.notices,
+            tray_display: live.tray_display,
             running: live.content.running,
             asked: live.content.asked,
             waiting_for: live.content.waiting_for.clone(),
             outcome: live.content.outcome.clone(),
+            peak: live.modules.peak.clone(),
         }
     }
 }
@@ -121,6 +127,7 @@ enum Mark {
     Panel = 0,
     ReaderLive = 1,
     ReaderRecent = 2,
+    ReaderApps = 3,
 }
 
 /// The longest a cached store read (`StoreReads`) stands without a write
@@ -264,6 +271,10 @@ pub const QUEUE_CAP_LINES_UNENROLLED: i64 = 3 * 1440 + 2000;
 
 /// The reference's floor on the content-check cadence, minutes.
 pub const CONTENT_INTERVAL_MIN_FLOOR: u64 = 15;
+/// How often the loop asks whether another process wrote the person's
+/// settings (`crate::settings`): one `PRAGMA data_version`, a few
+/// microseconds.
+pub const SETTINGS_LOOK_EVERY_S: f64 = 2.0;
 /// One retry after a failed check, seconds (reference `CONTENT_RETRY_S`).
 pub const CONTENT_RETRY_S: f64 = 300.0;
 /// A prompt check this long after a network change (reference: 90 s settle).
@@ -358,14 +369,14 @@ pub(crate) fn probe_config_agent_key(server_mode: bool) -> String {
 /// The modules an upload advertises: every version this install could run
 /// if asked (`hopsense_core::modules`, design/modules.md), whatever the
 /// person chose, which `modules_said` tells. On a person's computer that is
-/// the modules a person could consent to; none of those is built yet, and
-/// `capacity` and `trace` run on a server only, so an install that is not
-/// a server still advertises none and is served none.
+/// the modules a person could consent to; `capacity` and `trace` run on a
+/// server only. A module that never uploads (`apps`, `sockets`) has no
+/// section to be served, so it is not named (`Manifest::advertised`).
 fn advertised_modules(server_mode: bool) -> Option<Vec<String>> {
     let here = hopsense_core::modules::Here::this(server_mode);
     let all: Vec<String> = hopsense_core::modules::MANIFESTS
         .iter()
-        .filter(|m| m.availability(here).is_ok())
+        .filter(|m| m.advertised() && m.availability(here).is_ok())
         .flat_map(|m| m.versions.iter().map(|v| v.to_string()))
         .collect();
     (!all.is_empty()).then_some(all)
@@ -647,6 +658,9 @@ pub struct Daemon {
     counter_samples: Vec<(f64, Counters)>,
     /// The whole minute's counters, closed at each flush (`core::traffic`).
     traffic: hopsense_core::traffic::TrafficAccumulator,
+    /// The same readings at each five-second point, for `recent.json`'s
+    /// traffic (`core::traffic::BucketTraffic`).
+    recent_traffic: hopsense_core::traffic::BucketTraffic,
     pub(crate) rates: (Option<f64>, Option<f64>),
     pub(crate) packet_rates: (Option<f64>, Option<f64>),
     /// This computer's own traffic for the person (`crate::own_traffic`):
@@ -707,6 +721,13 @@ pub struct Daemon {
     last_outage_notice: f64,
     /// The person's notification switches (`crate::notices`), as saved.
     notice_settings: crate::notices::NoticeSettings,
+    /// Digits or the gauge on a Linux bar (`crate::tray::display`).
+    tray_display: crate::tray::display::TrayDisplay,
+    /// The person's own settings (`crate::settings`), as saved, and the
+    /// store's `data_version` and the time they were last looked at, so a
+    /// `settings set` from a terminal is seen within a few seconds.
+    settings: crate::settings::LocalSettings,
+    settings_seen: (f64, Option<i64>),
     /// The Wi-Fi, internet and websites alerts' memory.
     quality: crate::notices::QualityWatch,
     /// This computer's blocks that were said on the desktop
@@ -787,6 +808,10 @@ pub struct Daemon {
     pub(crate) removed: Option<hopsense_core::leave::Removal>,
 
     pub(crate) link_watch: LinkWatch,
+    /// The person's names for access points, beside `config.toml`
+    /// (design/wifi-names.md): looked at every ten seconds at most while on
+    /// Wi-Fi, read again only when it changed.
+    ap_inventory: hopsense_core::wifinames::ApInventory,
     /// The Wi-Fi signal as the link watch read it, `(t, dBm)`, for the last
     /// half hour: each `recent.json` point carries its bucket's last one
     /// (`recent::attach_signal`).
@@ -853,9 +878,9 @@ pub struct Daemon {
     gateway_mac_tick: Option<(Option<std::net::IpAddr>, String, Option<String>)>,
     /// The publication's repeated store reads (`StoreReads`).
     reads: std::cell::RefCell<StoreReads>,
-    /// When `panel-open`, `reader-live` and `reader-recent` were last
-    /// looked at, and whether each was fresh then (`marked`).
-    panel_checked: [(f64, bool); 3],
+    /// When `panel-open`, `reader-live`, `reader-recent` and `reader-apps`
+    /// were last looked at, and whether each was fresh then (`marked`).
+    panel_checked: [(f64, bool); 4],
     /// What counts as "carrying traffic" on this line right now, in bytes
     /// per second: `load::busy_floor_bps` of the capacity the content
     /// checks have measured on this network.
@@ -870,6 +895,8 @@ pub struct Daemon {
     /// The last minute's Wi-Fi station counters, for the next minute's
     /// retry window.
     last_station: Option<hopsense_core::wifi::StationInfo>,
+    /// When `last_station` was read, for `live.json`'s `station`.
+    last_station_at: f64,
     /// The last flushed minute's internet leg and when it was flushed: what
     /// the sink scores that minute's lag from, so the agent's index is built
     /// from it too, and what the panel shows that lag's make-up from.
@@ -1608,6 +1635,9 @@ impl Daemon {
         let probe_config_confirmed_for = store.meta_get(META_PROBE_CONFIG_AGENT).ok().flatten();
         let auto_update_state = crate::autoupdate::State::load(&store);
         let notice_settings = crate::notices::NoticeSettings::load(&store);
+        let tray_display = crate::tray::display::TrayDisplay::load(&store);
+        let settings = crate::settings::LocalSettings::load(&store);
+        let settings_seen = (f64::NEG_INFINITY, store.data_version().ok());
         let blocks = crate::blocked_notice::BlockWatch::load(&store);
         let removed = load_removal(&store, identity.enrolled());
         let same_network = store
@@ -1628,12 +1658,13 @@ impl Daemon {
             gateway_mac_seen: None,
             gateway_mac_tick: None,
             reads: Default::default(),
-            panel_checked: [(f64::NEG_INFINITY, false); 3],
+            panel_checked: [(f64::NEG_INFINITY, false); 4],
             // Until a content check has run there is no capacity to scale
             // by, and the fixed floor is the honest fallback.
             busy_floor_bps: load::BUSY_FLOOR_BPS,
             last_busy: f64::NEG_INFINITY,
             last_station: None,
+            last_station_at: f64::NEG_INFINITY,
             minute_internet: None,
             minute_tails: None,
             counting_since: None,
@@ -1671,6 +1702,7 @@ impl Daemon {
             bench,
             counter_samples: Vec::new(),
             traffic: hopsense_core::traffic::TrafficAccumulator::default(),
+            recent_traffic: hopsense_core::traffic::BucketTraffic::default(),
             rates: (None, None),
             packet_rates: (None, None),
             own_window: Default::default(),
@@ -1700,6 +1732,9 @@ impl Daemon {
             desktop_outage: None,
             last_outage_notice: f64::NEG_INFINITY,
             notice_settings,
+            tray_display,
+            settings,
+            settings_seen,
             quality: crate::notices::QualityWatch::default(),
             blocks,
             awake_since: None,
@@ -1734,6 +1769,7 @@ impl Daemon {
             revoked: false,
             too_old,
             link_watch: LinkWatch::new(),
+            ap_inventory: hopsense_core::wifinames::ApInventory::in_state_dir(state_dir),
             sig_readings: std::collections::VecDeque::new(),
             content: ContentState {
                 last_test: last_content,
@@ -1743,9 +1779,12 @@ impl Daemon {
             modules: crate::modules::runner::State {
                 last_run: last_module_run,
                 running: None,
+                onces: Default::default(),
                 trace: Default::default(),
                 switch: Default::default(),
                 kicks: Default::default(),
+                peak: Default::default(),
+                apps: Default::default(),
             },
             public: None,
             sink_now_on: None,
@@ -2151,6 +2190,7 @@ impl Daemon {
         }
         self.counter_samples.clear();
         self.traffic.reset();
+        self.recent_traffic.reset();
         self.forget_own_traffic();
         self.start_probes_on(reading);
     }
@@ -3292,6 +3332,7 @@ impl Daemon {
         let Some(c) = counters else {
             self.counter_samples.clear();
             self.traffic.reset();
+            self.recent_traffic.reset();
             self.forget_own_traffic();
             self.rates = (None, None);
             self.packet_rates = (None, None);
@@ -3301,6 +3342,7 @@ impl Daemon {
         // The minute's accumulation takes the same reading; it keeps its own
         // run, restarting itself on a counter that goes backwards.
         self.traffic.sample(now, c);
+        self.recent_traffic.sample(now, c);
         // This computer's traffic as the person is shown it: its own,
         // longer window, and no reading while the agent's speed check
         // runs. The window starts again from the first reading after the
@@ -3459,6 +3501,7 @@ impl Daemon {
             }
             self.counter_samples.clear();
             self.traffic.reset();
+            self.recent_traffic.reset();
             self.forget_own_traffic();
             self.rates = (None, None);
             self.packet_rates = (None, None);
@@ -3624,8 +3667,10 @@ impl Daemon {
     /// hole chooses.
     fn lose_sight(&mut self, watched_until: f64, resumed_at: f64) {
         // This computer's traffic is counted again from after the seam: a
-        // window across it would divide bytes nobody watched.
+        // window across it would divide bytes nobody watched. Its
+        // programs' too.
         self.forget_own_traffic();
+        self.modules.apps.lose_sight();
         if self.legacy() {
             return;
         }
@@ -3843,6 +3888,8 @@ impl Daemon {
             &mut self.update_ask_checked_at,
             &mut self.last_outage_notice,
             &mut self.last_busy,
+            &mut self.last_station_at,
+            &mut self.settings_seen.0,
         ] {
             carry(t, step_s);
         }
@@ -3928,6 +3975,7 @@ impl Daemon {
         }
         self.counter_samples.clear();
         self.traffic.reset();
+        self.recent_traffic.reset();
         self.forget_own_traffic();
         self.rates = (None, None);
         self.packet_rates = (None, None);
@@ -4543,8 +4591,53 @@ impl Daemon {
             _ => (None, None),
         };
         self.last_station = air.station.clone();
+        self.last_station_at = self.deps.clock.now();
         wifi::apply_air(&mut link, &air, window);
         link
+    }
+
+    /// The network's name and the person's name for the access point, for
+    /// this computer's own surfaces (`live.json`), never the minute row:
+    /// nothing off Wi-Fi or with neither known.
+    fn link_names(&self) -> Option<crate::live::LinkNames> {
+        let route = self.route.as_ref()?;
+        if route.kind != platform::IfaceKind::Wifi {
+            return None;
+        }
+        let latest = self.link_watch.latest.as_ref()?;
+        let names = crate::live::LinkNames {
+            ssid: latest.ssid.clone(),
+            ap_name: latest
+                .bssid
+                .as_deref()
+                .and_then(|b| self.link_watch.ap_names.get(b))
+                .map(str::to_string),
+        };
+        (names.ssid.is_some() || names.ap_name.is_some()).then_some(names)
+    }
+
+    /// The station counters the last minute read, while the link is still
+    /// Wi-Fi: `minute_link` forgets them off Wi-Fi.
+    fn live_station(&self) -> Option<crate::live::LiveStation> {
+        let st = self.last_station.as_ref()?;
+        let wifi = self
+            .route
+            .as_ref()
+            .is_some_and(|r| r.kind == platform::IfaceKind::Wifi);
+        // A driver that keeps no retries reports zero for good: after
+        // enough frames that zero is not a count (`wifi::station_window`'s
+        // rule), and it is not published as one.
+        let unkept = st.tx_retries == Some(0)
+            && st
+                .tx_packets
+                .is_some_and(|p| p >= wifi::RETRIES_UNKEPT_AFTER_FRAMES);
+        wifi.then_some(crate::live::LiveStation {
+            read_ts: self.last_station_at,
+            tx_packets: st.tx_packets,
+            tx_retries: st.tx_retries.filter(|_| !unkept),
+            tx_failed: st.tx_failed,
+            beacon_loss: st.beacon_loss,
+        })
     }
 
     fn link(&self) -> Link {
@@ -4584,6 +4677,9 @@ impl Daemon {
             self.sig_readings.pop_front();
         }
         let traffic = self.rates.0.unwrap_or(0.0) + self.rates.1.unwrap_or(0.0);
+        if self.ap_inventory.refresh(now) {
+            self.link_watch.ap_names = self.ap_inventory.names();
+        }
         self.link_watch
             .sample(now, info.as_ref(), traffic, &self.store);
         // The same machine on the other band is another link: a MacBook Air
@@ -4628,6 +4724,13 @@ impl Daemon {
             }
         };
         fingerprint::metered_on(platform, self.network().map(|n| n.kind))
+    }
+
+    /// Whether a due speed check is held back as metered: [`Self::metered_now`],
+    /// unless the person turned metered checks on (`crate::settings`), and
+    /// then the platform is not even asked.
+    fn check_metered(&mut self, now: f64, fresh: bool) -> bool {
+        !self.settings.metered_checks && self.metered_now(now, fresh)
     }
 
     /// A due check given up because someone's phone is paying for the link:
@@ -4880,7 +4983,7 @@ impl Daemon {
         if !cc.enabled || cc.engine != "cloudflare" {
             return false;
         }
-        let interval = cc.interval_min.max(CONTENT_INTERVAL_MIN_FLOOR) as f64 * 60.0;
+        let interval = self.settings.check_every_min(cc.interval_min) as f64 * 60.0;
         now + s - self.content.last_test >= interval
             || self.content.boost_at.is_some_and(|b| now + s >= b)
     }
@@ -4902,21 +5005,62 @@ impl Daemon {
             .meta_set(crate::modules::runner::META_LAST_RUN, &now.to_string());
     }
 
+    /// A due capacity run given up by a guard that is asked once an
+    /// interval (a metered link, the day's allowance): the schedule's until
+    /// its next interval ([`Self::skip_module_run`]), a one-shot for good.
+    fn skip_capacity(
+        &mut self,
+        now: f64,
+        scheduled: bool,
+        once: Option<&hopsense_core::wire::CapacityOnce>,
+        why: &str,
+    ) {
+        if let Some(once) = once {
+            log::info!("capacity one-shot given up: {why}");
+            self.modules.onces.mark(&self.store, once);
+        }
+        if scheduled {
+            self.skip_module_run(now, why);
+        }
+    }
+
     /// Start a capacity run when one is due and every guard holds:
     /// the content check's guards and stricter ones. Cheapest first:
     /// on a machine with no module switched on this is one comparison.
+    ///
+    /// Due is the schedule's `every_min` inside its `window`, or a one-shot
+    /// the sink asked for (`capacity@3`, design/modules.md) before its
+    /// `until` and not yet run, at any hour: the same guards hold it, and it
+    /// is kept as run before its first part, so it never runs twice. Its
+    /// run counts as the schedule's last.
     fn maybe_module_run(&mut self, now: f64) {
         use crate::modules::{budget, runner};
         let Some(cfg) = self.capacity_wanted() else {
             return;
         };
-        if self.modules.is_running()
-            || now - self.modules.last_run < f64::from(cfg.every_min) * 60.0
-        {
+        if self.modules.is_running() {
+            return;
+        }
+        let scheduled = now - self.modules.last_run >= f64::from(cfg.every_min) * 60.0;
+        let live = cfg.once.as_ref().is_some_and(|o| o.live(now));
+        if !scheduled && !live {
             return;
         }
         let window = cfg.window.clone();
         let daily_mb = cfg.daily_mb;
+        // The section `capacity_wanted` answered, read by field so the
+        // ledger can be asked beside it; cloned only when it is to run.
+        let once = self
+            .probe_config
+            .modules
+            .capacity
+            .as_ref()
+            .and_then(|c| c.once.as_ref())
+            .filter(|o| live && !self.modules.onces.done(&self.store, o))
+            .cloned();
+        if !scheduled && once.is_none() {
+            return;
+        }
         // Never beside the content check, nor while it is about to run.
         if self.content_due_within(now, runner::CONTENT_CLEAR_S) {
             return;
@@ -4948,26 +5092,50 @@ impl Daemon {
             return;
         }
         let tz = self.deps.net.tz_offset_s();
-        if !runner::inside_window(window.as_deref(), now, tz) {
+        // A one-shot is for now: the window holds only the schedule.
+        if once.is_none() && !runner::inside_window(window.as_deref(), now, tz) {
             return;
         }
         // This tick's answer: a run is about to start on it, and the
         // question is asked at most once an interval.
         if self.metered_now(now, true) {
-            self.skip_module_run(now, "metered connection");
+            self.skip_capacity(now, scheduled, once.as_ref(), "metered connection");
             return;
         }
         let Some(mut budget) =
             budget::Budget::load(&self.store, &budget::today(now as i64, tz.unwrap_or(0)))
         else {
-            self.skip_module_run(now, "the day's allowance could not be read");
+            self.skip_capacity(
+                now,
+                scheduled,
+                once.as_ref(),
+                "the day's allowance could not be read",
+            );
             return;
         };
         let left = budget.left(daily_mb);
         if left < runner::MIN_LEFT {
-            self.skip_module_run(now, "the day's allowance is spent");
+            self.skip_capacity(
+                now,
+                scheduled,
+                once.as_ref(),
+                "the day's allowance is spent",
+            );
             return;
         }
+        // The one-shot is kept as run before anything is charged or sent: a
+        // mark the store refused would let a restart run it again, so it
+        // runs only on a kept mark (and is never tried again here).
+        let once = match once {
+            Some(o) if !self.modules.onces.mark(&self.store, &o) => {
+                log::info!("capacity one-shot given up: it could not be kept");
+                if !scheduled {
+                    return;
+                }
+                None
+            }
+            once => once,
+        };
         let Some(cfg) = self.capacity_wanted() else {
             return;
         };
@@ -4975,11 +5143,23 @@ impl Daemon {
         if plans.is_empty() {
             return;
         }
-        log::info!("{}", runner::start_line(cfg, &plans));
+        log::info!(
+            "{}{}",
+            runner::start_line(cfg, &plans),
+            if once.is_some() { "; one-shot" } else { "" }
+        );
         // The first part's allowance is charged before it starts.
         let first = plans[0].max_bytes;
         budget.add(first);
-        budget.save(&self.store);
+        if !budget.save(&self.store) {
+            if once.is_some() {
+                log::info!("capacity one-shot given up: the day's allowance could not be kept");
+            }
+            if scheduled {
+                self.skip_module_run(now, "the day's allowance could not be kept");
+            }
+            return;
+        }
         let stop = Arc::new(AtomicBool::new(false));
         let ticket = self.deps.capacity.start(plans.clone(), stop.clone());
         ticket.proceed();
@@ -4995,6 +5175,7 @@ impl Daemon {
             next: 1,
             in_flight: Some(first),
             last_ts: None,
+            once: once.map(|o| o.id),
             stopped_by: None,
             named: false,
             daily_mb,
@@ -5050,14 +5231,16 @@ impl Daemon {
         }
         let (parts, gone) = run.ticket.take();
         for part in &parts {
-            let rec =
+            let mut rec =
                 crate::modules::runner::record(part, &run.network, run.last_ts, run.stopped_by);
+            rec.once = run.once.clone();
             run.last_ts = Some(rec.ts);
             run.named |= run.stopped_by.is_some() && rec.failure.is_some();
             // The part's reservation, settled to its bytes on the wire.
             let reserved = run.in_flight.take().unwrap_or(0);
             run.budget.settle(reserved, part.result.wire_bytes);
-            run.budget.save(&self.store);
+            // Not kept: logged, and the next reservation writes it again.
+            let _ = run.budget.save(&self.store);
             run.used += part.result.wire_bytes;
             run.said.push(crate::modules::runner::said(&rec));
             log::debug!(
@@ -5074,15 +5257,28 @@ impl Daemon {
         // The next part's allowance must fit in what the day has left: a
         // part settles to at most what it was charged, so only an
         // allowance lowered mid-run stops one here.
-        let short = run.in_flight.is_none()
-            && !gone
-            && run.stopped_by.is_none()
-            && run
-                .plans
-                .get(run.next)
-                .is_some_and(|p| run.budget.left(run.daily_mb) < p.max_bytes);
-        if short {
-            self.modules.stop_capacity("budget");
+        // It is reserved here, before the guard's record below, and starts
+        // only once the reservation is kept (`Budget::save`).
+        let next = (run.in_flight.is_none() && !gone && run.stopped_by.is_none())
+            .then(|| run.plans.get(run.next).map(|p| p.max_bytes))
+            .flatten();
+        let mut reserved = None;
+        let mut stop_for = None;
+        if let Some(bytes) = next {
+            if run.budget.left(run.daily_mb) < bytes {
+                stop_for = Some("budget");
+            } else {
+                run.budget.add(bytes);
+                if run.budget.save(&self.store) {
+                    reserved = Some(bytes);
+                } else {
+                    run.budget.settle(bytes, 0);
+                    stop_for = Some("unkept");
+                }
+            }
+        }
+        if let Some(guard) = stop_for {
+            self.modules.stop_capacity(guard);
         }
         let Some(run) = self.modules.running.as_mut() else {
             return;
@@ -5097,7 +5293,9 @@ impl Daemon {
             && let Some(plan) = run.plans.get(run.next)
         {
             let part = crate::modules::runner::skipped(plan, now);
-            let rec = crate::modules::runner::record(&part, &run.network, run.last_ts, Some(guard));
+            let mut rec =
+                crate::modules::runner::record(&part, &run.network, run.last_ts, Some(guard));
+            rec.once = run.once.clone();
             run.last_ts = Some(rec.ts);
             run.named = true;
             run.said.push(crate::modules::runner::said(&rec));
@@ -5107,14 +5305,8 @@ impl Daemon {
         }
         // The next part, its allowance charged before it starts; none
         // once a guard has stopped the run.
-        if run.in_flight.is_none()
-            && !gone
-            && run.stopped_by.is_none()
-            && let Some(plan) = run.plans.get(run.next)
-        {
-            run.budget.add(plan.max_bytes);
-            run.budget.save(&self.store);
-            run.in_flight = Some(plan.max_bytes);
+        if let Some(bytes) = reserved {
+            run.in_flight = Some(bytes);
             run.next += 1;
             run.ticket.proceed();
         }
@@ -5135,6 +5327,8 @@ impl Daemon {
     /// the new settings no longer allow stops.
     fn modules_reconfigured(&mut self) {
         self.modules.kicks.recheck();
+        self.modules.apps.recheck();
+        self.modules.peak.looked_at = f64::NEG_INFINITY;
         if self.capacity_wanted().is_none() {
             self.modules.stop_capacity("off");
         }
@@ -5167,6 +5361,436 @@ impl Daemon {
             .runs
             .then(|| self.modules.kicks.frames.clone());
         self.link_watch.kicks_upload = self.modules.kicks.uploads;
+    }
+
+    /// The `apps` and `sockets` modules (`modules::apps`, design/apps.md):
+    /// the system's TCP table read off the loop while the rule says either
+    /// runs, every `WATCHED_EVERY_S` while the window's Apps view is open
+    /// or a stream reads `apps`, and every `UNWATCHED_EVERY_S` otherwise;
+    /// the rule asked every `modules::apps::LOOK_EVERY_S`, or at once after
+    /// a choice. Neither has a section on the wire, so the sink never
+    /// decides: only the person, the plugin's default, and nothing by
+    /// default.
+    fn follow_apps(&mut self, now: f64) {
+        use crate::modules::apps::Ask;
+        if self.modules.apps.due(now) {
+            let apps = self.module_decision("apps", false).runs;
+            let sockets = self.module_decision("sockets", false).runs;
+            let net = self.deps.net.clone();
+            let paused = self.paused;
+            self.modules
+                .apps
+                .follow(now, apps, sockets, paused, || net.socket_sampler());
+        }
+        if !self.modules.apps.on() {
+            return;
+        }
+        self.modules.apps.poll(now);
+        let due = match self.modules.apps.ask_due(now) {
+            Ask::No => false,
+            Ask::Now => true,
+            Ask::IfWatched => self.apps_watched(now),
+        };
+        if due {
+            let route = self.route.clone();
+            self.modules.apps.ask(now, route);
+            // A reader that answers at once (the tests' fake) is folded on
+            // this tick; the real one on a later one.
+            self.modules.apps.poll(now);
+        }
+    }
+
+    /// The peak test (`modules::peak`, design/modules.md): available while
+    /// the rule says it runs, and run only when someone presses for it.
+    /// Looked at once a second while nothing is asked (the rule from the
+    /// cached choices, one `stat` for the request file), every tick while
+    /// a press waits or runs. Paused or not: a press waits through a pause.
+    fn follow_peak(&mut self, now: f64) {
+        if !self.modules.peak.due(now) {
+            return;
+        }
+        self.modules.peak.looked_at = now;
+        let sink_on = hopsense_core::modules::served(&self.probe_config.modules).contains(&"peak");
+        let d = self.module_decision("peak", sink_on);
+        let was_on = self.modules.peak.on;
+        self.modules.peak.on = d.runs;
+        self.modules.peak.uploads = d.uploads;
+        if !d.runs {
+            if was_on {
+                log::info!("peak test: off");
+            }
+            self.modules.peak.stop("off");
+            if let Some(asked) = self.modules.peak.asked.take() {
+                let words = crate::modules::peak::not_run_words("off");
+                self.modules
+                    .peak
+                    .settle(&asked, now, "off", "", words.into());
+            }
+            self.poll_peak(now);
+            return;
+        }
+        if self.modules.peak.last.is_none() {
+            self.modules.peak.last = Some(self.last_peak(now));
+        }
+        self.take_peak_request(now);
+        self.poll_peak(now);
+        self.maybe_peak(now);
+    }
+
+    /// The newest press the history keeps, for `live.json`'s `last_*`.
+    fn last_peak(&self, now: f64) -> crate::modules::peak::Last {
+        let from = now as i64 - hopsense_core::peak::OUTCOME_SHOWN_S.max(7 * 86_400);
+        match self.store.modules_between("peak", from, now as i64 + 1) {
+            Ok(parts) => hopsense_core::peak::presses(&parts)
+                .last()
+                .map(crate::modules::peak::Last::of)
+                .unwrap_or_default(),
+            Err(e) => {
+                log::warn!("peak: the last test could not be read: {e}");
+                Default::default()
+            }
+        }
+    }
+
+    /// Why a press may not run on this link at all: a metered one or a
+    /// phone's hotspot, asked fresh.
+    fn peak_refused_link(&mut self, now: f64) -> Option<&'static str> {
+        if self
+            .network()
+            .is_some_and(|n| n.kind == hopsense_core::wire::NetworkKind::Tether)
+        {
+            Some("tether")
+        } else if self.metered_now(now, true) {
+            Some("metered")
+        } else {
+            None
+        }
+    }
+
+    /// A press from the panel or `hopsense-agent peak`: refused at once on
+    /// a metered link, a tether or past a cap, else asked.
+    fn take_peak_request(&mut self, now: f64) {
+        use crate::modules::peak::{Asked, not_run_words};
+        use hopsense_core::peak as p;
+        let req = match p::take(&self.state_dir, now as i64) {
+            p::Taken::Nothing => return,
+            p::Taken::Discarded(why) => {
+                log::warn!("peak: {why}");
+                return;
+            }
+            p::Taken::Request(r) => r,
+        };
+        let asked = Asked {
+            id: req.id,
+            at: req.at,
+            taken: now,
+            from: req.from,
+        };
+        if self.modules.peak.asked.is_some() || self.modules.peak.running.is_some() {
+            self.modules
+                .peak
+                .settle(&asked, now, "busy", "", not_run_words("busy").into());
+            return;
+        }
+        if let Some(why) = self.peak_refused_link(now) {
+            let result = if why == "tether" { "metered" } else { why };
+            self.modules
+                .peak
+                .settle(&asked, now, result, "", not_run_words(why).into());
+            return;
+        }
+        let tz = self.deps.net.tz_offset_s().unwrap_or(0);
+        match p::Ledger::load(&self.store, now as i64, tz).map(|l| l.admit(now as i64, tz)) {
+            None => self.modules.peak.settle(
+                &asked,
+                now,
+                "failed",
+                "",
+                not_run_words("unreadable").into(),
+            ),
+            Some(Err(cap)) => {
+                self.modules
+                    .peak
+                    .settle(&asked, now, "cap", cap.word(), cap.words(tz))
+            }
+            Some(Ok(())) => {
+                log::info!("peak test asked for ({})", asked.from);
+                self.modules.peak.outcome = None;
+                self.modules.peak.asked = Some(asked);
+            }
+        }
+    }
+
+    /// What a press that has not started waits for, `None` when nothing
+    /// holds it back.
+    fn peak_waiting_for(&self) -> Option<&'static str> {
+        self.modules.peak.asked.as_ref()?;
+        Some(if self.paused {
+            "paused"
+        } else if self.watch_wan.down_since.is_some() || self.watch_local.down_since.is_some() {
+            "outage"
+        } else if self.captive.confirmed() {
+            "sign-in"
+        } else if self.nowhere_to_check() || self.mac_hold.is_some() {
+            "no-network"
+        } else if self.content.running.is_some() || self.modules.is_running() {
+            "check"
+        } else {
+            return None;
+        })
+    }
+
+    /// Start the press that waits once nothing holds it back, or give it up
+    /// once it has waited too long.
+    fn maybe_peak(&mut self, now: f64) {
+        use crate::modules::peak::{Run, not_run_words};
+        use hopsense_core::peak as p;
+        let Some(asked) = self.modules.peak.asked.clone() else {
+            return;
+        };
+        if self.peak_waiting_for().is_some() {
+            if now - asked.taken > p::WAIT_MAX_S {
+                self.modules.peak.asked = None;
+                self.modules.peak.settle(
+                    &asked,
+                    now,
+                    "expired",
+                    "",
+                    not_run_words("expired").into(),
+                );
+            }
+            return;
+        }
+        self.modules.peak.asked = None;
+        // The link as it is now, and the caps as they are now.
+        if let Some(why) = self.peak_refused_link(now) {
+            let result = if why == "tether" { "metered" } else { why };
+            self.modules
+                .peak
+                .settle(&asked, now, result, "", not_run_words(why).into());
+            return;
+        }
+        let tz = self.deps.net.tz_offset_s().unwrap_or(0);
+        let Some(mut ledger) = p::Ledger::load(&self.store, now as i64, tz) else {
+            self.modules.peak.settle(
+                &asked,
+                now,
+                "failed",
+                "",
+                not_run_words("unreadable").into(),
+            );
+            return;
+        };
+        if let Err(cap) = ledger.admit(now as i64, tz) {
+            self.modules
+                .peak
+                .settle(&asked, now, "cap", cap.word(), cap.words(tz));
+            return;
+        }
+        let Some(network) = self.network() else {
+            return;
+        };
+        let plan = p::plan(hopsense_core::wire::Direction::Down, ledger.left());
+        ledger.press(now as i64);
+        ledger.reserve(plan.max_bytes);
+        if !(crate::modules::budget::writable() && ledger.save(&self.store)) {
+            self.modules
+                .peak
+                .settle(&asked, now, "failed", "", not_run_words("unkept").into());
+            return;
+        }
+        log::info!(
+            "peak test starting: down then up on {} connections, at most {} and {} bytes",
+            plan.streams,
+            plan.max_bytes,
+            p::UP_CAP_BYTES
+        );
+        let stop = Arc::new(AtomicBool::new(false));
+        let ticket = self.deps.capacity.start(vec![plan], stop.clone());
+        ticket.proceed();
+        let vpn_iface = self.content_vpn();
+        self.modules.peak.running = Some(Run {
+            asked,
+            ticket,
+            stop,
+            started: now,
+            fingerprint: network.fingerprint.clone(),
+            network,
+            vpn: self.speed_vpn(),
+            vpn_iface,
+            band: self.link().band_mhz,
+            ledger,
+            part: Some((plan.direction, plan.max_bytes)),
+            last_ts: None,
+            stopped_by: None,
+            down: None,
+            up: None,
+        });
+    }
+
+    /// The press in flight: stopped when a guard no longer allows it, each
+    /// finished part recorded and settled, the upload started once the
+    /// download is in, and the press's outcome once both are.
+    fn poll_peak(&mut self, now: f64) {
+        use crate::modules::peak::stopped_words;
+        use hopsense_core::peak as p;
+        use hopsense_core::wire::Direction;
+        let Some(run) = self.modules.peak.running.as_ref() else {
+            return;
+        };
+        let started = run.started;
+        let fingerprint = run.fingerprint.clone();
+        let vpn_iface = run.vpn_iface.clone();
+        let guard = if !self.modules.peak.on {
+            Some("off")
+        } else if self.paused {
+            Some("paused")
+        } else if self.watch_wan.down_since.is_some() || self.watch_local.down_since.is_some() {
+            Some("outage")
+        } else if self.nowhere_to_check() {
+            Some("no-network")
+        } else if self.mac_hold.is_some()
+            || self.network().map(|n| n.fingerprint).as_deref() != Some(fingerprint.as_str())
+        {
+            Some("network-changed")
+        } else if self.content_vpn() != vpn_iface {
+            Some("vpn-changed")
+        } else if self.awake_for(now) < now - started {
+            Some("asleep")
+        } else {
+            None
+        };
+        if let Some(guard) = guard {
+            self.modules.peak.stop(guard);
+        }
+        let band = {
+            let run = self.modules.peak.running.as_ref().expect("checked above");
+            self.check_band(run.band, run.started, now)
+        };
+        let uploads = self.modules.peak.uploads;
+        let Some(run) = self.modules.peak.running.as_mut() else {
+            return;
+        };
+        let (parts, gone) = run.ticket.take();
+        for part in &parts {
+            let mut rec =
+                crate::modules::runner::record(part, &run.network, run.last_ts, run.stopped_by);
+            rec.kind = "peak".into();
+            rec.vpn = run.vpn.clone();
+            rec.band_mhz = band;
+            run.last_ts = Some(rec.ts);
+            let reserved = run.part.take().map_or(0, |(_, r)| r);
+            run.ledger.settle(reserved, part.result.wire_bytes);
+            let _ = run.ledger.save(&self.store);
+            log::debug!(
+                "peak {}: {} bytes ({} on the wire)",
+                crate::modules::runner::direction_word(part.result.direction),
+                part.result.bytes,
+                part.result.wire_bytes,
+            );
+            let kept = if uploads {
+                self.store.put_module(&rec)
+            } else {
+                self.store.put_module_unsent(&rec)
+            };
+            if let Err(e) = kept {
+                log::error!("store: peak: {e}");
+            }
+            match part.result.direction {
+                Direction::Down => run.down = Some(rec),
+                Direction::Up => run.up = Some(rec),
+            }
+        }
+        // The thread went with a part in flight: that part is a failure,
+        // and stays charged.
+        if gone && let Some((direction, _)) = run.part.take() {
+            let plan = p::plan(direction, 0);
+            let part = crate::modules::runner::skipped(&plan, now);
+            let mut rec = crate::modules::runner::record(
+                &part,
+                &run.network,
+                run.last_ts,
+                Some(run.stopped_by.unwrap_or("other")),
+            );
+            rec.kind = "peak".into();
+            rec.vpn = run.vpn.clone();
+            run.last_ts = Some(rec.ts);
+            let _ = if uploads {
+                self.store.put_module(&rec)
+            } else {
+                self.store.put_module_unsent(&rec)
+            };
+            match direction {
+                Direction::Down => run.down = Some(rec),
+                Direction::Up => run.up = Some(rec),
+            }
+        }
+        // The download is in: the upload next, at what the day has left,
+        // or, stopped by a guard or the day, a record naming why.
+        if run.part.is_none() && run.down.is_some() && run.up.is_none() {
+            let left = run.ledger.left();
+            let up = p::plan(Direction::Up, left);
+            let mut why = run
+                .stopped_by
+                .or((left < p::MIN_LEFT_BYTES).then_some("daily-cap"));
+            // The upload starts only on a kept reservation (`Ledger::save`).
+            if why.is_none() {
+                run.ledger.reserve(up.max_bytes);
+                if !(crate::modules::budget::writable() && run.ledger.save(&self.store)) {
+                    run.ledger.settle(up.max_bytes, 0);
+                    why = Some("unkept");
+                }
+            }
+            if let Some(why) = why {
+                let plan = p::plan(Direction::Up, 0);
+                let part = crate::modules::runner::skipped(&plan, now);
+                let mut rec =
+                    crate::modules::runner::record(&part, &run.network, run.last_ts, Some(why));
+                rec.kind = "peak".into();
+                rec.vpn = run.vpn.clone();
+                run.last_ts = Some(rec.ts);
+                let _ = if uploads {
+                    self.store.put_module(&rec)
+                } else {
+                    self.store.put_module_unsent(&rec)
+                };
+                run.up = Some(rec);
+            } else {
+                run.part = Some((Direction::Up, up.max_bytes));
+                run.ticket = self.deps.capacity.start(vec![up], run.stop.clone());
+                run.ticket.proceed();
+            }
+        }
+        if run.part.is_some() {
+            return;
+        }
+        // Over: both parts recorded.
+        let run = self.modules.peak.running.take().expect("checked above");
+        self.content
+            .own_spans
+            .push_back((run.started, now + THROUGHPUT_WINDOW_S));
+        let parts: Vec<_> = run.down.iter().chain(run.up.iter()).cloned().collect();
+        let presses = p::presses(&parts);
+        let last = presses
+            .last()
+            .map(crate::modules::peak::Last::of)
+            .unwrap_or_default();
+        let (result, message) = match run.stopped_by {
+            Some(guard) => ("stopped", stopped_words(guard).to_string()),
+            None if presses.last().is_some_and(|p| p.ok()) => {
+                ("ok", p::result_words(last.down_mbps, last.up_mbps))
+            }
+            None => ("failed", p::result_words(last.down_mbps, last.up_mbps)),
+        };
+        log::info!(
+            "peak test finished: {} bytes today, {} left",
+            run.ledger.spent(),
+            run.ledger.left()
+        );
+        self.modules.peak.last = Some(last);
+        self.modules
+            .peak
+            .settle(&run.asked, now, result, "", message);
     }
 
     /// The trace module's settings while it may run on this machine: a
@@ -5391,7 +6015,7 @@ impl Daemon {
         if !cc.enabled || cc.engine != "cloudflare" {
             return;
         }
-        let interval = cc.interval_min.max(CONTENT_INTERVAL_MIN_FLOOR) as f64 * 60.0;
+        let interval = self.settings.check_every_min(cc.interval_min) as f64 * 60.0;
         let due = now - self.content.last_test >= interval
             || self.content.boost_at.is_some_and(|b| now >= b);
         if !due {
@@ -5410,7 +6034,7 @@ impl Daemon {
         if self.content.asked.is_none() && self.awake_for(now) < CONTENT_AWAKE_BEFORE_S {
             return;
         }
-        if self.metered_now(now, false) {
+        if self.check_metered(now, false) {
             self.skip_metered_check(now);
             return;
         }
@@ -5454,7 +6078,7 @@ impl Daemon {
         }
         // A check that waited went on an answer from up to
         // `CONTENT_METERED_REUSE_S` before: it starts only on this tick's.
-        if self.metered_now(now, true) {
+        if self.check_metered(now, true) {
             self.skip_metered_check(now);
             return;
         }
@@ -5560,6 +6184,10 @@ impl Daemon {
         }
         // A capacity run is our own check too (`modules::runner`).
         if let Some(run) = &self.modules.running {
+            spans.push((run.started, now + THROUGHPUT_WINDOW_S));
+        }
+        // And a peak test (`modules::peak`).
+        if let Some(run) = &self.modules.peak.running {
             spans.push((run.started, now + THROUGHPUT_WINDOW_S));
         }
         spans
@@ -6388,8 +7016,10 @@ impl Daemon {
             return;
         }
         self.paused = paused;
-        // The `kicks` listener follows at once, either way.
+        // The `kicks` listener follows at once, either way, and the
+        // `apps` reader.
         self.modules.kicks.recheck();
+        self.modules.apps.recheck();
         if paused {
             log::info!("paused: probes stopped");
             // Nothing is watched while paused, so nothing open stays open
@@ -6497,6 +7127,17 @@ impl Daemon {
                 row.lag()
             ),
             Err(e) => log::error!("store: put_minute: {e}"),
+        }
+        // An hour that has just ended is folded into the row the history
+        // keeps for a year (`Store::fold_hours`); every other minute this
+        // reads nothing.
+        match self
+            .store
+            .fold_hours(now as i64, i64::from(row.tz_offset_s.unwrap_or(0)))
+        {
+            Ok(0) => {}
+            Ok(n) => log::debug!("history: {n} hour(s) folded"),
+            Err(e) => log::warn!("store: fold_hours: {e}"),
         }
         self.keep_loss_minute(&row, now);
     }
@@ -7357,6 +7998,17 @@ impl Daemon {
             own_traffic: self.own,
             loaded: self.loaded.load(Ordering::Relaxed),
             link: self.link(),
+            link_names: self.link_names(),
+            public: network
+                .as_ref()
+                .and_then(|n| n.public.as_ref())
+                .map(crate::live::LivePublic::of),
+            load: Some(crate::live::LiveLoad::of(
+                &bloat,
+                load::BUFFERBLOAT_WINDOW_S,
+            )),
+            station: self.live_station(),
+            settings: self.published_settings(),
             paused: self.paused,
             update: self.update.clone(),
             content: LiveContent {
@@ -7403,6 +8055,7 @@ impl Daemon {
                 .map(|n| n.summary.clone())
                 .collect(),
             notices: self.notice_settings,
+            tray_display: self.tray_display.published(),
             upload: LiveUpload {
                 enrolled: self.identity.enrolled(),
                 device_id: self.identity.device_id.clone(),
@@ -7417,6 +8070,14 @@ impl Daemon {
                 unreachable: self.unreachable_note(),
                 dropped_lines: self.upload_dropped,
                 removed: self.removal_shown(),
+            },
+            modules: crate::live::LiveModules {
+                peak: self
+                    .modules
+                    .peak
+                    .live(now, self.peak_waiting_for().map(str::to_string)),
+                apps: self.modules.apps.apps_reading(),
+                sockets: self.modules.apps.sockets_reading(),
             },
         }
     }
@@ -7556,6 +8217,62 @@ impl Daemon {
         }
         log::info!("notification switches from the panel: {settings:?}");
         self.notice_settings = settings;
+    }
+
+    /// The person's settings (`crate::settings`): the panel's request,
+    /// taken, checked and saved; and a `settings set` from a terminal,
+    /// which writes the store from its own connection, seen when the
+    /// store's `data_version` moves, looked at every
+    /// [`SETTINGS_LOOK_EVERY_S`].
+    fn watch_settings(&mut self, now: f64) {
+        if let Some(settings) = crate::settings::take_request(&self.state_dir, now) {
+            if let Err(e) = settings.save(&self.store) {
+                log::warn!("settings: {e}");
+            }
+            log::info!("settings from the panel: {settings:?}");
+            self.settings = settings;
+            return;
+        }
+        let (looked_at, seen) = self.settings_seen;
+        if now >= looked_at && now - looked_at < SETTINGS_LOOK_EVERY_S {
+            return;
+        }
+        let version = self.store.data_version().ok();
+        self.settings_seen = (now, version);
+        if version != seen {
+            let settings = crate::settings::LocalSettings::load(&self.store);
+            if settings != self.settings {
+                log::info!("settings from another process: {settings:?}");
+                self.settings = settings;
+            }
+        }
+    }
+
+    /// What `live.json` says of the settings.
+    fn published_settings(&self) -> crate::settings::Published {
+        let sizes = Sizes::for_install(self.server_mode);
+        let down = sizes.streams as u64 * sizes.down_cap;
+        let up = (sizes.up_runs * sizes.up_streams) as u64 * sizes.up_cap;
+        crate::settings::Published {
+            chosen: self.settings,
+            check_every_min: self
+                .settings
+                .check_every_min(self.probe_config.content_check.interval_min),
+            check_max_bytes: down + up,
+        }
+    }
+
+    /// The panel's Settings chose what the Linux tray icon shows: saved,
+    /// handed to the tray in the snapshot, and said back in `live.json`.
+    fn take_tray_request(&mut self, now: f64) {
+        let Some(display) = crate::tray::display::take_request(&self.state_dir, now) else {
+            return;
+        };
+        if let Err(e) = display.save(&self.store) {
+            log::warn!("tray display: {e}");
+        }
+        log::info!("tray display from the panel: {display:?}");
+        self.tray_display = display;
     }
 
     /// The system's words while it refuses the probe to the router, and
@@ -8205,6 +8922,7 @@ impl Daemon {
             .as_ref()
             .filter(|e| e.isp.p50.is_some() && e.beyond.p50.is_some());
         self.shared.publish(Snapshot {
+            tray_display: self.tray_display,
             t: live.t,
             state: live.state.clone(),
             index,
@@ -8243,7 +8961,7 @@ impl Daemon {
                 via: v.vpn.via.len(),
                 probed: v.vpn.probed,
             }),
-            checks_paused: tether || self.content.metered_minute,
+            checks_paused: (tether || self.content.metered_minute) && !self.settings.metered_checks,
             speed_failure: speed_failure(self.content.last_result.as_ref(), live.t),
             loss: live.internet.loss,
             local_loss: live.local_loss.clone(),
@@ -8363,9 +9081,19 @@ impl Daemon {
     /// Whether the details window is open, or a `hopsense-agent stream`
     /// reads `live.json`: each writes the time into its mark
     /// (`recent::PANEL_OPEN_FILE`, `recent::READER_LIVE_FILE`) while it
-    /// runs. Looked at only while a watched write is due.
+    /// runs, or a stream of `apps` (`recent::READER_APPS_FILE`) while a
+    /// module of its is on. Looked at only while a watched write is due.
     fn live_watched(&mut self, now: f64) -> bool {
-        self.marked(now, Mark::Panel) || self.marked(now, Mark::ReaderLive)
+        self.marked(now, Mark::Panel)
+            || self.marked(now, Mark::ReaderLive)
+            || (self.modules.apps.on() && self.marked(now, Mark::ReaderApps))
+    }
+
+    /// Whether the window's Apps view is open, or a stream reads the `apps`
+    /// key (`recent::READER_APPS_FILE`): the system's table is then read
+    /// every 3 s (`modules::apps`).
+    fn apps_watched(&mut self, now: f64) -> bool {
+        self.marked(now, Mark::ReaderApps)
     }
 
     /// The same for `recent.json`: the window, or a stream that reads it
@@ -8387,6 +9115,7 @@ impl Daemon {
             Mark::Panel => hopsense_core::recent::PANEL_OPEN_FILE,
             Mark::ReaderLive => hopsense_core::recent::READER_LIVE_FILE,
             Mark::ReaderRecent => hopsense_core::recent::READER_RECENT_FILE,
+            Mark::ReaderApps => hopsense_core::recent::READER_APPS_FILE,
         };
         let marked = hopsense_core::support::read_state_file(&self.live_dir.join(name), 64)
             .ok()
@@ -8434,6 +9163,9 @@ impl Daemon {
         );
         let readings: Vec<(f64, i32)> = self.sig_readings.iter().copied().collect();
         recent::attach_signal(&mut file, &readings);
+        recent::attach_traffic(&mut file, |from, width| {
+            self.recent_traffic.rate(from, width)
+        });
         if let Ok(json) = serde_json::to_vec(&file) {
             self.write_live_file(hopsense_core::statedir::RECENT_FILE, |path| {
                 hopsense_core::atomic::write_snapshot(path, &json)
@@ -8686,9 +9418,15 @@ impl Daemon {
         // leaving the panel's button waiting.
         self.take_panel_request(now);
         self.take_notice_request(now);
+        self.take_tray_request(now);
+        self.watch_settings(now);
         self.take_modules_request(now);
         // Paused or not: a pause stops the listening too.
         self.follow_kicks(now);
+        // Paused or not: a press waits through a pause.
+        self.follow_peak(now);
+        // Paused or not: a pause reads nothing and keeps the totals.
+        self.follow_apps(now);
 
         if !self.paused {
             if !self.legacy() {

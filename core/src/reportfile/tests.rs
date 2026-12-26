@@ -1792,3 +1792,49 @@ fn the_live_snapshot_missing_is_told_from_one_that_cannot_be_read() {
     std::fs::write(dir.path().join("live.json"), vec![b' '; LIVE_MAX_BYTES + 1]).unwrap();
     assert!(read_live(dir.path()).is_err());
 }
+
+/// The Wi-Fi network's name and the person's access point names are this
+/// computer's: in `live.json` and the history, never in the report file
+/// (design/wifi-names.md).
+#[test]
+fn the_wifi_and_access_point_names_never_reach_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("history.db")).unwrap();
+    for m in hour() {
+        store.put_minute(&m).unwrap();
+    }
+    let id = store
+        .open_event(
+            at(30, 0),
+            "roam",
+            "info",
+            "local",
+            "Roamed to another access point",
+        )
+        .unwrap();
+    store.close_event(id, at(30, 0)).unwrap();
+    store
+        .set_event_ap(
+            id,
+            &crate::wifinames::ApPair {
+                from: Some("Kitchen".into()),
+                to: Some("Upstairs hallway".into()),
+            },
+        )
+        .unwrap();
+    let mut l = live(EXPORTED as f64 - 1.0);
+    l["link_names"] = serde_json::json!({"ssid": "HomeNet-5G", "ap_name": "Upstairs hallway"});
+    std::fs::write(
+        dir.path().join("live.json"),
+        serde_json::to_vec(&l).unwrap(),
+    )
+    .unwrap();
+    let i = gather(dir.path(), 1, EXPORTED, TZ, "0.1.46", "HopSense", None).unwrap();
+    assert_eq!(i.events.len(), 1);
+    let r = build(&i);
+    validate(&r).unwrap();
+    let text = serde_json::to_string(&r).unwrap();
+    for secret in ["HomeNet", "Kitchen", "Upstairs", "ssid", "ap_name"] {
+        assert!(!text.contains(secret), "{secret} in the report file");
+    }
+}

@@ -22,14 +22,18 @@ use crate::wire::{EventRecord, ModuleRecord, TestRecord};
 /// minutes without parsing one row (`design/reliability-per-network.md`,
 /// "Reading it cheaply"). v4 (2026-12-09): `module_results`, a measurement
 /// module's results ([`Store::put_module`]). v5 (2026-12-25): the event's
-/// `cause`, who ended a Wi-Fi association and why (`crate::kicks`). Each is added by
+/// `cause`, who ended a Wi-Fi association and why (`crate::kicks`). v6
+/// (2026-12-25): `hours`, an hour's row folded once the hour is over and
+/// kept for a year ([`Store::fold_hours`]). v7 (2026-12-25): the event's
+/// `ap`, the person's names for the access points a Wi-Fi event was about
+/// (`crate::wifinames`), never an address. Each is added by
 /// [`Store::migrate`], to a new history as to an old one, so `SCHEMA` below
 /// stays the v2 tables.
 ///
 /// An older agent handed a newer history (a downgrade) opens it as it is:
 /// `migrate` only moves a version up, and every step is additive, so a
 /// table or column it does not know is left alone.
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 7;
 
 /// Whether a stored minute row is watched time, over its JSON: not measured
 /// under a sign-in page, and its router probe not refused
@@ -78,6 +82,27 @@ CREATE TABLE IF NOT EXISTS network_number (
 );
 "#;
 
+/// The hours table (v6): one row an hour, `ts` the hour's start on the
+/// computer's clock, `row` a [`crate::hours::HourRow`].
+const HOURS_TABLE: &str = "CREATE TABLE IF NOT EXISTS hours (
+  ts INTEGER PRIMARY KEY, network TEXT, row TEXT NOT NULL
+);";
+
+/// The most hours one [`Store::fold_hours`] folds.
+pub const FOLD_HOURS_A_CALL: i64 = 6;
+
+/// Where the hours are folded through: the end of the last hour folded.
+pub const META_HOURS_THROUGH: &str = "hours_through";
+
+/// An hour the history keeps, with the network most of its minutes were
+/// on, by its fingerprint and number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeptHour {
+    pub row: crate::hours::HourRow,
+    pub network: Option<String>,
+    pub number: Option<u32>,
+}
+
 /// [`Store::footprint`]'s answer.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Footprint {
@@ -109,6 +134,11 @@ pub struct Event {
     /// `disassociate` the `kicks` module explained (v5). Absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<Cause>,
+    /// The person's names for the access points a Wi-Fi event was about
+    /// (v7, design/wifi-names.md): in the history only, never queued and
+    /// never in a report. Absent when neither end has a name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ap: Option<crate::wifinames::ApPair>,
 }
 
 /// The newest event of a kind, and how many events of another kind began at
@@ -126,15 +156,16 @@ pub struct NewestSince {
 /// `{cause}` is [`Store::cause_col`]'s.
 const RECENT_AND_NEWEST_SQL: &str = "
     SELECT * FROM (
-      SELECT id, ts, ended_ts, kind, severity, leg, detail, {cause}, NULL FROM events
+      SELECT id, ts, ended_ts, kind, severity, leg, detail, {cause}, {ap}, NULL FROM events
       WHERE ts >= ?1 AND ts <= ?6
       ORDER BY ts DESC, id DESC LIMIT ?2
     )
     UNION ALL
-    SELECT id, newest_ts, ended_ts, kind, severity, leg, detail, cause,
+    SELECT id, newest_ts, ended_ts, kind, severity, leg, detail, cause, ap,
       (SELECT count(*) FROM events WHERE ts >= newest_ts AND ts <= ?6 AND kind = ?5)
     FROM (
-      SELECT id, ts AS newest_ts, ended_ts, kind, severity, leg, detail, {cause} AS cause FROM events
+      SELECT id, ts AS newest_ts, ended_ts, kind, severity, leg, detail, {cause} AS cause,
+        {ap} AS ap FROM events
       WHERE ts >= ?4 AND ts <= ?6 AND kind = ?3
       ORDER BY ts DESC, id DESC LIMIT 1
     )";
@@ -395,6 +426,13 @@ pub struct Store {
     /// that does not migrate can be handed an older history, and one the
     /// agent migrates later gains it.
     has_cause: std::cell::Cell<bool>,
+    /// The hours table is there (v6), once seen.
+    has_hours: std::cell::Cell<bool>,
+    /// [`META_HOURS_THROUGH`] as last read or written: the minute loop asks
+    /// every minute whether an hour has ended, and reads nothing for it.
+    hours_through: std::cell::Cell<Option<i64>>,
+    /// The events table has its `ap` column (v7), once seen, as for `cause`.
+    has_ap: std::cell::Cell<bool>,
     /// SQLite row changes made through [`Store::meta_set_quiet`], subtracted
     /// from `total_changes` so the `last_alive` heartbeat does not advance
     /// [`Store::generation`] and invalidate unrelated read caches (2026-12-05).
@@ -406,6 +444,9 @@ impl Store {
         Store {
             db,
             has_cause: std::cell::Cell::new(false),
+            has_hours: std::cell::Cell::new(false),
+            hours_through: std::cell::Cell::new(None),
+            has_ap: std::cell::Cell::new(false),
             quiet_changes: std::cell::Cell::new(0),
         }
     }
@@ -560,6 +601,18 @@ impl Store {
                 // v5: who ended a Wi-Fi association, and why, as JSON.
                 tx.execute_batch("ALTER TABLE events ADD COLUMN cause TEXT")?;
             }
+            if version < 6 {
+                // v6: an hour's row, folded from its minutes once the hour
+                // is over, kept for a year after the minutes are gone.
+                // `network` is the fingerprint most of its minutes were on,
+                // so the network keeps its number while an hour names it.
+                tx.execute_batch(HOURS_TABLE)?;
+            }
+            if version < 7 && !self.ap_column()? {
+                // v7: the person's names for the access points a Wi-Fi
+                // event was about, as JSON; never an address.
+                tx.execute_batch("ALTER TABLE events ADD COLUMN ap TEXT")?;
+            }
             if version < SCHEMA_VERSION {
                 tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
             }
@@ -590,6 +643,28 @@ impl Store {
         } else {
             "NULL"
         })
+    }
+
+    /// Whether the events table has its `ap` column (v7), as
+    /// [`Store::cause_column`] asks for `cause`.
+    fn ap_column(&self) -> Result<bool, StoreError> {
+        if self.has_ap.get() {
+            return Ok(true);
+        }
+        let has: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('events') WHERE name = 'ap')",
+            [],
+            |r| r.get(0),
+        )?;
+        self.has_ap.set(has);
+        Ok(has)
+    }
+
+    /// The `cause` and `ap` columns to read, each nothing in its place on
+    /// an older history.
+    fn event_extra_cols(&self) -> Result<String, StoreError> {
+        let ap = if self.ap_column()? { "ap" } else { "NULL" };
+        Ok(format!("{}, {ap}", self.cause_col()?))
     }
 
     /// Whether this history's minute table has the `watched` column (v3).
@@ -991,7 +1066,7 @@ impl Store {
     pub fn event(&self, id: i64) -> Result<Option<Event>, StoreError> {
         let sql = format!(
             "SELECT id, ts, ended_ts, kind, severity, leg, detail, {} FROM events WHERE id = ?1",
-            self.cause_col()?
+            self.event_extra_cols()?
         );
         Ok(self.db.query_row(&sql, [id], Self::row_event).optional()?)
     }
@@ -1009,6 +1084,10 @@ impl Store {
             // one explained wrong.
             cause: r
                 .get::<_, Option<String>>(7)?
+                .and_then(|c| serde_json::from_str(&c).ok()),
+            // Names that do not read are none: the sentence stands alone.
+            ap: r
+                .get::<_, Option<String>>(8)?
                 .and_then(|c| serde_json::from_str(&c).ok()),
         })
     }
@@ -1046,6 +1125,24 @@ impl Store {
         rec.cause = upload_cause.then(|| cause.clone());
         self.queue_push(ts, &serde_json::to_string(&rec)?)?;
         Ok(id)
+    }
+
+    /// Keep the person's names for the access points an event was about
+    /// beside it (v7). Local only: the event's queued record, made when it
+    /// was written or closed, is not touched, and nothing is queued here.
+    pub fn set_event_ap(
+        &self,
+        event_id: i64,
+        ap: &crate::wifinames::ApPair,
+    ) -> Result<(), StoreError> {
+        if !self.ap_column()? {
+            return Ok(());
+        }
+        self.db.execute(
+            "UPDATE events SET ap = ?1 WHERE id = ?2",
+            params![serde_json::to_string(ap)?, event_id],
+        )?;
+        Ok(())
     }
 
     /// [`Store::close_event_with_detail`] for an event the `kicks` module
@@ -1086,7 +1183,7 @@ impl Store {
             "SELECT id, ts, ended_ts, kind, severity, leg, detail, {} FROM events
              WHERE ts >= ?1 OR ended_ts IS NULL OR ended_ts >= ?1
              ORDER BY ts DESC LIMIT ?2",
-            self.cause_col()?
+            self.event_extra_cols()?
         ))?;
         let rows = stmt.query_map(params![start, limit as i64], Self::row_event)?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -1103,12 +1200,14 @@ impl Store {
         limit: usize,
     ) -> Result<Vec<Event>, StoreError> {
         let mut stmt = self.db.prepare(&format!(
-            "SELECT id, ts, ended_ts, kind, severity, leg, detail, cause FROM (
-               SELECT id, ts, ended_ts, kind, severity, leg, detail, {} AS cause FROM events
+            "SELECT id, ts, ended_ts, kind, severity, leg, detail, cause, ap FROM (
+               SELECT id, ts, ended_ts, kind, severity, leg, detail, {} AS cause, {} AS ap
+               FROM events
                WHERE ts < ?2 AND (ended_ts IS NULL OR ended_ts >= ?1)
                ORDER BY ts DESC, id DESC LIMIT ?3
              ) ORDER BY ts, id",
-            self.cause_col()?
+            self.cause_col()?,
+            if self.ap_column()? { "ap" } else { "NULL" }
         ))?;
         let rows = stmt.query_map(params![from, to, limit as i64], Self::row_event)?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -1322,6 +1421,20 @@ impl Store {
         self.queue_push(rec.ts, &json)
     }
 
+    /// A module's result kept on this computer and not queued: one whose
+    /// upload gate is shut (`modules::decide`), such as a peak test run
+    /// with no service asking for it, or one the person has not agreed to
+    /// send. It is never sent later either: a gate opened afterwards opens
+    /// for results made afterwards.
+    pub fn put_module_unsent(&self, rec: &ModuleRecord) -> Result<(), StoreError> {
+        let json = serde_json::to_string(rec)?;
+        self.db.execute(
+            "INSERT INTO module_results (ts, kind, row) VALUES (?1, ?2, ?3)",
+            params![rec.ts, rec.kind, json],
+        )?;
+        Ok(())
+    }
+
     /// Every stored result of one module whose `ts` is in `[from, to)`,
     /// oldest first, results of one second in the order they were stored.
     pub fn modules_between(
@@ -1424,9 +1537,11 @@ impl Store {
         counted: &str,
         now: f64,
     ) -> Result<(Vec<Event>, Option<NewestSince>), StoreError> {
-        let mut stmt = self
-            .db
-            .prepare(&RECENT_AND_NEWEST_SQL.replace("{cause}", self.cause_col()?))?;
+        let mut stmt = self.db.prepare(
+            &RECENT_AND_NEWEST_SQL
+                .replace("{cause}", self.cause_col()?)
+                .replace("{ap}", if self.ap_column()? { "ap" } else { "NULL" }),
+        )?;
         let rows = stmt.query_map(
             params![
                 recent_from,
@@ -1436,7 +1551,7 @@ impl Store {
                 counted,
                 now as i64
             ],
-            |r| Ok((Self::row_event(r)?, r.get::<_, Option<i64>>(8)?)),
+            |r| Ok((Self::row_event(r)?, r.get::<_, Option<i64>>(9)?)),
         )?;
         let (mut recent, mut newest) = (Vec::new(), None);
         for row in rows {
@@ -1653,9 +1768,175 @@ impl Store {
             .query_row("SELECT COUNT(*) FROM queue", [], |r| r.get(0))?)
     }
 
+    // ---------------------------------------------------------------- hours
+
+    /// Whether this history has the hours table (v6), asked of the file
+    /// until it says yes: a reader that does not migrate can be handed an
+    /// older one, which has no hours to read.
+    fn has_hours(&self) -> Result<bool, StoreError> {
+        if self.has_hours.get() {
+            return Ok(true);
+        }
+        let has: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hours')",
+            [],
+            |r| r.get(0),
+        )?;
+        self.has_hours.set(has);
+        Ok(has)
+    }
+
+    /// Fold every hour that ended by `now` and is not folded yet into its
+    /// row, on a clock `tz_offset_s` east of UTC; how many were written.
+    ///
+    /// Called by the minute loop after each minute; it reads nothing until
+    /// an hour has ended, then that hour's minutes once. A history without
+    /// hours has every hour its minutes hold folded (a week, once), at most
+    /// [`FOLD_HOURS_A_CALL`] hours a call. An hour is folded from the
+    /// minutes the history has for it and never again: a minute written into an hour already folded (a
+    /// clock stepped back) stays a minute. A clock whose offset moved
+    /// starts its next hour where the last one ended, so no minute is in
+    /// two hours; that hour has fewer minutes and says so.
+    pub fn fold_hours(&self, now: i64, tz_offset_s: i64) -> Result<usize, StoreError> {
+        use crate::hours::{hour_start, row};
+        let end = hour_start(now, tz_offset_s);
+        let through = match self.hours_through.get() {
+            Some(t) => Some(t),
+            None => {
+                let t = self
+                    .meta_get(META_HOURS_THROUGH)?
+                    .and_then(|v| v.parse::<i64>().ok());
+                self.hours_through.set(t);
+                t
+            }
+        };
+        if through.is_some_and(|t| t >= end) {
+            return Ok(0);
+        }
+        // The first minute not folded yet: a history the agent was away
+        // from for days resumes there, not in the empty hours between.
+        let next: Option<i64> = self.db.query_row(
+            "SELECT MIN(ts) FROM minute WHERE ts >= ?1 AND ts < ?2",
+            params![through.unwrap_or(i64::MIN), end],
+            |r| r.get(0),
+        )?;
+        let from = match (through, next) {
+            (Some(t), Some(n)) => t.max(hour_start(n, tz_offset_s)),
+            (None, Some(n)) => hour_start(n, tz_offset_s),
+            (_, None) => end,
+        };
+        // A week of minutes is 1.8 s of parsing on a laptop (2026-12-25):
+        // a history without hours is folded a few hours a minute, never in
+        // one stall of the loop.
+        let end = end.min(from + FOLD_HOURS_A_CALL * crate::hours::HOUR_S);
+        let tx = self.db.unchecked_transaction()?;
+        let (numbered, _) = self.network_numbers()?;
+        let minutes = self.minutes_between(from, end)?;
+        let mut buckets: std::collections::BTreeMap<i64, Vec<&MinuteRow>> = Default::default();
+        for m in &minutes {
+            buckets
+                .entry(hour_start(m.ts, tz_offset_s).max(from))
+                .or_default()
+                .push(m);
+        }
+        let mut written = 0;
+        let mut put =
+            tx.prepare("INSERT OR REPLACE INTO hours (ts, network, row) VALUES (?1, ?2, ?3)")?;
+        for (t, ms) in &buckets {
+            // Most of its minutes; a tie goes to the network numbered first.
+            let mut votes: std::collections::BTreeMap<(u32, &str), usize> = Default::default();
+            for m in ms {
+                if let Some(n) = m.network.as_ref().filter(|n| !n.fingerprint.is_empty()) {
+                    let number = numbered.get(&n.fingerprint).copied().unwrap_or(u32::MAX);
+                    *votes.entry((number, n.fingerprint.as_str())).or_default() += 1;
+                }
+            }
+            let network = votes
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then(b.0.0.cmp(&a.0.0)))
+                .map(|((_, fp), _)| fp.to_string());
+            let json = serde_json::to_string(&row(*t, ms))?;
+            put.execute(params![t, network, json])?;
+            written += 1;
+        }
+        drop(put);
+        tx.execute(
+            "INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![META_HOURS_THROUGH, end.to_string()],
+        )?;
+        tx.commit()?;
+        self.hours_through.set(Some(end));
+        Ok(written)
+    }
+
+    /// The hours that start in `[from, to)`, oldest first; none from a
+    /// history that keeps no hours.
+    pub fn hours_between(&self, from: i64, to: i64) -> Result<Vec<KeptHour>, StoreError> {
+        if !self.has_hours()? {
+            return Ok(Vec::new());
+        }
+        let (numbered, _) = self.network_numbers()?;
+        let mut stmt = self.db.prepare_cached(
+            "SELECT network, row FROM hours WHERE ts >= ?1 AND ts < ?2 ORDER BY ts",
+        )?;
+        let rows = stmt.query_map(params![from, to], |r| {
+            Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (network, json) = r?;
+            out.push(KeptHour {
+                row: serde_json::from_str(&json)?,
+                number: network.as_ref().and_then(|n| numbered.get(n).copied()),
+                network,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Every network the kept hours name, with its first and last hour:
+    /// for a document of hours older than any minute (`hopsense-agent
+    /// query`), whose networks [`Store::kept_networks`] no longer lists.
+    pub fn hour_networks(&self) -> Result<Vec<KeptNetwork>, StoreError> {
+        if !self.has_hours()? {
+            return Ok(Vec::new());
+        }
+        let (numbered, _) = self.network_numbers()?;
+        let mut stmt = self.db.prepare(
+            "SELECT network, MIN(ts), MAX(ts) FROM hours
+             WHERE network IS NOT NULL AND network != ''
+             GROUP BY network ORDER BY MIN(ts), network",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (fingerprint, first, last) = r?;
+            let Some(&number) = numbered.get(&fingerprint) else {
+                continue;
+            };
+            out.push(KeptNetwork {
+                fingerprint,
+                first,
+                last,
+                minutes: 0,
+                public_ip: None,
+                country: None,
+                number,
+            });
+        }
+        Ok(out)
+    }
+
     // ---------------------------------------------------------- maintenance
 
-    /// Port of `Store.prune`, plus the queue's own horizon: lines older than
+    /// Port of `Store.prune` (hours kept a year, as the reference keeps
+    /// them), plus the queue's own horizon: lines older than
     /// `queue_days` are dropped — the sink will never see them, and saying
     /// so beats an unbounded queue. A network's number goes with the last
     /// of its minutes and checks: the history keeps no list of every
@@ -1684,10 +1965,23 @@ impl Store {
             "DELETE FROM queue WHERE ts < ?1",
             [now - queue_days * 86400],
         )?;
+        if self.has_hours()? {
+            tx.execute(
+                "DELETE FROM hours WHERE ts < ?1",
+                [now - crate::hours::KEEP_HOURS_DAYS * 86400],
+            )?;
+        }
+        let hours = if self.has_hours()? {
+            " UNION SELECT network FROM hours WHERE network IS NOT NULL"
+        } else {
+            ""
+        };
         tx.execute(
-            "DELETE FROM network_number WHERE fingerprint NOT IN (
+            &format!(
+                "DELETE FROM network_number WHERE fingerprint NOT IN (
                  SELECT network FROM minute WHERE network IS NOT NULL
-                 UNION SELECT network FROM tests WHERE network IS NOT NULL)",
+                 UNION SELECT network FROM tests WHERE network IS NOT NULL{hours})"
+            ),
             [],
         )?;
         tx.commit()?;
@@ -2331,6 +2625,114 @@ mod tests {
         assert_eq!(r.score, None, "too thin to judge is withheld, never 100");
     }
 
+    /// An hour is folded once it has ended, from the minutes it holds, and
+    /// never read again; the hour still going is left to its minutes.
+    #[test]
+    fn an_hour_is_folded_once_it_is_over() {
+        let s = Store::open_in_memory().unwrap();
+        for ts in [3_600, 3_660, 3_720, 7_200, 7_260] {
+            s.put_minute(&row(ts)).unwrap();
+        }
+        assert_eq!(
+            s.fold_hours(7_199, 0).unwrap(),
+            0,
+            "the first has not ended"
+        );
+        assert_eq!(s.fold_hours(7_200, 0).unwrap(), 1);
+        assert_eq!(s.fold_hours(7_260, 0).unwrap(), 0);
+        assert_eq!(
+            s.fold_hours(10_799, 0).unwrap(),
+            0,
+            "the second has not ended"
+        );
+        assert_eq!(s.fold_hours(10_800, 0).unwrap(), 1);
+        let hours = s.hours_between(0, i64::MAX).unwrap();
+        assert_eq!(
+            hours
+                .iter()
+                .map(|h| (h.row.t, h.row.minutes))
+                .collect::<Vec<_>>(),
+            [(3_600, 3), (7_200, 2)]
+        );
+        assert_eq!(hours[0].row.internet.p50_ms, Some(9.0));
+        assert_eq!(hours[0].network.as_deref(), Some("f"));
+        assert_eq!(hours[0].number, Some(1));
+        // The watermark is the history's: a new reader of it folds nothing.
+        assert_eq!(
+            s.meta_get(META_HOURS_THROUGH).unwrap().as_deref(),
+            Some("10800")
+        );
+    }
+
+    /// A week of minutes is folded a few hours a call, and an absence of
+    /// days costs no calls.
+    #[test]
+    fn a_history_without_hours_is_folded_a_few_hours_a_call() {
+        let s = Store::open_in_memory().unwrap();
+        for h in (0..20).chain(100..102) {
+            s.put_minute(&row(h * 3_600 + 60)).unwrap();
+        }
+        let now = 103 * 3_600;
+        let calls: Vec<usize> = (0..6).map(|_| s.fold_hours(now, 0).unwrap()).collect();
+        assert_eq!(calls, [6, 6, 6, 2, 2, 0]);
+        assert_eq!(s.hours_between(0, i64::MAX).unwrap().len(), 22);
+    }
+
+    /// Hours start on the computer's clock: half an hour east of UTC, the
+    /// hour starts on the half hour.
+    #[test]
+    fn hours_follow_the_computers_clock() {
+        let s = Store::open_in_memory().unwrap();
+        for ts in [1_740, 1_860, 5_340, 5_460] {
+            s.put_minute(&row(ts)).unwrap();
+        }
+        s.fold_hours(9_000, 1_800).unwrap();
+        let hours = s.hours_between(i64::MIN, i64::MAX).unwrap();
+        assert_eq!(
+            hours
+                .iter()
+                .map(|h| (h.row.t, h.row.minutes))
+                .collect::<Vec<_>>(),
+            [(-1_800, 1), (1_800, 2), (5_400, 1)]
+        );
+    }
+
+    /// The hours outlive the minutes, keep their network's number while
+    /// they name it, and go after a year.
+    #[test]
+    fn the_hours_are_kept_for_a_year() {
+        let s = Store::open_in_memory().unwrap();
+        s.put_minute(&row_on(3_600, "home")).unwrap();
+        s.fold_hours(7_200, 0).unwrap();
+        let day = 86_400.0;
+        s.prune(7, 7, 3_600.0 + 30.0 * day).unwrap();
+        assert!(s.minutes_since(0).unwrap().is_empty());
+        let hours = s.hours_between(0, i64::MAX).unwrap();
+        assert_eq!(hours.len(), 1);
+        assert_eq!(hours[0].number, Some(1));
+        let named = s.hour_networks().unwrap();
+        assert_eq!(named.len(), 1);
+        assert_eq!((named[0].number, named[0].first), (1, 3_600));
+        s.prune(
+            7,
+            7,
+            3_600.0 + (crate::hours::KEEP_HOURS_DAYS as f64 + 1.0) * day,
+        )
+        .unwrap();
+        assert!(s.hours_between(0, i64::MAX).unwrap().is_empty());
+    }
+
+    /// A reader handed a history from before the hours reads none.
+    #[test]
+    fn a_history_without_hours_has_none_to_read() {
+        let s = Store::open_in_memory().unwrap();
+        s.db.execute_batch("DROP TABLE hours").unwrap();
+        s.has_hours.set(false);
+        assert!(s.hours_between(0, i64::MAX).unwrap().is_empty());
+        assert!(s.hour_networks().unwrap().is_empty());
+        s.prune(7, 7, 1e9).unwrap();
+    }
+
     fn row_on(ts: i64, network: &str) -> MinuteRow {
         let mut r = row(ts);
         r.network.as_mut().unwrap().fingerprint = network.into();
@@ -2658,7 +3060,9 @@ mod tests {
         let mut stmt =
             s.db.prepare(&format!(
                 "EXPLAIN QUERY PLAN {}",
-                RECENT_AND_NEWEST_SQL.replace("{cause}", "cause")
+                RECENT_AND_NEWEST_SQL
+                    .replace("{cause}", "cause")
+                    .replace("{ap}", "ap")
             ))
             .unwrap();
         let plan: Vec<String> = stmt
@@ -3390,7 +3794,23 @@ mod tests {
             changed_ttl: None,
             changed_from: None,
             failure: None,
+            vpn: None,
+            band_mhz: None,
+            once: None,
         }
+    }
+
+    /// A result whose upload gate is shut is kept and read back like any
+    /// other, and never queued.
+    #[test]
+    fn a_module_result_kept_unsent_is_never_queued() {
+        use crate::wire::Direction;
+        let s = Store::open_in_memory().unwrap();
+        let mut peak = capacity(1_000, Direction::Down, 4);
+        peak.kind = "peak".into();
+        s.put_module_unsent(&peak).unwrap();
+        assert_eq!(s.queue_len().unwrap(), 0);
+        assert_eq!(s.modules_between("peak", 0, 2_000).unwrap(), vec![peak]);
     }
 
     /// A module's result is kept and queued beside a content check of the

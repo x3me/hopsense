@@ -1,0 +1,43 @@
+# gitleaks configuration for this tree: the default rules, and the values
+# they flag that are not secrets, allowed by value. Each value was read
+# before it was added. A value allowed here is allowed wherever it moves; a
+# value not listed is a finding, so a new one is read and added here, or it
+# is a secret and does not belong in the tree.
+title = "HopSense probe"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "public keys and made-up test values, by value"
+# Checked against the secret gitleaks extracts, whole: each is anchored.
+regexTarget = "secret"
+regexes = [
+  # The minisign public key release signatures are checked against
+  # (agent/packaging/web-install.sh's RELEASE_KEY). A public key, published
+  # on purpose: it verifies, it cannot sign.
+  '''^RWQk/lJdiC2oN5yxLMGtJkZkcsUczkQBacSG1u40kG5o30qvXDn7AwXT$''',
+
+  # Dashboard-link test tokens (spec/conformance/dashboard-link.json,
+  # core/src/weburl.rs's tests): a counting pattern and a made-up draw,
+  # never a link's.
+  '''^0123456789abcdef0123456789abcdef$''',
+  '''^9c1f5e0a7b3d2c4e6f8a0b1c2d3e4f50$''',
+  # Their hashes, each the SHA-256 of "hopsense-dashboard-v1:" and a test
+  # token above or the all-f one (the conformance cases, records.ndjson's
+  # envelope, protocol-v1.md's example).
+  '''^f10443c589ba299f39a6427c8691f3d18c152a677b9501af8b929268f19e246d$''',
+  '''^9a11527039d55ee2ec8bea94179a3426bae672545daa5594f0c959942576eea7$''',
+  '''^0d3ce76c0c0a5bdf8cff5358a108059dd0da687cd594ea70d9db69269fb6c338$''',
+
+  # Pairing test secrets (spec/conformance/pairing.json, protocol-v1.md's
+  # example): the counting pattern, then the malformed forms the cases
+  # refuse (upper case, 63 and 65 characters, a character that is not hex).
+  '''^00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff$''',
+  '''^00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF$''',
+  '''^00112233445566778899aabbccddeeff00112233445566778899aabbccddeef$''',
+  '''^00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0$''',
+  '''^00112233445566778899aabbccddeeff00112233445566778899aabbccddeefg$''',
+  # The pairing cases' "arbitrary draw": the SHA-256 of "test".
+  '''^9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08$''',
+]

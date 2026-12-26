@@ -645,6 +645,36 @@
       "line": 129,
       "type": "event",
       "accept": true
+    },
+    {
+      "line": 130,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 131,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 132,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 133,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 134,
+      "type": "module",
+      "accept": true
+    },
+    {
+      "line": 135,
+      "type": "module",
+      "accept": true
     }
   ]
 }

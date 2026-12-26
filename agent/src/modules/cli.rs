@@ -342,17 +342,22 @@ mod tests {
         assert_eq!(m::choice(&st, "capacity"), m::Choice::On);
     }
 
-    /// A module not in this version says so and is not turned on; a name
-    /// nobody knows turns nothing on or off.
+    const MAC: Here = Here {
+        os: "macos",
+        server: false,
+    };
+
+    /// A module this system cannot run says so and is not turned on; a
+    /// name nobody knows turns nothing on or off.
     #[test]
-    fn a_module_not_built_or_unknown_is_refused() {
+    fn a_module_not_for_this_system_or_unknown_is_refused() {
         let (_d, st) = store();
-        let apps = run(&st, SERVER, Verb::On(s(&["apps"])), true, false, "");
+        let apps = run(&st, MAC, Verb::On(s(&["apps"])), true, false, "");
         assert_eq!(apps.code, 2);
         assert!(
             String::from_utf8(apps.err)
                 .unwrap()
-                .contains("not in this version")
+                .contains("not on this system")
         );
         assert_eq!(m::choice(&st, "apps"), m::Choice::Unset);
         let typo = run(
@@ -379,6 +384,12 @@ mod tests {
             "{trace}"
         );
         let apps = lines.iter().find(|l| l.starts_with("apps")).unwrap();
-        assert!(apps.contains("not in this version yet"), "{apps}");
+        assert!(
+            apps.contains("off · One read of the system's table"),
+            "{apps}"
+        );
+        let on_mac = super::lines(&m::doc(Some(&st), MAC, false, 1));
+        let apps = on_mac.iter().find(|l| l.starts_with("apps")).unwrap();
+        assert!(apps.contains("not on this system"), "{apps}");
     }
 }

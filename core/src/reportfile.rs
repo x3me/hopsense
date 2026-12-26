@@ -1705,7 +1705,14 @@ pub fn build(inp: &Inputs) -> Report {
             .points
             .iter()
             .filter(|p| p.t >= lo && p.t < w.to as f64)
-            .cloned()
+            // The points as `report-v1` names them: the traffic each point
+            // has carried since 2026-12-25 is the local read interface's,
+            // and stays out of a file that leaves the computer.
+            .map(|p| RecentPoint {
+                rx_bps: None,
+                tx_bps: None,
+                ..p.clone()
+            })
             .collect();
         (!points.is_empty()).then(|| Recent {
             bucket_s: r.bucket_s.round().clamp(1.0, 3600.0) as u32,
