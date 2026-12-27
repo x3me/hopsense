@@ -9,7 +9,10 @@
 //! - `modules off <name>…`: at once. A run in progress stops on the
 //!   running agent's next look, within a second or two.
 //! - `modules defaults nexthop`: an `on` in the Nexthop plugin's name for
-//!   each of its modules with no choice yet, never over one.
+//!   each of its modules with no choice yet, never over one; and on a
+//!   Linux desktop, where nobody chose, the tray icon off in its name
+//!   (`settings::nexthop_default`): the plugin's widget is the bar's
+//!   surface then (design/bar-icon.md, *Hiding the icon*).
 //! - `modules told nexthop`: the person saw what that turned on.
 //!
 //! There is no `reset`: once a person has chosen, the choice is never
@@ -210,23 +213,38 @@ pub(crate) fn act(
             }
             code
         }
-        Verb::DefaultsNexthop => match m::defaults_nexthop(store, here, now) {
-            Ok(wrote) if wrote.is_empty() => {
-                let _ = writeln!(
-                    console.out,
-                    "nothing changed: every module has a choice, or is not in this version"
-                );
-                0
+        Verb::DefaultsNexthop => {
+            let wrote = m::defaults_nexthop(store, here, now).and_then(|wrote| {
+                // Not on a server, which draws no icon to hide.
+                let icon = !here.server && crate::settings::nexthop_default(store)?;
+                Ok((wrote, icon))
+            });
+            match wrote {
+                Ok((wrote, false)) if wrote.is_empty() => {
+                    let _ = writeln!(
+                        console.out,
+                        "nothing changed: every module has a choice, or is not in this version"
+                    );
+                    0
+                }
+                Ok((wrote, icon)) => {
+                    if !wrote.is_empty() {
+                        let _ = writeln!(console.out, "on, by Nexthop: {}", wrote.join(", "));
+                    }
+                    if icon {
+                        let _ = writeln!(
+                            console.out,
+                            "tray icon off, by Nexthop: its widget is on the bar; `settings set tray_icon on` brings the icon back"
+                        );
+                    }
+                    0
+                }
+                Err(e) => {
+                    let _ = writeln!(console.err, "modules: {e}");
+                    1
+                }
             }
-            Ok(wrote) => {
-                let _ = writeln!(console.out, "on, by Nexthop: {}", wrote.join(", "));
-                0
-            }
-            Err(e) => {
-                let _ = writeln!(console.err, "modules: {e}");
-                1
-            }
-        },
+        }
         Verb::ToldNexthop => match m::told_nexthop(store, now) {
             Ok(()) => 0,
             Err(e) => {
@@ -370,6 +388,44 @@ mod tests {
         );
         assert_eq!(typo.code, 2);
         assert_eq!(m::choice(&st, "capacity"), m::Choice::Unset, "nothing done");
+    }
+
+    const DESKTOP: Here = Here {
+        os: "linux",
+        server: false,
+    };
+
+    /// Nexthop's defaults take the tray icon out of the bar where nobody
+    /// chose, once; a person's `on` stands; a server has no icon to hide.
+    #[test]
+    fn nexthop_defaults_hide_the_icon_only_where_nobody_chose() {
+        use crate::settings::{IconChoice, LocalSettings};
+        let (_d, st) = store();
+        let first = run(&st, DESKTOP, Verb::DefaultsNexthop, false, false, "");
+        assert_eq!(first.code, 0);
+        let out = String::from_utf8(first.out).unwrap();
+        let icon = LocalSettings::load(&st).tray_icon;
+        if !crate::settings::TRAY_ICON_HERE {
+            assert_eq!(icon, None, "no icon to hide here");
+            return;
+        }
+        assert_eq!(icon, Some(IconChoice::Nexthop));
+        assert!(out.contains("tray icon off, by Nexthop"), "{out}");
+        let again = run(&st, DESKTOP, Verb::DefaultsNexthop, false, false, "");
+        let out = String::from_utf8(again.out).unwrap();
+        assert!(out.contains("nothing changed"), "{out}");
+        // The person brings it back, and the defaults leave it.
+        LocalSettings {
+            tray_icon: Some(IconChoice::On),
+            ..LocalSettings::load(&st)
+        }
+        .save(&st)
+        .unwrap();
+        run(&st, DESKTOP, Verb::DefaultsNexthop, false, false, "");
+        assert_eq!(LocalSettings::load(&st).tray_icon, Some(IconChoice::On));
+        let (_d, server) = store();
+        run(&server, SERVER, Verb::DefaultsNexthop, false, false, "");
+        assert_eq!(LocalSettings::load(&server).tray_icon, None, "a server");
     }
 
     #[test]

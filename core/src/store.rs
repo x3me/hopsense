@@ -26,14 +26,17 @@ use crate::wire::{EventRecord, ModuleRecord, TestRecord};
 /// (2026-12-25): `hours`, an hour's row folded once the hour is over and
 /// kept for a year ([`Store::fold_hours`]). v7 (2026-12-25): the event's
 /// `ap`, the person's names for the access points a Wi-Fi event was about
-/// (`crate::wifinames`), never an address. Each is added by
+/// (`crate::wifinames`), never an address. v8 (2026-12-26): the minute's
+/// `idx`, the index the agent scored it at as it closed
+/// ([`Store::put_scored_minute`]), local only and never in the row's JSON,
+/// which is the upload. Each is added by
 /// [`Store::migrate`], to a new history as to an old one, so `SCHEMA` below
 /// stays the v2 tables.
 ///
 /// An older agent handed a newer history (a downgrade) opens it as it is:
 /// `migrate` only moves a version up, and every step is additive, so a
 /// table or column it does not know is left alone.
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Whether a stored minute row is watched time, over its JSON: not measured
 /// under a sign-in page, and its router probe not refused
@@ -433,6 +436,8 @@ pub struct Store {
     hours_through: std::cell::Cell<Option<i64>>,
     /// The events table has its `ap` column (v7), once seen, as for `cause`.
     has_ap: std::cell::Cell<bool>,
+    /// The minute table has its `idx` column (v8), once seen.
+    has_idx: std::cell::Cell<bool>,
     /// SQLite row changes made through [`Store::meta_set_quiet`], subtracted
     /// from `total_changes` so the `last_alive` heartbeat does not advance
     /// [`Store::generation`] and invalidate unrelated read caches (2026-12-05).
@@ -447,6 +452,7 @@ impl Store {
             has_hours: std::cell::Cell::new(false),
             hours_through: std::cell::Cell::new(None),
             has_ap: std::cell::Cell::new(false),
+            has_idx: std::cell::Cell::new(false),
             quiet_changes: std::cell::Cell::new(0),
         }
     }
@@ -613,6 +619,12 @@ impl Store {
                 // event was about, as JSON; never an address.
                 tx.execute_batch("ALTER TABLE events ADD COLUMN ap TEXT")?;
             }
+            if version < 8 && !self.idx_column()? {
+                // v8: the index the agent scored each minute at as it
+                // closed; `NULL` for a minute it withheld one for, and for
+                // every minute an older agent wrote.
+                tx.execute_batch("ALTER TABLE minute ADD COLUMN idx INTEGER")?;
+            }
             if version < SCHEMA_VERSION {
                 tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
             }
@@ -657,6 +669,21 @@ impl Store {
             |r| r.get(0),
         )?;
         self.has_ap.set(has);
+        Ok(has)
+    }
+
+    /// Whether the minute table has its `idx` column (v8), as
+    /// [`Store::cause_column`] asks for `cause`.
+    fn idx_column(&self) -> Result<bool, StoreError> {
+        if self.has_idx.get() {
+            return Ok(true);
+        }
+        let has: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('minute') WHERE name = 'idx')",
+            [],
+            |r| r.get(0),
+        )?;
+        self.has_idx.set(has);
         Ok(has)
     }
 
@@ -756,7 +783,7 @@ impl Store {
 
     /// Store the row and queue its JSON line for upload.
     pub fn put_minute(&self, row: &MinuteRow) -> Result<(), StoreError> {
-        self.write_minute(row, true)
+        self.write_minute(row, true, None)
     }
 
     /// Store the row in local history without pushing it to the upload queue.
@@ -764,25 +791,59 @@ impl Store {
     /// records at enrolment anyway, so queueing 1,440 JSON rows a day only
     /// doubles write traffic and database size (2026-12-05).
     pub fn put_minute_local(&self, row: &MinuteRow) -> Result<(), StoreError> {
-        self.write_minute(row, false)
+        self.write_minute(row, false, None)
     }
 
-    fn write_minute(&self, row: &MinuteRow, queue: bool) -> Result<(), StoreError> {
+    /// Store the row with the index the agent scored it at as it closed
+    /// (v8, `Daemon::flush_minute`), queued for upload when `queue`. The
+    /// index is kept beside the row, never in its JSON: the upload stays
+    /// what it was, and the sink scores the minute itself.
+    pub fn put_scored_minute(
+        &self,
+        row: &MinuteRow,
+        index: Option<i64>,
+        queue: bool,
+    ) -> Result<(), StoreError> {
+        self.write_minute(row, queue, index)
+    }
+
+    fn write_minute(
+        &self,
+        row: &MinuteRow,
+        queue: bool,
+        index: Option<i64>,
+    ) -> Result<(), StoreError> {
         let json = serde_json::to_string(row)?;
-        self.db.execute(
+        // One statement either way, so a minute is one write; a history
+        // opened without migrating has no column for the index.
+        let with_idx = self.idx_column()?;
+        let sql = if with_idx {
+            "INSERT OR REPLACE INTO minute (ts, row, lag, local_p50, edge_p50, internet_p50, network, watched, idx)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+        } else {
             "INSERT OR REPLACE INTO minute (ts, row, lag, local_p50, edge_p50, internet_p50, network, watched)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                row.ts,
-                json,
-                row.lag(),
-                row.local.p50,
-                row.edge.as_ref().and_then(|e| e.p50),
-                row.internet.p50,
-                row.network.as_ref().map(|n| n.fingerprint.clone()),
-                minute_watched(row),
-            ],
-        )?;
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+        };
+        let (lag, edge, watched) = (
+            row.lag(),
+            row.edge.as_ref().and_then(|e| e.p50),
+            minute_watched(row),
+        );
+        let network = row.network.as_ref().map(|n| n.fingerprint.clone());
+        let mut values: Vec<&dyn rusqlite::ToSql> = vec![
+            &row.ts,
+            &json,
+            &lag,
+            &row.local.p50,
+            &edge,
+            &row.internet.p50,
+            &network,
+            &watched,
+        ];
+        if with_idx {
+            values.push(&index);
+        }
+        self.db.execute(sql, values.as_slice())?;
         if let Some(n) = &row.network {
             self.number_network(&n.fingerprint)?;
         }
@@ -841,6 +902,29 @@ impl Store {
     /// The minute rows whose `ts` is in `[from, to)`, oldest first: a
     /// report file's window (`spec/report-v1.md`), which ends at the export
     /// minute's start and must not take the minute being written.
+    /// The minute rows in `[from, to)`, oldest first, each with the index
+    /// the agent scored it at as it closed (v8): `None` where it withheld
+    /// one, and for every minute of an older agent or history.
+    pub fn scored_minutes_between(
+        &self,
+        from: i64,
+        to: i64,
+    ) -> Result<Vec<(MinuteRow, Option<i64>)>, StoreError> {
+        let idx = if self.idx_column()? { "idx" } else { "NULL" };
+        let mut stmt = self.db.prepare(&format!(
+            "SELECT row, {idx} FROM minute WHERE ts >= ?1 AND ts < ?2 ORDER BY ts"
+        ))?;
+        let rows = stmt.query_map(params![from, to], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (json, index) = r?;
+            out.push((serde_json::from_str(&json)?, index));
+        }
+        Ok(out)
+    }
+
     pub fn minutes_between(&self, from: i64, to: i64) -> Result<Vec<MinuteRow>, StoreError> {
         let mut stmt = self
             .db
@@ -1831,13 +1915,13 @@ impl Store {
         let end = end.min(from + FOLD_HOURS_A_CALL * crate::hours::HOUR_S);
         let tx = self.db.unchecked_transaction()?;
         let (numbered, _) = self.network_numbers()?;
-        let minutes = self.minutes_between(from, end)?;
+        let minutes = self.scored_minutes_between(from, end)?;
         let mut buckets: std::collections::BTreeMap<i64, Vec<&MinuteRow>> = Default::default();
-        for m in &minutes {
-            buckets
-                .entry(hour_start(m.ts, tz_offset_s).max(from))
-                .or_default()
-                .push(m);
+        let mut indices: std::collections::BTreeMap<i64, Vec<Option<i64>>> = Default::default();
+        for (m, index) in &minutes {
+            let t = hour_start(m.ts, tz_offset_s).max(from);
+            buckets.entry(t).or_default().push(m);
+            indices.entry(t).or_default().push(*index);
         }
         let mut written = 0;
         let mut put =
@@ -1855,7 +1939,8 @@ impl Store {
                 .into_iter()
                 .max_by(|a, b| a.1.cmp(&b.1).then(b.0.0.cmp(&a.0.0)))
                 .map(|((_, fp), _)| fp.to_string());
-            let json = serde_json::to_string(&row(*t, ms))?;
+            let scored = indices.get(t).into_iter().flatten().copied();
+            let json = serde_json::to_string(&row(*t, ms).scored(scored))?;
             put.execute(params![t, network, json])?;
             written += 1;
         }
@@ -3797,6 +3882,7 @@ mod tests {
             vpn: None,
             band_mhz: None,
             once: None,
+            lag: None,
         }
     }
 

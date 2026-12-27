@@ -2,7 +2,8 @@
 //! icon and tooltip, and the controls the tray sets (pause, quit). Plain
 //! data behind a mutex; no callbacks across threads.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use crate::version::UpdateNotice;
 
@@ -110,6 +111,9 @@ pub struct Control {
 pub struct Snapshot {
     /// Digits or the gauge on a Linux bar (`tray::display`), as chosen.
     pub tray_display: crate::tray::display::TrayDisplay,
+    /// The Linux tray icon is to be out of the bar (`settings::tray_icon`,
+    /// `Daemon::tray_hidden_now`); never on macOS or Windows.
+    pub tray_hidden: bool,
     pub t: f64,
     /// `ok`, `local-down`, `wan-down`, `tunnel-down`, `no-route`,
     /// `captive`, `paused`; empty before the loop's first publication.
@@ -249,6 +253,12 @@ pub struct Shared {
     pub snapshot: Mutex<Snapshot>,
     /// How a leave the tray asked for went, for the tray to say once.
     pub leave_notice: Mutex<Option<hopsense_core::leave::Outcome>>,
+    /// Rung when the tray icon is to come or go (`Snapshot::tray_hidden`
+    /// moved, or the loop's first publication) and when the loop ends: a
+    /// Linux tray out of the bar sleeps on it instead of waking every
+    /// second (`Shared::wait_tray`). A count, so a ring between two waits
+    /// is never missed.
+    tray_bell: (Mutex<u64>, Condvar),
 }
 
 #[cfg_attr(
@@ -270,8 +280,65 @@ impl Shared {
         self.snapshot.lock().map(|s| s.clone()).unwrap_or_default()
     }
     pub fn publish(&self, s: Snapshot) {
-        if let Ok(mut g) = self.snapshot.lock() {
-            *g = s;
+        let moved = match self.snapshot.lock() {
+            Ok(mut g) => {
+                let moved = g.t == 0.0 || g.tray_hidden != s.tray_hidden;
+                *g = s;
+                moved
+            }
+            Err(_) => false,
+        };
+        if moved {
+            self.ring_tray();
+        }
+    }
+
+    /// Whether the Linux tray icon is to be in the bar: the loop's word
+    /// once it has published, `!hidden_at_start` (the store's, read by the
+    /// tray as it starts) before.
+    #[cfg_attr(
+        not(all(target_os = "linux", feature = "tray-linux")),
+        allow(dead_code)
+    )]
+    pub fn tray_wanted(&self, hidden_at_start: bool) -> bool {
+        match self.snapshot.lock() {
+            Ok(s) if s.t != 0.0 => !s.tray_hidden,
+            _ => !hidden_at_start,
+        }
+    }
+
+    /// Wake a tray waiting in [`Shared::wait_tray`].
+    pub fn ring_tray(&self) {
+        let (count, bell) = &self.tray_bell;
+        if let Ok(mut n) = count.lock() {
+            *n = n.wrapping_add(1);
+        }
+        bell.notify_all();
+    }
+
+    /// How many times the tray's bell has rung, to wait from.
+    #[cfg_attr(
+        not(all(target_os = "linux", feature = "tray-linux")),
+        allow(dead_code)
+    )]
+    pub fn tray_rings(&self) -> u64 {
+        self.tray_bell.0.lock().map(|n| *n).unwrap_or(0)
+    }
+
+    /// Sleep until the bell rings after `seen` or `at_most` passes; the
+    /// count to wait from next.
+    #[cfg_attr(
+        not(all(target_os = "linux", feature = "tray-linux")),
+        allow(dead_code)
+    )]
+    pub fn wait_tray(&self, seen: u64, at_most: Duration) -> u64 {
+        let (count, bell) = &self.tray_bell;
+        let Ok(n) = count.lock() else {
+            return seen;
+        };
+        match bell.wait_timeout_while(n, at_most, |n| *n == seen) {
+            Ok((n, _)) => *n,
+            Err(e) => *e.into_inner().0,
         }
     }
     pub fn pause_for(&self, now: f64, seconds: f64) {
@@ -410,6 +477,47 @@ mod tests {
     /// The menu's Update is one request, taken once by the loop: a second
     /// reader (or the next tick) finds nothing, so one click starts one
     /// install (design/updates.md).
+    /// The tray's bell rings when the icon is to come or go and on the
+    /// loop's first publication, never on a publication that changes
+    /// neither, so a hidden tray sleeps through the loop's every two
+    /// seconds.
+    #[test]
+    fn the_tray_bell_rings_only_when_the_icon_moves() {
+        let shared = Shared::new();
+        let at = |t: f64, hidden: bool| Snapshot {
+            t,
+            tray_hidden: hidden,
+            ..Default::default()
+        };
+        let start = shared.tray_rings();
+        shared.publish(at(1.0, false));
+        let first = shared.tray_rings();
+        assert_eq!(first, start + 1, "the first publication");
+        shared.publish(at(3.0, false));
+        assert_eq!(shared.tray_rings(), first, "nothing moved");
+        assert_eq!(
+            shared.wait_tray(first, Duration::from_millis(20)),
+            first,
+            "a wait with no ring times out"
+        );
+        let bell = shared.clone();
+        let waiter = std::thread::spawn(move || bell.wait_tray(first, Duration::from_secs(30)));
+        std::thread::sleep(Duration::from_millis(20));
+        let asked = std::time::Instant::now();
+        shared.publish(at(5.0, true));
+        assert_eq!(waiter.join().unwrap(), first + 1);
+        assert!(
+            asked.elapsed() < Duration::from_secs(5),
+            "woken, not timed out"
+        );
+        // A ring before the wait is not missed.
+        shared.ring_tray();
+        assert_eq!(
+            shared.wait_tray(first + 1, Duration::from_secs(30)),
+            first + 2
+        );
+    }
+
     #[test]
     fn an_update_request_is_taken_once() {
         let shared = Shared::new();

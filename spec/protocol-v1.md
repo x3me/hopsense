@@ -1135,6 +1135,53 @@ Speed (*Test* above), and the peak test feeds no pillar and no index. The
 sink refuses `vpn` or `band_mhz` on any other module, an empty `vpn` or
 one past 128 bytes, and a `band_mhz` past 100000, as `schema`.
 
+`lag` (since 2026-12-26, optional) is on a `peak` part from 0.1.97: the
+round trips the agent's own probes took in the 30 seconds before the
+press (`idle_s`) and in the seconds this part held the line (`loaded_s`,
+each reading of the interface's counters carrying at least three
+quarters of the part's settled rate), no new destination and no byte more. Every key is
+written, `null` where there is no figure. `withheld` says why the loaded
+side has none, `null` when it has one: `failed`, `short` (data for under
+five seconds), `idle-busy` and `idle-missing` (the idle side withheld
+too), `few-seconds` (the line held for under five seconds); open. Each
+leg, `local` (the router), `wan` (past the router, the paired probe's)
+and `internet` (the pool's instruments), carries `idle_n` and `loaded_n`,
+the answered probes on each side, `idle_lost` and `loaded_lost` (since
+2026-12-27), the probes sent in those seconds that their probe charged as
+lost (on `wan` a pair whose router answered and whose anchor did not; a
+send this computer refused, or a probe still in flight when the part was
+kept, is neither), `idle_p50_ms` and `loaded_p50_ms` from ten answered
+ones, `idle_p95_ms` and `loaded_p95_ms` from twenty, and `rise_ms`, the
+loaded median less the idle one, below zero where it came out lower, as
+measured. A loss withholds no figure. No grade.
+
+```json
+{"type": "module", "kind": "peak", "ts": 1757318200, "ok": true,
+ "target": "cloudflare",
+ "network": {"fingerprint": "3f9a1c0e7b2d4a61", "kind": "private"},
+ "direction": "down", "streams": 4, "seconds": 10.0, "mbps": 243.6,
+ "bytes": 304500000, "band_mhz": 5180,
+ "lag": {"idle_s": 30.0, "loaded_s": 9.0, "withheld": null,
+         "local": {"idle_n": 60, "idle_lost": 0, "idle_p50_ms": 2.1,
+                   "idle_p95_ms": 4.0, "loaded_n": 18, "loaded_lost": 0,
+                   "loaded_p50_ms": 2.6, "loaded_p95_ms": null,
+                   "rise_ms": 0.5},
+         "wan": {"idle_n": 58, "idle_lost": 0, "idle_p50_ms": 6.9,
+                 "idle_p95_ms": 9.8, "loaded_n": 17, "loaded_lost": 1,
+                 "loaded_p50_ms": 35.2, "loaded_p95_ms": null,
+                 "rise_ms": 28.3},
+         "internet": {"idle_n": 89, "idle_lost": 1, "idle_p50_ms": 9.6,
+                      "idle_p95_ms": 14.2, "loaded_n": 26, "loaded_lost": 4,
+                      "loaded_p50_ms": 38.4, "loaded_p95_ms": 61.0,
+                      "rise_ms": 28.8}}}
+```
+
+The sink refuses `lag` on any other module, a count (answered or lost)
+past 100000 or below zero, a figure past 60000 ms, below zero (a rise may be, to −60000), or
+not a number, a `withheld` that is not a lower-case word, an `idle_s` or
+`loaded_s` past 300 or below zero, and a figure beside a `withheld`
+loaded side, as `schema`; an older sink stores the line whole.
+
 A `trace` record is one kept trace to one target:
 
 ```json

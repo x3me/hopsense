@@ -90,7 +90,9 @@ export default function Settings({
             </button>
           </div>
           {notices !== null ? <Notices notices={notices} stale={stale} /> : null}
-          {trayDisplay !== null ? <BarIcon display={trayDisplay} stale={stale} /> : null}
+          {trayDisplay !== null ? (
+            <BarIcon display={trayDisplay} icon={speed?.tray_icon_offered === true ? (speed.tray_icon ?? 'default') : null} stale={stale} />
+          ) : null}
           {speed !== null ? <SpeedSettings settings={speed} stale={stale} /> : null}
           <Modules stale={stale} />
           <section className="settings-section" aria-labelledby="settings-service">

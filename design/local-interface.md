@@ -151,12 +151,88 @@ gone; a test holds a document equal before and after the fold.
   there were. An hour's loss is ticked on the chart from 0.5 %, the Wi-Fi
   leg's amber ([wifi-loss](wifi-loss.md)): nearly every hour loses a
   probe somewhere.
-- **No index an hour.** The minute row carries no score, and the index
-  is scored from a live window, a day's Reliability and three hours of
-  checks; an hour's index is not a figure the model defines, so none is
-  kept or drawn. The agent could score one at the fold from the hour's
-  minutes, events and checks, as a rule of its own with its own vectors;
-  that is a decision, not a port.
+- **The index an hour** is the median of the hour's minutes' indices
+  since 2026-12-26 (*The index by the minute*, below), folded with the
+  hour's other figures; an hour folded before then keeps none.
+
+## The index by the minute `[D]` `[R]`
+
+Decided 2026-12-26 for 0.1.97: Nexthop's Events tab drew a 24-hour
+ribbon of the index and its history a week of hours, and `query` had no
+index to give it.
+
+- **As it was scored then.** A minute is kept with the index the agent
+  gave it as it closed (schema v8, the minute table's `idx`): scored at
+  the flush, from the minute's own lag (the one Responsiveness is scored
+  from once the minute is written, `scored_internet`), with Reliability
+  and Speed as the loop holds them, by the function the tray's index
+  comes from (`Daemon::score_with`). So it is the index the loop then
+  publishes from that minute, and a test holds the two equal minute by
+  minute; nothing is scored again later from stored rows, which would
+  give a figure the agent never showed. Nexthop keeps its minute's
+  `idx` the same way, scored as the minute is written.
+- **Never invented.** A minute the agent withheld the index for (a leg
+  down, a sign-in page, the probes refused, paused) is kept with none,
+  and so is every minute an older agent wrote: `index` is `null`, never a
+  zero, and nothing is filled in afterwards.
+- **Beside the row, never in it.** The row's JSON is what uploads, so
+  the index is a column of its own and the wire is unchanged; the sink
+  scores a minute from its row as it always did.
+- **An hour is the median** of its minutes' indices, rounded half to
+  even, with `index_minutes`, how many had one, beside `minutes`
+  (`hours::index_of`). The median, not the mean Nexthop's rollup takes:
+  one bad minute moves an hour of good ones by a point at most, as the
+  hour's p50s do, and an hour that was bad for most of its minutes reads
+  bad. The minutes withheld are not in it, and `index_minutes` and
+  `outage_minutes` say so; a reader that wants to mark an hour with a
+  dropout has them. Folded with the rest of the hour, so a kept hour
+  reads the same once its minutes are gone.
+- **The pillars are left out.** Responsiveness, Reliability and Speed a
+  minute would be three more columns (about 6 bytes a minute, under a
+  megabyte a year), and no reader has asked for them; Reliability and
+  Speed move over hours and days, so their minute values say little that
+  `live` does not.
+
+- **What it costs** `[R]`. Measured 2026-12-26 on a copy of this
+  laptop's history (10,104 minutes in 41.8 MB of minute pages, 174 hours
+  in 66 KB of row text), taken through SQLite's backup and given an index
+  in every minute and hour, then vacuumed:
+  - **Disk.** The column is one or two bytes a minute, about 3 KB a day,
+    and on this history it fitted in the pages' free space: the minute
+    pages and the file were the same size to the byte, 41,844,736 and
+    42,119,168. An hour's row grows by 30 bytes of text
+    (`"index":88,"index_minutes":60`), 66,132 to 71,352 for 174 hours: a
+    year of hours is about 266 KB more on the 4 MB before, and again the
+    pages did not grow here.
+  - **The upgrade.** Opening the history migrates it to v8, adding the
+    column without touching a row: 34 ms for this history's open, the
+    migration and one setting written.
+  - **The loop.** One index scored a minute, at the flush, from what the
+    loop already holds: the minute's lag, Reliability and Speed from the
+    publication's caches, and the live window's two lists, copied once.
+    The agent's CPU did not move beyond the noise between rounds
+    (*Hiding the icon*'s table in [bar icon](bar-icon.md): 0.30 and
+    0.37 % of a core before, 0.29 and 0.35 % after).
+  - **Reading.** `query --window 24h --resolution minute` grew from
+    551,698 to 615,877 bytes (three keys a row, about 45 bytes) and took
+    44 and 50 ms before, 51 and 56 ms after (median of 15 runs, two
+    rounds, release builds); by the hour, 7 days and 370 days, 12 to
+    21 ms before and after alike, the rounds' spread larger than any
+    difference.
+
+## Settings a reader can show `[R]`
+
+`live.settings` carries, since 2026-12-26, every switch a widget beside
+the agent may offer, each set with `hopsense-agent settings set <key>
+on|off`, which the running agent sees within two seconds:
+
+- `tray_icon` and `tray_icon_by` ([bar icon](bar-icon.md), *Hiding the
+  icon*): Linux only, `null` elsewhere.
+- `notify_outages`, `notify_wifi`, `notify_quality`: the desktop
+  notifications' three switches, as the details window has had them since
+  2026-10-04, kept where they always were; `settings` reads and writes
+  them, and the agent reads them again when another process wrote the
+  store, as it does the person's own settings.
 
 ## What it costs `[R]`
 
@@ -311,7 +387,8 @@ of the system:
 ## What it does not include yet `[I]`
 
 What Nexthop's panel shows and the agent does not measure or keep, a
-later addition within version 1 (new keys): a per-minute or per-hour
-index. Per-app traffic and timing as applications see it arrived on
+later addition within version 1 (new keys): the pillars by the minute.
+The index by the minute and the hour arrived on 2026-12-26 (*The index by
+the minute*), and per-app traffic and timing as applications see it on
 2026-12-25 as `live.modules.apps` and `live.modules.sockets`, on Linux,
 while each module is on ([apps](apps.md)).

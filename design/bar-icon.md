@@ -76,6 +76,110 @@ told only what changed). A redraw of every size is 0.09 ms as digits
 and 1.1 ms as gauges, where the one 32 px gauge was 0.14 ms, and sends
 21 KB where it sent 4 KB.
 
+## Hiding the icon `[D]` `[R]`
+
+Decided 2026-12-26 for 0.1.97, for Omarchy's Nexthop plugin, whose bar
+widget reads this agent (`hopsense-agent stream live`): two surfaces in
+one bar for one measurement is one too many.
+
+- **A setting of the person's, Linux only** (`tray_icon` in
+  `agent/src/settings.rs`; `hopsense-agent settings set tray_icon
+  on|off`, *Show the icon* in the details window's *Bar icon*, said back
+  in `live.json` and local-v1's `live.settings`). In the bar unless
+  turned off. macOS and Windows have no such key and refuse it in words:
+  there the icon is the way in, and nothing else opens HopSense on its
+  own. Linux has two more: `hopsense-agent open` and HopSense in the app
+  launcher (its desktop entry runs `open`, which starts a stopped agent
+  first), so a person turning the icon off is told those, once, where
+  they turned it off.
+- **At once, measuring either way.** The loop says in its snapshot
+  whether the icon is wanted (`Snapshot::tray_hidden`); the tray's
+  refresher takes the item out of the bar (`Handle::shutdown`: ksni
+  closes its D-Bus connection and its thread ends) and drops the rebind
+  check's own connection with it, or registers again, with the same
+  ladder as at start-up. Out of the bar the refresher sleeps on a bell
+  the loop rings only when the wanted state moves or the loop ends, at
+  most a minute between looks, and every second only while a panel it
+  opened is still open, to reap it. A `settings set` from a terminal is
+  seen within `SETTINGS_LOOK_EVERY_S` (2 s), the panel's request the next
+  tick, and the item leaves the watcher's list within about two seconds
+  (measured below). An agent that starts with the icon off never shows
+  it: the tray reads the choice from the store before the loop's first
+  publication.
+- **No reset.** `tray_icon` takes `on` or `off`, never `default`: once a
+  person has chosen, the choice stays theirs, as a module's does
+  ([modules](modules.md)).
+- **Off the bus, not passive.** The specification's `Passive` status
+  would hide the item on Omarchy's bar (`bucket` skips passive items)
+  `[V]`, but it keeps the connection and the refresher's tick, and other
+  hosts show passive items in an overflow. Leaving the bus hides it on
+  every host and leaves nothing running for it.
+
+### In Nexthop's name
+
+`modules defaults nexthop`, which the plugin runs on its first run on an
+agent, also turns the icon off in its name (`IconChoice::Nexthop`), on a
+Linux desktop and only where nobody chose, as it turns its modules on.
+Run again it changes nothing; a person who turns the icon on has chosen
+and the defaults never come back over it.
+
+- **Why it is safe.** The plugin's widget is the bar's surface then: it
+  shows the same index, opens the same history, and its user installed
+  it to have exactly that on the bar. The person is not left without a
+  way in: the widget is one, the launcher entry and `hopsense-agent
+  open` are two more.
+- **And if the widget goes.** Off in Nexthop's name is off only while a
+  reader streams `live`, which the widget does all the time it is on the
+  bar (its `reader-live` mark, rewritten every 4 s), and for five minutes
+  after the last read (`NEXTHOP_READER_GONE_S`). A bar's restart, which
+  Omarchy makes on every theme change, takes seconds, and a login starts
+  the widget within them, so the icon never flashes back for those; a
+  plugin removed or switched off leaves no computer measuring with
+  nothing on screen for longer than the five minutes. The widget coming
+  back takes the icon away again. Off by the person is off whatever reads.
+- **The Omarchy pin stays as it is** (`omarchy.rs`). The pin is the
+  item's `Id` in the tray widget's `pinned` list, and the widget walks the
+  items on the bus and asks each whether it is pinned
+  (`plugins/bar/widgets/Tray.qml`, `bucket` and `classifyItem`) `[V]`: an
+  id with no item is never drawn and costs nothing, and when the icon
+  comes back it is pinned where it was.
+  Unpinning at a hide and pinning at a show would write the shell's
+  settings twice a toggle, and the rule since 2026-10-18 is to pin once,
+  at a first install, and never again over an unpin.
+
+### What it costs `[R]`
+
+Measured 2026-12-26 on this laptop (Omarchy, Wi-Fi), release builds of
+the agent before and after the change, each on a state folder of its own
+and on a private session bus with a stand-in watcher and host that reads
+the icon and tooltip whenever the item says they changed, as a bar does,
+so nothing reached the real bar; 150 s a phase after 40 s, read from
+`/proc` (CPU time, context switches over every thread), two rounds
+alternated, and the same binary headless for the floor.
+
+| | CPU, % of a core | switches/s | threads | sockets | session-bus connections | resident |
+|---|---|---|---|---|---|---|
+| before, icon in the bar | 0.30, 0.37 | 32.0, 27.8 | 20 | 9 | 2 | 15.7 MB |
+| after, icon in the bar | 0.29, 0.35 | 30.4, 26.5 | 20 | 9-10 | 2 | 15.6-15.7 MB |
+| after, turned off while running | 0.33, 0.35 | 23.8, 23.9 | 17 | 7 | 0 | 15.7-15.8 MB |
+| after, started with it off | 0.34 | 23.2 | 17 | 7 | 0 | 13.2 MB |
+| after, headless | 0.31 | 24.9 | 15 | 7 | 0 | 13.1 MB |
+
+- **Nothing in the bar costs less than an icon there**: no item, no ksni
+  thread, no connection to the session bus at all (2 before, its own and
+  the rebind check's), three fewer threads and two or three fewer
+  sockets, and 3 to 7 fewer wakeups a second, the refresher's tick and
+  the host's reads among them; an agent started with it off is a headless
+  one but for two sleeping threads, in memory too. One turned off while
+  running keeps the 2.6 MB its tray had touched, which the allocator does
+  not hand back. CPU is the probes' and did not move beyond the noise
+  between rounds (0.29 to 0.37 %).
+- **At once.** The item left the watcher's list 0.1, 2.0 and 2.1 s after
+  `settings set tray_icon off` returned, and was back 1.9 s after `on`:
+  the terminal's write is seen at the loop's next look, every 2 s.
+- **Before and after with the icon shown** are the same within the
+  rounds' spread: the change costs an icon in the bar nothing.
+
 ## With no account `[I]`
 
 An agent with no account shows its score and colours as an enrolled one

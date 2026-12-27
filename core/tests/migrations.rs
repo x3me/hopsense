@@ -106,6 +106,7 @@ fn sample_module() -> ModuleRecord {
         vpn: None,
         band_mhz: None,
         once: None,
+        lag: None,
     }
 }
 
@@ -119,8 +120,11 @@ fn write_fixture_for_current_schema() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        s.put_minute(&sample_row(1757300100)).unwrap();
-        s.put_minute(&sample_row(1757300160)).unwrap();
+        // v8: each minute with the index it was scored at as it closed.
+        s.put_scored_minute(&sample_row(1757300100), Some(91), true)
+            .unwrap();
+        s.put_scored_minute(&sample_row(1757300160), Some(88), true)
+            .unwrap();
         let id = s
             .open_event(
                 1757300161,
@@ -400,6 +404,44 @@ fn every_released_schema_migrates_and_reads_back() {
             s.set_event_ap(newest, &pair).unwrap();
             assert_eq!(s.events(1e12, 1, 1.8e9).unwrap()[0].ap, Some(pair));
         }
+        // v8: each minute's index, the fixture's own from v8 on, and the
+        // hour folded from them their median; every older history's
+        // minutes and hours read with none, never a zero.
+        let indices: Vec<Option<i64>> = s
+            .scored_minutes_between(0, i64::MAX)
+            .unwrap()
+            .into_iter()
+            .map(|(_, i)| i)
+            .collect();
+        if version >= 8 {
+            assert_eq!(indices, [Some(91), Some(88)], "{}", fixture.display());
+            assert_eq!(hours[0].row.index, Some(90), "89.5, half to even");
+            assert_eq!(hours[0].row.index_minutes, 2);
+        } else {
+            assert!(indices.iter().all(Option::is_none), "{}", fixture.display());
+            assert_eq!(hours[0].row.index, None, "{}", fixture.display());
+            assert_eq!(hours[0].row.index_minutes, 0);
+            s.put_scored_minute(&sample_row(1757300220), Some(77), false)
+                .unwrap();
+            assert_eq!(
+                s.scored_minutes_between(1757300220, 1757300221).unwrap()[0].1,
+                Some(77),
+                "{}: takes one",
+                fixture.display()
+            );
+        }
+        // A reader that does not migrate reads an older history's minutes
+        // with no index, never an error.
+        let unmigrated = Store::open_read_only(fixture).unwrap();
+        assert_eq!(
+            unmigrated
+                .scored_minutes_between(0, i64::MAX)
+                .unwrap()
+                .len(),
+            2,
+            "{}",
+            fixture.display()
+        );
         // A reader that does not migrate reads every older history's events
         // with no names, never an error.
         let read_only = Store::open_read_only(fixture).unwrap();
@@ -411,6 +453,9 @@ fn every_released_schema_migrates_and_reads_back() {
         // The migrated database is at the current version and re-opens.
         drop(s);
         let again = Store::open(&path).unwrap();
-        assert_eq!(again.minutes_since(0).unwrap().len(), rows.len());
+        assert_eq!(
+            again.minutes_since(0).unwrap().len(),
+            rows.len() + usize::from(version < 8)
+        );
     }
 }

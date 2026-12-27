@@ -1528,6 +1528,63 @@ pub struct ModuleRecord {
     /// other module. Additive: an older sink stores the line whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<String>,
+    /// `peak` (2026-12-26): the round trips the agent's own probes took
+    /// just before the press and while this part held the line
+    /// ([`PeakLag`], `hopsense_core::peak::lag`, `design/modules.md`).
+    /// Absent on every other module and from an agent before 0.1.97.
+    /// Additive: an older sink stores the line whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lag: Option<PeakLag>,
+}
+
+/// The round trips beside one part of a peak test (2026-12-26): the
+/// agent's own probes, idle in the [`PeakLag::idle_s`] seconds before the
+/// press and loaded in the seconds this part held the line, per leg. Every
+/// key is always written, `null` where there is no figure.
+///
+/// - `idle_s`: the idle window's length; `loaded_s` the seconds this part
+///   held the line (each a reading of the interface's counters with at
+///   least three quarters of the part's settled rate), `0` when not
+///   counted.
+/// - `withheld`: why the loaded side has no figure, `null` when it has:
+///   `failed` (the part failed or was stopped), `short` (it carried data
+///   for under five seconds), `idle-busy` (this computer moved traffic for
+///   half the idle window or more), `idle-missing` (too few idle round
+///   trips to the internet), `few-seconds` (it held the line for under five
+///   seconds). Open.
+/// - `local` (the router), `wan` (past the router, from the paired probe)
+///   and `internet` (the whole round trip, the pool's seated instruments).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PeakLag {
+    pub idle_s: f64,
+    pub loaded_s: f64,
+    pub withheld: Option<String>,
+    pub local: LegLag,
+    pub wan: LegLag,
+    pub internet: LegLag,
+}
+
+/// One leg's round trips beside a peak test's part, in milliseconds: the
+/// answered probes on each side (`idle_n`, `loaded_n`) and the lost ones
+/// (`idle_lost`, `loaded_lost`: sent in the side's seconds and charged as
+/// lost by their own probe; a refused send or one still in flight is
+/// neither), the answered ones' median from ten and their 95th percentile
+/// from twenty, and `rise_ms`, the loaded median less the idle one, as
+/// measured: below zero when the loaded median came out lower, never
+/// clamped. A loss withholds no figure.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LegLag {
+    pub idle_n: u32,
+    pub idle_lost: u32,
+    pub idle_p50_ms: Option<f64>,
+    pub idle_p95_ms: Option<f64>,
+    pub loaded_n: u32,
+    pub loaded_lost: u32,
+    pub loaded_p50_ms: Option<f64>,
+    pub loaded_p95_ms: Option<f64>,
+    pub rise_ms: Option<f64>,
 }
 
 /// One hop of a trace (`trace@1`): the time-to-live its echoes were sent

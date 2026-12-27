@@ -112,7 +112,10 @@ The rule is pinned row by row in `core/src/modules/tests.rs`.
   the plugin may run it at every start and pick up a module a later
   release builds. `by: nexthop` sets precedence and is not authority: any
   program running as this user could write it. The safeguard is that it
-  never uploads.
+  never uploads. On a Linux desktop it also turns the tray icon off in
+  the plugin's name where nobody chose, its widget being the bar's
+  surface then, and only while that widget reads ([bar
+  icon](bar-icon.md), *Hiding the icon*).
 - **Told once.** Until `modules told nexthop` runs, the document's
   `defaults` has `told: false` and a `line` ("Apps, socket timing, the
   peak test and Wi-Fi drop reasons are on, as in Nexthop."), built from
@@ -176,6 +179,114 @@ The line's speed at its peak, measured only when someone presses for it
   the computer only past the upload gate: enrolled, the service's `peak`
   section on, and the test on by the person's own choice; a plugin's on
   keeps it here (`spec/protocol-v1.md`, *Module*).
+
+## The round trip under load
+
+A speed alone does not say whether the connection stayed usable while it
+was full, and that is the half a person feels: 8 ms at rest and 200 ms
+under load is a line that tests fine and ruins a call. So each part of a
+press says what the agent's own probes measured just before the press
+and while that part held the line, in milliseconds, per leg
+(`core/src/peak/lag.rs`, 2026-12-26). The rule is the old idle/loaded
+split's (`model/src/load.rs`), on a load we chose rather than one we
+noticed, and it keeps none of that split's faults: the loaded side was
+every probe since the test began, its ramp and the gap between its parts
+included.
+
+- **No new destination, no byte more.** The router probe, the paired
+  probe and the pool's seated instruments, read back from their series.
+  The interface's counters the loop reads every tick anyway decide which
+  seconds count.
+- **Idle**: the 30 seconds before the first part started, the panel's own
+  live window, so the idle figure is the round trip the person saw just
+  before pressing. Samples taken while this computer moved more than the
+  busy floor (each sample's load tag, the floor [own-traffic](own-traffic.md)
+  reads) are left out. Half the window or more of them, and the press says
+  `idle-busy`; fewer than ten idle round trips to the internet (the agent
+  had just started, the probes were lost), `idle-missing`. Either withholds
+  the idle side too.
+- **Loaded**: each half-second reading of the counters inside the part
+  whose bytes in the part's direction came to at least three quarters of
+  the part's settled rate, the median of its readings. On a press measured
+  on 5 GHz Wi-Fi (154 Mbit/s down, 43 up), every half second wholly inside
+  a part carried at least 0.77 of its median, the line's own dips
+  included, while a half second the data started or stopped in carried
+  from 0.06 to 1.07 of it by where the edge fell, and the connections
+  opening and the gap between the parts under 0.07 `[R]`. Three quarters
+  keeps every whole one and an edge only when three quarters of it carried
+  data: a probe in the rest may have gone out before the data started, and
+  would flatter the figure. Counted on the interface, not as the engine
+  writes: an upload's bytes run ahead of the wire by its connections' send
+  buffers, seconds of a slow uplink, so its ramp would read as held.
+- **Withheld**, with a word: `failed` (the part did not finish), `short`
+  (it carried data for under five seconds by the engine's own window, as
+  on a line faster than 640 Mbit/s down or 320 up, which moves the caps in
+  less), `few-seconds` (it held the line for under five seconds), and the
+  two above. Five seconds is ten readings, and at the probes' two a second
+  the ten samples a side the old split asked for.
+- **Per leg**: `local` (the router: the Wi-Fi and the router), `wan` (past
+  the router, the paired probe's differences, floored and withheld when
+  inverted as the far leg always is, [paired-legs](paired-legs.md)) and
+  `internet` (the whole round trip, the seated instruments merged as the
+  Lag is). Each side's median from ten answered probes and its 95th from
+  twenty, and the rise, loaded median less idle. A queue in the Wi-Fi
+  shows on `local`; one on the line on `wan`.
+- **Lost** (2026-12-27). A full queue drops probes, and a median taken
+  over the ones that came back reads lower than the line was, while
+  saying nothing of what it left out. So each side of each leg counts,
+  beside its answered probes, the probes sent in its seconds that their
+  own probe charged as lost (`idle_lost`, `loaded_lost`): an echo or a
+  connection with no answer within its grace (2.25 s for an echo at the
+  default cadence, the 2 s connect, QUIC's 0.9 s), stamped when it was
+  sent, the loss every other figure of the agent counts. On `wan` a lost
+  pair is one whose router answered and whose anchor did not, a loss past
+  the router; a pair the router did not answer says nothing of that leg
+  and is the router's. Two things are not lost:
+  - a send this computer refused (a firewall, a permission): nothing
+    reached the wire, and the probe records nothing
+    ([blocked-and-no-network](blocked-and-no-network.md)). The one state
+    in which the agent records a refused send as a lost probe, nothing
+    getting out while the Wi-Fi stays associated, is not this computer
+    refusing but the router behind the access point gone, its outage by
+    that note's rule; a press neither starts nor goes on in it
+    (`no-network`);
+  - a probe still in flight. A part is read only once the slowest seated
+    instrument's grace and a tick have passed since it ended (2.75 s), so
+    a probe sent in its last held second is counted as what became of
+    it, by when it was sent: an answer that came after the part ended is
+    an answer, a loss charged then is a loss. A part kept before that, as
+    the agent stops, counts the probes still out as neither.
+
+  A loss withholds no figure: a side's median still needs ten answered
+  probes, as before, and a part with fewer says it lost the rest. The
+  panel adds the internet's share lost under load to its line when any
+  was ("+33 ms down · +25 ms up · 4 % of probes lost", over the parts with
+  a loaded side) and, behind the (i), each part's losses leg by leg and
+  those before the press.
+- **As measured.** A loaded median below the idle one is said with a
+  minus sign, never clamped: on the press above the upload's pairs read
+  6.3 ms idle and 5.2 loaded, a router answering its own echoes more
+  slowly than it forwards while busy, which pairs always read a little
+  low.
+- **When.** A part waits after it ends until the probes sent in its last
+  seconds have been answered or charged as lost (the slowest seated
+  instrument's grace and a tick, 2.75 s at the default cadence), then its
+  round trips are read and it is kept. The download is kept while the
+  upload runs; the press's answer comes that much later.
+- **No grade.** Milliseconds only, until they have been checked on real
+  connections. The figures never reach Speed, the index or a verdict.
+- **Where it is said.** Each part's `module` record carries `lag`
+  (`spec/protocol-v1.md`, *Module*); the local contract's `tests` and
+  `live.modules.peak.last_lag` carry both parts (`spec/local-v1.md`); the
+  panel says "Round trip under load: +33 ms down · +25 ms up" under the
+  figures with each leg, idle to loaded, behind its (i), as does
+  `hopsense-agent peak`; a service's Tests tab has the same clause in its
+  Peak tests table.
+- **What it costs.** Reading a part's round trips takes about 30
+  microseconds; while a press runs the loop keeps one counter reading a
+  tick, a few kilobytes a press. On that press the agent used 0.72 s of
+  CPU over its 26 s and its memory went from 12.3 to 14.7 MB, as a press
+  did before.
 
 ## A capacity run asked for now
 

@@ -661,6 +661,12 @@ pub struct PeakView {
     /// The press this answers: its id, as the click got it back.
     pub id: Option<String>,
     pub message: Option<String>,
+    /// With a result: the round trip under load each way, one clause
+    /// ("Round trip under load: +18 ms down · +42 ms up",
+    /// `hopsense_core::peak::lag::lag_line`), and behind its (i) each
+    /// part's legs, idle to loaded (`lag_details`). None before 0.1.97.
+    pub lag: Option<String>,
+    pub lag_tip: Vec<String>,
 }
 
 /// The peak button's state from the agent's snapshot: none while the
@@ -681,12 +687,25 @@ pub fn peak_view(live: Option<&LiveFile>, stale: bool, now: f64) -> Option<PeakV
         });
     }
     Some(match &p.outcome {
-        Some(o) if now - (o.at as f64) < CHECK_RESULT_SHOWN_S => PeakView {
-            stage: o.result.clone(),
-            phase: None,
-            id: Some(o.id.clone()),
-            message: Some(o.message.clone()),
-        },
+        Some(o) if now - (o.at as f64) < CHECK_RESULT_SHOWN_S => {
+            // The round trips are the press's own only beside its figures:
+            // `last_*` is the newest press, the one an `ok` or `failed`
+            // outcome answers.
+            let lag = p
+                .last_lag
+                .as_ref()
+                .filter(|_| matches!(o.result.as_str(), "ok" | "failed"));
+            PeakView {
+                stage: o.result.clone(),
+                phase: None,
+                id: Some(o.id.clone()),
+                message: Some(o.message.clone()),
+                lag: lag.and_then(hopsense_core::peak::lag::lag_line),
+                lag_tip: lag
+                    .map(hopsense_core::peak::lag::lag_details)
+                    .unwrap_or_default(),
+            }
+        }
         _ => PeakView {
             stage: "idle".into(),
             ..PeakView::default()
@@ -762,6 +781,13 @@ pub struct SettingsView {
     /// The most one check moves, bytes: what Settings says a metered check
     /// costs.
     pub check_max_bytes: u64,
+    /// The Linux tray icon's choice as the agent keeps it (2026-12-26):
+    /// `on`, `off`, `nexthop`, or none made. Never sent back with the
+    /// speed check's settings: the bar's section asks for it alone
+    /// (`set_tray_icon`).
+    pub tray_icon: Option<String>,
+    /// The agent offers the tray icon's switch (Linux).
+    pub tray_icon_offered: bool,
 }
 
 /// The last check against the plan, behind Speed's (i): display only, the
@@ -2837,6 +2863,33 @@ mod tests {
         assert_eq!(build(&local(None), 1_001.0).tray_display, None);
     }
 
+    /// The tray icon's choice reaches Settings as the agent said it, with
+    /// whether the agent offers the switch; an older agent says neither.
+    #[test]
+    fn the_tray_icon_choice_follows_the_agent() {
+        let mut live = healthy();
+        let file: LiveFile = serde_json::from_value(serde_json::json!({
+            "settings": {
+                "plan_down_mbps": null, "plan_up_mbps": null, "check_interval_min": null,
+                "metered_checks": false, "tray_icon": "nexthop", "tray_icon_offered": true,
+                "check_every_min": 60, "check_max_bytes": 44_000_000
+            }
+        }))
+        .unwrap();
+        live.settings = file.settings;
+        let v = build(&local(Some(live.clone())), 1_001.0);
+        let s = v.settings.unwrap();
+        assert_eq!(s.tray_icon.as_deref(), Some("nexthop"));
+        assert!(s.tray_icon_offered);
+        let older: LiveFile = serde_json::from_value(serde_json::json!({
+            "settings": { "metered_checks": false, "check_every_min": 60, "check_max_bytes": 1 }
+        }))
+        .unwrap();
+        live.settings = older.settings;
+        let s = build(&local(Some(live)), 1_001.0).settings.unwrap();
+        assert_eq!((s.tray_icon, s.tray_icon_offered), (None, false));
+    }
+
     /// The address on the internet stop is masked to its first two parts
     /// (the page reveals it on a tap), only from a fresh snapshot, and
     /// absent before a check has asked.
@@ -3683,6 +3736,80 @@ mod tests {
             )
         );
         assert_eq!(stage(&live, 1_010.0 + CHECK_RESULT_SHOWN_S), "idle");
+        assert_eq!(peak_view(Some(&live), false, 1_020.0).unwrap().lag, None);
+    }
+
+    /// A press's result carries its round trips under load (2026-12-26):
+    /// the internet's rise each way in one clause, each part's legs behind
+    /// the (i); a refusal, which ran nothing, carries none, whatever the
+    /// last press said.
+    #[test]
+    fn a_peak_result_says_its_round_trip_under_load() {
+        use hopsense_core::peak::lag::PressLag;
+        use hopsense_core::peak::{Live, Outcome};
+        use hopsense_core::wire::{LegLag, PeakLag};
+        let leg = |idle: f64, loaded: f64| LegLag {
+            idle_n: 60,
+            idle_p50_ms: Some(idle),
+            loaded_n: 18,
+            loaded_p50_ms: Some(loaded),
+            rise_ms: Some(((loaded - idle) * 100.0).round() / 100.0),
+            ..LegLag::default()
+        };
+        let part = |internet: LegLag, local: LegLag| PeakLag {
+            idle_s: 30.0,
+            loaded_s: 9.0,
+            local,
+            internet,
+            ..PeakLag::default()
+        };
+        let mut live = healthy();
+        live.modules.peak = Some(Live {
+            last_lag: Some(PressLag {
+                down: Some(part(leg(9.6, 38.4), leg(2.1, 2.6))),
+                up: Some(part(leg(9.6, 51.0), leg(2.1, 30.0))),
+            }),
+            outcome: Some(Outcome {
+                id: "abc".into(),
+                asked: 990,
+                at: 1_010,
+                result: "ok".into(),
+                message: "Peak: 244 Mbit/s down \u{b7} 38.2 up".into(),
+                ..Outcome::default()
+            }),
+            ..Live::default()
+        });
+        let v = peak_view(Some(&live), false, 1_020.0).unwrap();
+        assert_eq!(
+            v.lag.as_deref(),
+            Some("Round trip under load: +29 ms down \u{b7} +41 ms up")
+        );
+        assert_eq!(
+            v.lag_tip,
+            vec![
+                "Download, 9.0 s under load: internet 9.6 \u{2192} 38 ms \u{b7} router 2.1 \u{2192} 2.6 ms",
+                "Upload, 9.0 s under load: internet 9.6 \u{2192} 51 ms \u{b7} router 2.1 \u{2192} 30 ms",
+            ]
+        );
+        // Probes lost under the upload (2026-12-27): one clause more, and
+        // which leg lost them behind the (i).
+        let p = live.modules.peak.as_mut().unwrap();
+        let up = p.last_lag.as_mut().unwrap().up.as_mut().unwrap();
+        up.internet.loaded_lost = 4;
+        up.local.loaded_lost = 2;
+        let v = peak_view(Some(&live), false, 1_020.0).unwrap();
+        assert_eq!(
+            v.lag.as_deref(),
+            Some("Round trip under load: +29 ms down \u{b7} +41 ms up \u{b7} 10 % of probes lost")
+        );
+        assert_eq!(
+            v.lag_tip.get(2).map(String::as_str),
+            Some("Upload, lost under load: internet 4 of 22 \u{b7} router 2 of 20")
+        );
+        let p = live.modules.peak.as_mut().unwrap();
+        p.outcome.as_mut().unwrap().result = "cap".into();
+        let v = peak_view(Some(&live), false, 1_020.0).unwrap();
+        assert_eq!((v.lag, v.lag_tip.len()), (None, 0), "a refusal ran nothing");
     }
 
     /// The button's stage comes from what the agent says (2026-09-18):

@@ -275,6 +275,12 @@ pub const CONTENT_INTERVAL_MIN_FLOOR: u64 = 15;
 /// settings (`crate::settings`): one `PRAGMA data_version`, a few
 /// microseconds.
 pub const SETTINGS_LOOK_EVERY_S: f64 = 2.0;
+/// How long a tray icon hidden in Nexthop's name stays hidden after the
+/// last reader of `live` (the plugin's bar widget) went: past a bar's own
+/// restart (Omarchy restarts its bar on every theme change, a few
+/// seconds) and a login's start, short enough that a plugin taken off the
+/// bar leaves no computer measuring unseen for long.
+pub const NEXTHOP_READER_GONE_S: f64 = 300.0;
 /// One retry after a failed check, seconds (reference `CONTENT_RETRY_S`).
 pub const CONTENT_RETRY_S: f64 = 300.0;
 /// A prompt check this long after a network change (reference: 90 s settle).
@@ -728,6 +734,16 @@ pub struct Daemon {
     /// `settings set` from a terminal is seen within a few seconds.
     settings: crate::settings::LocalSettings,
     settings_seen: (f64, Option<i64>),
+    /// The newest minute written and the index it was kept with
+    /// (`minute_index`), for the test that holds it to the one published.
+    minute_index: Option<(i64, Option<i64>)>,
+    /// When a reader of `live` was last seen while the tray icon is off in
+    /// Nexthop's name (`tray_hidden_now`), from the first look; `None`
+    /// under any other choice.
+    nexthop_reader_at: Option<f64>,
+    /// What `tray_hidden_now` said at the last publication, handed to the
+    /// tray in the snapshot.
+    tray_hidden: bool,
     /// The Wi-Fi, internet and websites alerts' memory.
     quality: crate::notices::QualityWatch,
     /// This computer's blocks that were said on the desktop
@@ -1735,6 +1751,9 @@ impl Daemon {
             tray_display,
             settings,
             settings_seen,
+            minute_index: None,
+            nexthop_reader_at: None,
+            tray_hidden: false,
             quality: crate::notices::QualityWatch::default(),
             blocks,
             awake_since: None,
@@ -3342,6 +3361,11 @@ impl Daemon {
         // The minute's accumulation takes the same reading; it keeps its own
         // run, restarting itself on a counter that goes backwards.
         self.traffic.sample(now, c);
+        // A peak test's seconds that held the line are read from these
+        // (`peak::lag`): one push a tick while a press runs.
+        if let Some(run) = self.modules.peak.running.as_mut() {
+            run.note_reading(now, c);
+        }
         self.recent_traffic.sample(now, c);
         // This computer's traffic as the person is shown it: its own,
         // longer window, and no reading while the agent's speed check
@@ -3898,6 +3922,7 @@ impl Daemon {
             &mut self.started_at,
             &mut self.lookup_checked_at,
             &mut self.asked_check,
+            &mut self.nexthop_reader_at,
         ] {
             carry_opt(t, step_s);
         }
@@ -5625,12 +5650,18 @@ impl Daemon {
             stopped_by: None,
             down: None,
             up: None,
+            part_started: now,
+            spans: Vec::new(),
+            readings: Vec::new(),
+            unstored: Vec::new(),
         });
     }
 
     /// The press in flight: stopped when a guard no longer allows it, each
     /// finished part recorded and settled, the upload started once the
-    /// download is in, and the press's outcome once both are.
+    /// download is in, each part kept once its probes' last answers have
+    /// landed with the round trips beside it (`peak::lag`), and the press's
+    /// outcome once both are.
     fn poll_peak(&mut self, now: f64) {
         use crate::modules::peak::stopped_words;
         use hopsense_core::peak as p;
@@ -5667,7 +5698,7 @@ impl Daemon {
             let run = self.modules.peak.running.as_ref().expect("checked above");
             self.check_band(run.band, run.started, now)
         };
-        let uploads = self.modules.peak.uploads;
+        let due = now + self.peak_settle_s();
         let Some(run) = self.modules.peak.running.as_mut() else {
             return;
         };
@@ -5688,15 +5719,14 @@ impl Daemon {
                 part.result.bytes,
                 part.result.wire_bytes,
             );
-            let kept = if uploads {
-                self.store.put_module(&rec)
-            } else {
-                self.store.put_module_unsent(&rec)
-            };
-            if let Err(e) = kept {
-                log::error!("store: peak: {e}");
-            }
-            match part.result.direction {
+            let direction = part.result.direction;
+            run.spans.push(hopsense_core::peak::lag::Span {
+                direction,
+                start: run.part_started,
+                end: now,
+            });
+            run.unstored.push((due, direction));
+            match direction {
                 Direction::Down => run.down = Some(rec),
                 Direction::Up => run.up = Some(rec),
             }
@@ -5715,11 +5745,7 @@ impl Daemon {
             rec.kind = "peak".into();
             rec.vpn = run.vpn.clone();
             run.last_ts = Some(rec.ts);
-            let _ = if uploads {
-                self.store.put_module(&rec)
-            } else {
-                self.store.put_module_unsent(&rec)
-            };
+            run.unstored.push((due, direction));
             match direction {
                 Direction::Down => run.down = Some(rec),
                 Direction::Up => run.up = Some(rec),
@@ -5749,26 +5775,29 @@ impl Daemon {
                 rec.kind = "peak".into();
                 rec.vpn = run.vpn.clone();
                 run.last_ts = Some(rec.ts);
-                let _ = if uploads {
-                    self.store.put_module(&rec)
-                } else {
-                    self.store.put_module_unsent(&rec)
-                };
+                run.unstored.push((due, Direction::Up));
                 run.up = Some(rec);
             } else {
                 run.part = Some((Direction::Up, up.max_bytes));
+                run.part_started = now;
                 run.ticket = self.deps.capacity.start(vec![up], run.stop.clone());
                 run.ticket.proceed();
             }
         }
-        if run.part.is_some() {
+        self.store_peak_parts(now, false);
+        let Some(run) = self.modules.peak.running.as_ref() else {
+            return;
+        };
+        if run.part.is_some() || !run.unstored.is_empty() {
             return;
         }
-        // Over: both parts recorded.
+        // Over: both parts recorded and kept.
         let run = self.modules.peak.running.take().expect("checked above");
+        // Our own traffic to the last part's end, as a check's is.
+        let ended = run.spans.iter().map(|s| s.end).fold(run.started, f64::max);
         self.content
             .own_spans
-            .push_back((run.started, now + THROUGHPUT_WINDOW_S));
+            .push_back((run.started, ended + THROUGHPUT_WINDOW_S));
         let parts: Vec<_> = run.down.iter().chain(run.up.iter()).cloned().collect();
         let presses = p::presses(&parts);
         let last = presses
@@ -5787,10 +5816,85 @@ impl Daemon {
             run.ledger.spent(),
             run.ledger.left()
         );
+        if let Some(l) = &last.lag {
+            for line in hopsense_core::peak::lag::lag_line(l)
+                .into_iter()
+                .chain(hopsense_core::peak::lag::lag_details(l))
+            {
+                log::info!("peak test: {line}");
+            }
+        }
         self.modules.peak.last = Some(last);
         self.modules
             .peak
             .settle(&run.asked, now, result, "", message);
+    }
+
+    /// How long a part waits before it is kept: until the probes sent in
+    /// its last seconds have been answered or charged as lost, the slowest
+    /// seated instrument's grace and a tick.
+    fn peak_settle_s(&self) -> f64 {
+        f64::max(self.local_grace_s(), self.wan_grace_s()) + TICK_S
+    }
+
+    /// Keep each part of the press in flight whose probes have landed
+    /// (every one with `all`, as the agent stops), its round trips read
+    /// from the probes' series beside it.
+    fn store_peak_parts(&mut self, now: f64, all: bool) {
+        use hopsense_core::peak::lag;
+        use hopsense_core::wire::Direction;
+        let Some(run) = self.modules.peak.running.as_mut() else {
+            return;
+        };
+        let mut due = Vec::new();
+        run.unstored.retain(|&(at, direction)| {
+            let ready = all || at <= now;
+            if ready {
+                due.push(direction);
+            }
+            !ready
+        });
+        let uploads = self.modules.peak.uploads;
+        for direction in due {
+            let reading = {
+                let run = self.modules.peak.running.as_ref().expect("checked above");
+                let span = run.spans.iter().find(|s| s.direction == direction).copied();
+                let from = run.started - lag::IDLE_S;
+                let to = span.map_or(now, |s| s.end) + 1.0;
+                let probes = lag::Probes {
+                    local: in_window(&self.local, from, to),
+                    wan: in_window(&self.pair, from, to),
+                    internet: self.seated_lists_in(from, to),
+                };
+                let rec = match direction {
+                    Direction::Down => run.down.as_ref(),
+                    Direction::Up => run.up.as_ref(),
+                };
+                rec.map(|rec| {
+                    lag::part_lag(
+                        run.started,
+                        span.as_ref(),
+                        rec.ok,
+                        rec.seconds,
+                        &run.readings,
+                        &probes,
+                    )
+                })
+            };
+            let run = self.modules.peak.running.as_mut().expect("checked above");
+            let Some(rec) = run.record_mut(direction) else {
+                continue;
+            };
+            rec.lag = reading;
+            let kept = if uploads {
+                self.store.put_module(rec)
+            } else {
+                self.store.put_module_unsent(rec)
+            };
+            if let Err(e) = kept {
+                log::error!("store: peak: {e}");
+            }
+        }
     }
 
     /// The trace module's settings while it may run on this machine: a
@@ -7112,11 +7216,11 @@ impl Daemon {
         }
         let row = MinuteRow::build(inputs);
         self.minute_tails = Some((now, minute_tails(&row)));
-        let written = if self.identity.enrolled() {
-            self.store.put_minute(&row)
-        } else {
-            self.store.put_minute_local(&row)
-        };
+        let index = self.minute_index(now);
+        self.minute_index = Some((row.ts, index));
+        let written = self
+            .store
+            .put_scored_minute(&row, index, self.identity.enrolled());
         match written {
             Ok(()) => log::debug!(
                 "minute {}: local p50 {:?} internet p50 {:?} loss {:?} lag {:?}",
@@ -7140,6 +7244,31 @@ impl Daemon {
             Err(e) => log::warn!("store: fold_hours: {e}"),
         }
         self.keep_loss_minute(&row, now);
+    }
+
+    /// The index this minute is kept with (`query`'s rows, local-v1): the
+    /// one the loop publishes from it, scored now that it is the minute the
+    /// lag is scored from (`scored_internet`), as the sink scores a minute
+    /// from its own row. Withheld (`None`) wherever the published index is:
+    /// a leg down, a sign-in page, the probes refused, nothing in the live
+    /// window. Reliability and Speed are the loop's as they stand, read
+    /// from its caches; nothing here reads the store again.
+    fn minute_index(&self, now: f64) -> Option<i64> {
+        // `flush_minute` has just made this minute the scored one.
+        let scored_lag = self
+            .minute_internet
+            .as_ref()
+            .filter(|(at, _)| now - at <= SCORED_MINUTE_FRESH_S)
+            .map(|(_, s)| s)
+            .filter(|s| s.count > 0)
+            .and_then(score::lag_ms);
+        let local = since(&self.local, LIVE_STATS_WINDOW_S, now);
+        let sampled = !local.is_empty()
+            || self
+                .seated_lists(LIVE_STATS_WINDOW_S, now)
+                .iter()
+                .any(|l| !l.is_empty());
+        self.score_with(now, scored_lag, sampled).0
     }
 
     /// The row's tunnel: the one up at the flush, or else the one whose
@@ -8225,7 +8354,7 @@ impl Daemon {
     /// store's `data_version` moves, looked at every
     /// [`SETTINGS_LOOK_EVERY_S`].
     fn watch_settings(&mut self, now: f64) {
-        if let Some(settings) = crate::settings::take_request(&self.state_dir, now) {
+        if let Some(settings) = crate::settings::take_request(&self.state_dir, now, self.settings) {
             if let Err(e) = settings.save(&self.store) {
                 log::warn!("settings: {e}");
             }
@@ -8245,6 +8374,45 @@ impl Daemon {
                 log::info!("settings from another process: {settings:?}");
                 self.settings = settings;
             }
+            // The notification switches too, which `settings set notify_*`
+            // writes (2026-12-26); the panel's own request is taken by
+            // `take_notice_request`.
+            let notices = crate::notices::NoticeSettings::load(&self.store);
+            if notices != self.notice_settings {
+                log::info!("notification switches from another process: {notices:?}");
+                self.notice_settings = notices;
+            }
+        }
+    }
+
+    /// Whether the Linux tray icon is to be out of the bar now
+    /// (`design/bar-icon.md`, *Hiding the icon*): turned off by the person,
+    /// or off in Nexthop's name while a reader streams `live` (the plugin's
+    /// bar widget does, all the time it is on the bar) and for
+    /// [`NEXTHOP_READER_GONE_S`] after the last, so a plugin taken off the
+    /// bar never leaves a computer measuring with nothing on screen. Never
+    /// off Linux.
+    fn tray_hidden_now(&mut self, now: f64) -> bool {
+        use crate::settings::IconChoice;
+        if !crate::settings::TRAY_ICON_HERE {
+            return false;
+        }
+        match self.settings.tray_icon {
+            None | Some(IconChoice::On) => {
+                self.nexthop_reader_at = None;
+                false
+            }
+            Some(IconChoice::Off) => true,
+            Some(IconChoice::Nexthop) => {
+                // From the first look on: a start waits for the bar's widget
+                // as long as it would for one that went away.
+                let mut seen = *self.nexthop_reader_at.get_or_insert(now);
+                if self.marked(now, Mark::ReaderLive) {
+                    seen = now;
+                    self.nexthop_reader_at = Some(now);
+                }
+                now - seen < NEXTHOP_READER_GONE_S
+            }
         }
     }
 
@@ -8255,6 +8423,7 @@ impl Daemon {
         let up = (sizes.up_runs * sizes.up_streams) as u64 * sizes.up_cap;
         crate::settings::Published {
             chosen: self.settings,
+            tray_icon_offered: crate::settings::TRAY_ICON_HERE,
             check_every_min: self
                 .settings
                 .check_every_min(self.probe_config.content_check.interval_min),
@@ -8493,11 +8662,28 @@ impl Daemon {
     /// eligible. Withheld — `None` — while a leg is confirmed down, because
     /// every input describes a window that mostly predates the outage.
     fn score_now(&self, now: f64, live: &Live) -> (Option<i64>, Speed, Option<f64>) {
+        self.score_with(
+            now,
+            live.scored_lag,
+            live.internet.count > 0 || live.local.count > 0,
+        )
+    }
+
+    /// [`Daemon::score_now`] from its two inputs off the live reading: the
+    /// lag Responsiveness is scored from, and whether the live window holds
+    /// any probe at all. One function, so the index a minute is stored with
+    /// (`flush_minute`) is the one the loop publishes from that minute.
+    fn score_with(
+        &self,
+        now: f64,
+        scored_lag: Option<f64>,
+        live_sampled: bool,
+    ) -> (Option<i64>, Speed, Option<f64>) {
         let speed = self.speed_now(now);
         // From the minute the sink scores, not the live 30 s: six probes lost
         // in a minute's last half read 66 on the panel and 76 on the
         // dashboard (scoring-review 11, 2026-09-23).
-        let responsiveness = live.scored_lag.map(|l| score::responsiveness(Some(l)));
+        let responsiveness = scored_lag.map(|l| score::responsiveness(Some(l)));
         // Charged against a day watched on this network; withheld under an
         // hour watched (spec 1.2.0, design/reliability-per-network.md),
         // so a machine pays a real outage its share of the hours it was
@@ -8528,7 +8714,7 @@ impl Daemon {
         let state = self.state();
         let measuring = !self.paused
             && state != "no-route"
-            && (live.internet.count > 0 || live.local.count > 0)
+            && live_sampled
             && self.internet_blocked().is_none();
         let index = if measuring
             && score::scored_now(state)
@@ -8923,6 +9109,7 @@ impl Daemon {
             .filter(|e| e.isp.p50.is_some() && e.beyond.p50.is_some());
         self.shared.publish(Snapshot {
             tray_display: self.tray_display,
+            tray_hidden: self.tray_hidden,
             t: live.t,
             state: live.state.clone(),
             index,
@@ -9471,6 +9658,7 @@ impl Daemon {
         if now - self.last_live >= LIVE_EVERY_S {
             self.last_live = now;
             self.update_own_traffic(now);
+            self.tray_hidden = self.tray_hidden_now(now);
             let mut live = self.compose_live(now);
             self.publish_snapshot(&live);
             // From the snapshot the tray just received, not a second read.
@@ -9641,6 +9829,9 @@ impl Daemon {
                 );
             }
         }
+        // A press's parts already in are kept, with what their probes said.
+        let now = self.deps.clock.now();
+        self.store_peak_parts(now, true);
         self.stop_probes();
         self.modules.stop("stopping");
         let _ = std::fs::remove_file(self.live_dir.join(hopsense_core::statedir::LIVE_FILE));

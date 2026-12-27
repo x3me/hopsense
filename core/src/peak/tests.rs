@@ -188,6 +188,7 @@ fn part(ts: i64, direction: Direction, mbps: Option<f64>, failure: Option<&str>)
         vpn: Some("wg0".into()),
         band_mhz: Some(5180),
         once: None,
+        lag: None,
     }
 }
 

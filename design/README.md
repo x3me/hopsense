@@ -68,7 +68,9 @@ with its date.
   the rule of who wins (the person's off everywhere), the stricter gate
   on uploads, `modules_said`, the command line, the panel's rows and the
   Nexthop plugin's defaults, told once; and the peak test, run only when
-  pressed, within caps compiled in, never Speed.
+  pressed, within caps compiled in, never Speed, with the round trip
+  under load each way from the agent's own probes, only the seconds a
+  part held the line.
 - [`apps.md`](apps.md): apps using the network and timing as they see it
   (`apps`, `sockets`, Linux). The kernel's table of TCP connections read
   in process, programs named from `/proc` within a deadline, rates and

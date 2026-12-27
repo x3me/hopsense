@@ -846,13 +846,41 @@ function PeakStatus({
     }
   }, [answered, onPressed])
   const result = !busy && view.peak?.message != null && now < shownUntil
+  const [lagOpen, setLagOpen] = useState(false)
   if (!view.peak || (!busy && !result && pressed === null)) return null
+  const lag = result ? view.peak.lag : null
+  const lagTip = view.peak.lag_tip ?? []
   return (
     <div className="check-status" data-testid="peak-status">
       <div className="check-line">
         {busy ? <LoaderCircle aria-hidden="true" className="spin" size={12} strokeWidth={2.2} /> : null}
         <span aria-live="polite">{text}</span>
       </div>
+      {/* The round trip under load each way, its legs behind the (i) (2026-12-26). */}
+      {lag ? (
+        <div className="check-line" data-testid="peak-lag">
+          <span>{lag}</span>
+          {lagTip.length ? (
+            <button
+              type="button"
+              className="i"
+              aria-label="Round trips idle and under load"
+              aria-expanded={lagOpen}
+              onClick={() => setLagOpen((o) => !o)}
+              data-peak-lag-info=""
+            >
+              <Info size={11} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {lag && lagOpen ? (
+        <div className="peak-lag-tip" data-peak-lag-tip="">
+          {lagTip.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }

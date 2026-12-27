@@ -601,16 +601,20 @@ pub(crate) fn wake_shutdown() {
 /// the waits, so a quit still exits promptly. Returns `None` only when the
 /// agent is shutting down, and the caller then measures headless — which is
 /// a real mode, not a failure.
+///
+/// Also `None` once the icon is no longer wanted (`settings::tray_icon`
+/// turned off while no bar would take it): asked before every attempt.
 fn register(
     shared: &Arc<Shared>,
     running: &Arc<AtomicBool>,
     state_dir: &Path,
     brand: &str,
     panel: &Arc<Mutex<PanelProcess>>,
+    wanted: &dyn Fn() -> bool,
 ) -> Option<(ksni::blocking::Handle<HopTray>, Watched)> {
     let mut attempt: u32 = 0;
     loop {
-        if !running.load(std::sync::atomic::Ordering::Relaxed) {
+        if !running.load(std::sync::atomic::Ordering::Relaxed) || !wanted() {
             return None;
         }
         // `spawn` consumes the tray, so each attempt builds a fresh one. It
@@ -659,50 +663,126 @@ fn register(
     }
 }
 
+/// How long a tray out of the bar sleeps between looks when nothing rings
+/// its bell (`Shared::wait_tray`): the icon wanted again and the loop
+/// ending both ring it, so this is only a floor under a missed ring.
+const OUT_OF_BAR_WAIT: Duration = Duration::from_secs(60);
+
+/// The item in the bar, and what is held only while it is there: the
+/// rebind check's own connection and its memory.
+struct InBar {
+    handle: ksni::blocking::Handle<HopTray>,
+    watched: Watched,
+    /// None if the bus refused one, and then ksni's own watching is all
+    /// there is, which is what there was before.
+    bus: Option<zbus::blocking::Connection>,
+    rebind: Rebind,
+}
+
+impl InBar {
+    fn new((handle, watched): (ksni::blocking::Handle<HopTray>, Watched)) -> InBar {
+        let bus = match zbus::blocking::connection::Builder::session().and_then(watcher_bus) {
+            Ok(c) => Some(c),
+            Err(e) => {
+                log::warn!(
+                    "tray: no session bus for the rebind check ({e}); relying on ksni alone"
+                );
+                None
+            }
+        };
+        InBar {
+            handle,
+            watched,
+            bus,
+            rebind: Rebind::default(),
+        }
+    }
+
+    /// Take the item out of the bar: ksni closes its connection and its
+    /// thread ends, and the rebind check's connection goes with this. Not
+    /// waited for, as at a rebind: a bar that hangs must not hold the
+    /// refresher.
+    fn leave(self) {
+        let _ = self.handle.shutdown();
+    }
+}
+
+/// Whether the person's settings leave the icon out of the bar as the
+/// agent starts, read before the loop has said: so an icon turned off
+/// never shows for the moment before its first publication.
+fn hidden_at_start(state_dir: &Path) -> bool {
+    hopsense_core::store::Store::open_existing(&state_dir.join("history.db"))
+        .map(|s| crate::settings::LocalSettings::load(&s).tray_icon_off())
+        .unwrap_or(false)
+}
+
 pub fn run(cfg: AgentConfig, state_dir: PathBuf, running: Arc<AtomicBool>) -> i32 {
     let shared = Shared::new();
     let brand = crate::config::brand();
+    let hidden_at_start = hidden_at_start(&state_dir);
     let mut measurement =
         Measurement::start(cfg, state_dir.clone(), running.clone(), shared.clone());
 
     let panel = Arc::new(Mutex::new(PanelProcess::default()));
-    let tray = match register(&shared, &running, &state_dir, &brand.name, &panel) {
-        Some(h) => h,
-        // `register` gave up only because `running` is already false: the
-        // agent is shutting down, so stopping the loop and waiting is the
-        // right call, and it keeps `join` a used path on this platform too.
-        None => return measurement.join(),
-    };
 
-    // ksni owns its own thread, so the refresh is a plain loop here. The
-    // same loop asks the watcher, every REBIND_EVERY_TICKS, whether the item
-    // is still listed, and registers again when a bar has restarted and
-    // forgotten it.
-    let refresher = {
-        let running = running.clone();
-        let shared = shared.clone();
-        let state_dir = state_dir.clone();
-        let brand_name = brand.name.clone();
-        std::thread::Builder::new()
+    // ksni owns its own thread, so the refresh is a plain loop here. It
+    // puts the item in the bar while the icon is wanted and takes it out
+    // when it is not (`settings::tray_icon`, design/bar-icon.md, *Hiding
+    // the icon*), and while it is in, asks the watcher every
+    // REBIND_EVERY_TICKS whether the item is still listed, and registers
+    // again when a bar has restarted and forgotten it.
+    let refresher =
+        {
+            let running = running.clone();
+            let shared = shared.clone();
+            let state_dir = state_dir.clone();
+            let brand_name = brand.name.clone();
+            std::thread::Builder::new()
             .name("tray-refresh".into())
             .spawn(move || {
-                let (mut handle, mut watched) = tray;
-                // One connection for the life of the thread; none at all
-                // if the bus refuses one, and then ksni's own watching is
-                // all there is, which is what there was before.
-                let bus = match zbus::blocking::connection::Builder::session().and_then(watcher_bus)
-                {
-                    Ok(c) => Some(c),
-                    Err(e) => {
-                        log::warn!(
-                            "tray: no session bus for the rebind check ({e}); relying on ksni alone"
-                        );
-                        None
-                    }
-                };
-                let mut rebind = Rebind::default();
+                let wanted = || shared.tray_wanted(hidden_at_start);
+                let mut in_bar: Option<InBar> = None;
+                let mut rings = shared.tray_rings();
                 let mut ticks: u32 = 0;
                 while running.load(std::sync::atomic::Ordering::Relaxed) {
+                    match (wanted(), in_bar.is_some()) {
+                        (true, false) => {
+                            match register(
+                                &shared,
+                                &running,
+                                &state_dir,
+                                &brand_name,
+                                &panel,
+                                &wanted,
+                            ) {
+                                Some(t) => {
+                                    in_bar = Some(InBar::new(t));
+                                    ticks = 0;
+                                }
+                                // Stopping, or no longer wanted: the loop's
+                                // top decides which.
+                                None => continue,
+                            }
+                        }
+                        (false, true) => {
+                            if let Some(bar) = in_bar.take() {
+                                bar.leave();
+                                log::info!(
+                                    "tray: the icon is out of the bar, as chosen; measuring goes on"
+                                );
+                            }
+                        }
+                        _ => {}
+                    }
+                    let Some(bar) = in_bar.as_mut() else {
+                        // Out of the bar: no item and no connection. The
+                        // bell wakes this when the icon is wanted again or
+                        // the loop ends; a panel this agent opened is
+                        // reaped every second while it is open.
+                        let open = panel.try_lock().map_or(true, |mut p| p.open_now());
+                        rings = shared.wait_tray(rings, if open { TICK } else { OUT_OF_BAR_WAIT });
+                        continue;
+                    };
                     std::thread::sleep(TICK);
                     // A dismissed panel is reaped here, on the tick, rather
                     // than at the next click, so it never sits in the process
@@ -711,33 +791,36 @@ pub fn run(cfg: AgentConfig, state_dir: PathBuf, running: Arc<AtomicBool>) -> i3
                     if let Ok(mut panel) = panel.try_lock() {
                         panel.reap();
                     }
-                    if let Some((model, mark, look)) = watched.next() {
-                        handle.update(|t: &mut HopTray| t.show(model, mark, look));
+                    if let Some((model, mark, look)) = bar.watched.next() {
+                        bar.handle.update(|t: &mut HopTray| t.show(model, mark, look));
                     }
                     ticks = ticks.wrapping_add(1);
                     if ticks % REBIND_EVERY_TICKS != 0 {
                         continue;
                     }
-                    let Some(bus) = bus.as_ref() else { continue };
-                    if !rebind.observe(&look_at_watcher(bus)) {
+                    let Some(bus) = bar.bus.as_ref() else { continue };
+                    if !bar.rebind.observe(&look_at_watcher(bus)) {
                         continue;
                     }
                     // The bar exists and does not know us: drop the item
                     // it forgot and claim a fresh one, with the same
                     // ladder as at start-up.
-                    let _ = handle.shutdown();
-                    match register(&shared, &running, &state_dir, &brand_name, &panel) {
-                        Some(t) => {
-                            (handle, watched) = t;
+                    let _ = bar.handle.shutdown();
+                    match register(&shared, &running, &state_dir, &brand_name, &panel, &wanted)
+                    {
+                        Some((handle, watched)) => {
+                            (bar.handle, bar.watched) = (handle, watched);
                             log::info!("tray: the bar restarted; registered again");
                         }
-                        None => break,
+                        None => in_bar = None,
                     }
                 }
-                let _ = handle.shutdown();
+                if let Some(bar) = in_bar {
+                    let _ = bar.handle.shutdown();
+                }
             })
             .expect("spawn the tray refresher")
-    };
+        };
 
     // Wait, not join: `join` asks the loop to stop, which is the event-loop
     // platforms' shutdown path and was, for one day in 2026-09, why this

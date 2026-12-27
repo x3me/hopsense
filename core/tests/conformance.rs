@@ -864,6 +864,7 @@ fn records() -> Vec<String> {
         vpn: None,
         band_mhz: None,
         once: None,
+        lag: None,
     };
     out.push(serde_json::to_string(&capacity).unwrap());
     let capacity_refused = ModuleRecord {
@@ -1115,6 +1116,7 @@ fn records() -> Vec<String> {
         vpn: Some("wg0@AMS".into()),
         band_mhz: Some(5180),
         once: None,
+        lag: None,
     };
     out.push(serde_json::to_string(&peak_down).unwrap());
     let peak_up = ModuleRecord {
@@ -1137,7 +1139,7 @@ fn records() -> Vec<String> {
         ooo_pct: None,
         failure: Some("down:http-429".into()),
         vpn: None,
-        ..peak_down
+        ..peak_down.clone()
     };
     out.push(serde_json::to_string(&peak_refused).unwrap());
     let peak_up_after = ModuleRecord {
@@ -1167,6 +1169,102 @@ fn records() -> Vec<String> {
         ..once_down.clone()
     };
     out.push(serde_json::to_string(&once_stopped).unwrap());
+    // A press's round trips (`lag`, 2026-12-26, design/modules.md),
+    // appended last: its download with the queue past the router, its
+    // upload with the queue in the Wi-Fi's and a pairs' median a little
+    // under the idle one, kept as measured; then a press made while this
+    // computer moved traffic, its loaded side withheld. The probes each
+    // side lost beside the answered ones (2026-12-27): a few under load
+    // each way, one at rest.
+    use hopsense_core::wire::{LegLag, PeakLag};
+    let leg = |idle: (u32, f64, Option<f64>),
+               loaded: (u32, Option<f64>, Option<f64>),
+               rise: Option<f64>| LegLag {
+        idle_n: idle.0,
+        idle_p50_ms: Some(idle.1),
+        idle_p95_ms: idle.2,
+        loaded_n: loaded.0,
+        loaded_p50_ms: loaded.1,
+        loaded_p95_ms: loaded.2,
+        rise_ms: rise,
+        ..LegLag::default()
+    };
+    let lost = |g: LegLag, idle_lost: u32, loaded_lost: u32| LegLag {
+        idle_lost,
+        loaded_lost,
+        ..g
+    };
+    let lag_down = ModuleRecord {
+        ts: 1757318200,
+        vpn: None,
+        lag: Some(PeakLag {
+            idle_s: 30.0,
+            loaded_s: 9.0,
+            withheld: None,
+            local: leg((60, 2.1, Some(4.0)), (18, Some(2.6), None), Some(0.5)),
+            wan: lost(
+                leg((58, 6.9, Some(9.8)), (17, Some(35.2), None), Some(28.3)),
+                0,
+                1,
+            ),
+            internet: lost(
+                leg(
+                    (89, 9.6, Some(14.2)),
+                    (26, Some(38.4), Some(61.0)),
+                    Some(28.8),
+                ),
+                1,
+                4,
+            ),
+        }),
+        ..peak_down.clone()
+    };
+    out.push(serde_json::to_string(&lag_down).unwrap());
+    let lag_up = ModuleRecord {
+        ts: 1757318211,
+        vpn: None,
+        lag: Some(PeakLag {
+            idle_s: 30.0,
+            loaded_s: 9.5,
+            withheld: None,
+            local: lost(
+                leg((60, 2.1, Some(4.0)), (18, Some(24.8), None), Some(22.7)),
+                0,
+                1,
+            ),
+            wan: leg((58, 6.9, Some(9.8)), (19, Some(6.4), None), Some(-0.5)),
+            internet: lost(
+                leg(
+                    (89, 9.6, Some(14.2)),
+                    (28, Some(31.2), Some(48.5)),
+                    Some(21.6),
+                ),
+                1,
+                0,
+            ),
+        }),
+        ..peak_up_after.clone()
+    };
+    out.push(serde_json::to_string(&lag_up).unwrap());
+    let withheld = |idle_n: u32, loaded_n: u32| LegLag {
+        idle_n,
+        loaded_n,
+        ..LegLag::default()
+    };
+    let lag_busy = ModuleRecord {
+        ts: 1757318500,
+        vpn: None,
+        lag: Some(PeakLag {
+            idle_s: 30.0,
+            loaded_s: 9.0,
+            withheld: Some("idle-busy".into()),
+            local: withheld(24, 18),
+            wan: withheld(23, 18),
+            internet: lost(withheld(35, 27), 0, 2),
+        }),
+        ..peak_down.clone()
+    };
+    out.push(serde_json::to_string(&lag_busy).unwrap());
     out
 }
 

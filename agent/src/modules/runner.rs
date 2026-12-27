@@ -280,6 +280,7 @@ pub(crate) fn record(
         vpn: None,
         band_mhz: None,
         once: None,
+        lag: None,
     }
 }
 

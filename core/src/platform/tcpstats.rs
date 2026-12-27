@@ -190,7 +190,14 @@ mod tests {
         // loopback nothing arrives out of order.
         assert!(stats.data_segs_in.is_some(), "tcpi_data_segs_in from 4.6");
         assert_eq!(stats.rcv_ooopack, Some(0), "tcpi_rcv_ooopack from 5.4");
-        // Everything reached the server: nothing is left unacknowledged.
+        // Everything reached the server, so nothing stays unacknowledged.
+        // The server's last ACK can still be on its way when its read
+        // returns (a loaded machine: CI's runners, or this one under
+        // other builds), so wait for it, up to two seconds.
+        let waited = std::time::Instant::now();
+        while unacked(&client) != Some(0) && waited.elapsed() < std::time::Duration::from_secs(2) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         assert_eq!(unacked(&client), Some(0));
         assert!(receive_buffer(&client).is_some_and(|b| b > 0));
     }

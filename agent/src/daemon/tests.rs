@@ -36,6 +36,7 @@ mod kicks;
 mod leaving;
 mod link_seams;
 mod loop_clock_steps;
+mod minute_index;
 mod moving;
 mod no_account_update;
 mod now_on;
@@ -49,6 +50,7 @@ mod server_speed;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod terminal_update;
 mod trace;
+mod tray_icon;
 mod tunnel_in_window;
 mod withdrawn;
 

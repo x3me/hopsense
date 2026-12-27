@@ -121,6 +121,20 @@ pub fn peak(
             {
                 let _ = writeln!(c.err, "Why: {f}");
             }
+            // The press's round trips (2026-12-26): the newest press's,
+            // which an `ok` or `failed` outcome is.
+            if let Some(l) = live
+                .as_ref()
+                .and_then(|l| l.last_lag.as_ref())
+                .filter(|_| matches!(o.result.as_str(), "ok" | "failed"))
+            {
+                if let Some(line) = p::lag::lag_line(l) {
+                    let _ = writeln!(c.out, "{line}");
+                }
+                for line in p::lag::lag_details(l) {
+                    let _ = writeln!(c.out, "  {line}");
+                }
+            }
             return if o.result == "ok" { 0 } else { 1 };
         }
         let taken = p::pending(state_dir).is_none_or(|r| r.id != req.id);
@@ -266,6 +280,70 @@ mod tests {
         assert_eq!(
             r.err,
             "Waiting for a speed check to finish…\nMeasuring the download…\nMeasuring the upload…\n"
+        );
+    }
+
+    /// The figures come with the round trip under load (2026-12-26), each
+    /// part's legs indented under it, and the share lost under load with
+    /// which leg lost it (2026-12-27); a part withheld says why.
+    #[test]
+    fn the_figures_come_with_the_round_trip_under_load() {
+        use hopsense_core::wire::{LegLag, PeakLag};
+        let leg = |idle: f64, loaded: f64| LegLag {
+            idle_n: 60,
+            idle_p50_ms: Some(idle),
+            loaded_n: 18,
+            loaded_p50_ms: Some(loaded),
+            rise_ms: Some(((loaded - idle) * 100.0).round() / 100.0),
+            ..LegLag::default()
+        };
+        let lag = p::lag::PressLag {
+            down: Some(PeakLag {
+                idle_s: 30.0,
+                loaded_s: 9.0,
+                internet: leg(9.6, 38.4),
+                local: leg(2.1, 2.6),
+                ..PeakLag::default()
+            }),
+            up: Some(PeakLag {
+                idle_s: 30.0,
+                loaded_s: 3.5,
+                withheld: Some("few-seconds".into()),
+                ..PeakLag::default()
+            }),
+        };
+        // Two of the download's probes to the internet lost (2026-12-27).
+        let mut lag = lag;
+        lag.down.as_mut().unwrap().internet.loaded_lost = 2;
+        let r = run(Args::default(), true, |req, t| {
+            let Some(req) = req else { return Some(on()) };
+            Some(if t < 2.0 {
+                Live {
+                    running: true,
+                    asked: Some(req.at),
+                    ..on()
+                }
+            } else {
+                Live {
+                    last_lag: Some(lag.clone()),
+                    outcome: Some(p::Outcome {
+                        id: req.id.clone(),
+                        result: "ok".into(),
+                        message: "Peak: 244 Mbit/s down · 38.2 up".into(),
+                        ..Default::default()
+                    }),
+                    ..on()
+                }
+            })
+        });
+        assert_eq!(r.code, 0, "{}", r.err);
+        assert_eq!(
+            r.out,
+            "Peak: 244 Mbit/s down · 38.2 up\n\
+             Round trip under load: +29 ms down · up not measured · 10 % of probes lost\n  \
+             Download, 9.0 s under load: internet 9.6 → 38 ms · router 2.1 → 2.6 ms\n  \
+             Download, lost under load: internet 2 of 20\n  \
+             Upload: not measured, it did not fill the line long enough\n"
         );
     }
 

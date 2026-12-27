@@ -17,7 +17,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use hopsense_core::peak::lag::{self, Span};
 use hopsense_core::peak::{self as p, Ledger, Outcome};
+use hopsense_core::platform::Counters;
 use hopsense_core::wire::{Direction, ModuleRecord, Network};
 
 use crate::deps::CapacityTicket;
@@ -63,15 +65,62 @@ pub(crate) struct Run {
     pub stopped_by: Option<&'static str>,
     pub down: Option<ModuleRecord>,
     pub up: Option<ModuleRecord>,
+    /// When the part in flight started, on the wall clock.
+    pub part_started: f64,
+    /// Each part as it ran: its direction, start and end.
+    pub spans: Vec<Span>,
+    /// The interface's counters at each tick of the press, oldest first,
+    /// at most `lag::READINGS_KEPT`: which seconds a part held the line.
+    pub readings: Vec<(f64, Counters)>,
+    /// Parts in and not yet stored: each waits until its probes' last
+    /// answers have landed (`Daemon::peak_settle_s`), then its round trips
+    /// are read and it is kept (`lag`).
+    pub unstored: Vec<(f64, Direction)>,
 }
 
 impl Run {
     /// The phase `live.json` says.
+    /// While its last part's probes land, the part it last ran.
     pub fn phase(&self) -> Option<&'static str> {
-        match self.part {
-            Some((Direction::Down, _)) => Some("download"),
-            Some((Direction::Up, _)) => Some("upload"),
-            None => None,
+        let direction = self
+            .part
+            .map(|(d, _)| d)
+            .or_else(|| self.spans.last().map(|s| s.direction))?;
+        Some(match direction {
+            Direction::Down => "download",
+            Direction::Up => "upload",
+        })
+    }
+
+    /// One reading of the interface's counters, at a tick of the press.
+    pub fn note_reading(&mut self, now: f64, c: Counters) {
+        if self.readings.len() >= lag::READINGS_KEPT {
+            self.readings.remove(0);
+        }
+        self.readings.push((now, c));
+    }
+
+    /// The record of the part that ran `direction`, once in.
+    pub fn record_mut(&mut self, direction: Direction) -> Option<&mut ModuleRecord> {
+        match direction {
+            Direction::Down => self.down.as_mut(),
+            Direction::Up => self.up.as_mut(),
+        }
+    }
+
+    /// Across a step of the wall clock: every time it keeps.
+    pub fn carry_across_step(&mut self, step_s: f64) {
+        self.started += step_s;
+        self.part_started += step_s;
+        for s in &mut self.spans {
+            s.start += step_s;
+            s.end += step_s;
+        }
+        for r in &mut self.readings {
+            r.0 += step_s;
+        }
+        for u in &mut self.unstored {
+            u.0 += step_s;
         }
     }
 }
@@ -83,6 +132,7 @@ pub(crate) struct Last {
     pub down_mbps: Option<f64>,
     pub up_mbps: Option<f64>,
     pub failure: Option<String>,
+    pub lag: Option<lag::PressLag>,
 }
 
 impl Last {
@@ -92,6 +142,7 @@ impl Last {
             down_mbps: press.down_mbps(),
             up_mbps: press.up_mbps(),
             failure: press.failure().map(str::to_string),
+            lag: press.lag(),
         }
     }
 }
@@ -118,9 +169,11 @@ impl Peak {
         self.running.is_some()
     }
 
-    /// Stop the press in flight, if any, for `guard`.
+    /// Stop the press in flight, if any, for `guard`. A press whose parts
+    /// are all in, waiting for its probes' last answers, has nothing left
+    /// to stop.
     pub fn stop(&mut self, guard: &'static str) {
-        if let Some(run) = self.running.as_mut() {
+        if let Some(run) = self.running.as_mut().filter(|r| r.part.is_some()) {
             if run.stopped_by.is_none() {
                 log::info!("peak test stopped: {guard}");
                 run.stopped_by = Some(guard);
@@ -142,7 +195,7 @@ impl Peak {
             a.taken += step_s;
         }
         if let Some(run) = self.running.as_mut() {
-            run.started += step_s;
+            run.carry_across_step(step_s);
         }
         self.looked_at += step_s;
     }
@@ -181,6 +234,7 @@ impl Peak {
             last_down_mbps: last.down_mbps,
             last_up_mbps: last.up_mbps,
             last_failure: last.failure,
+            last_lag: last.lag,
             outcome: self
                 .outcome
                 .clone()

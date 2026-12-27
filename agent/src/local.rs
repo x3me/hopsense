@@ -384,6 +384,20 @@ pub struct Settings {
     pub metered_checks: bool,
     /// The most one check moves on this install, both ways, bytes.
     pub check_max_bytes: Option<i64>,
+    /// The Linux tray icon is in the bar unless turned off (2026-12-26):
+    /// `false` when turned off, by the person or in Nexthop's name; null
+    /// on macOS and Windows, which have no such setting.
+    pub tray_icon: Option<bool>,
+    /// Who chose `tray_icon`: `you`, `nexthop` (`modules defaults
+    /// nexthop`, while its widget reads `live`), or null for no choice.
+    pub tray_icon_by: Option<String>,
+    /// The desktop notifications' switches (2026-12-26), as the details
+    /// window's Settings has them since 2026-10-04: outages, the Wi-Fi
+    /// alert, and the internet and websites alerts. Null when the reading
+    /// does not say.
+    pub notify_outages: Option<bool>,
+    pub notify_wifi: Option<bool>,
+    pub notify_quality: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -611,6 +625,10 @@ pub struct Peak {
     pub last_down_mbps: Option<f64>,
     pub last_up_mbps: Option<f64>,
     pub last_failure: Option<String>,
+    /// The newest press's round trips, idle and under load each way
+    /// (`hopsense_core::peak::lag`, 2026-12-26); null from an agent before
+    /// 0.1.97 or for a press it made.
+    pub last_lag: Option<hopsense_core::peak::lag::PressLag>,
     pub outcome: Option<PeakOutcome>,
 }
 
@@ -640,6 +658,9 @@ fn peak_of(l: &Value) -> Option<Peak> {
         last_down_mbps: num(p, &["last_down_mbps"]),
         last_up_mbps: num(p, &["last_up_mbps"]),
         last_failure: text(p, &["last_failure"]),
+        last_lag: at(p, &["last_lag"])
+            .filter(|v| v.is_object())
+            .and_then(|v| serde_json::from_value(v.clone()).ok()),
         outcome: at(p, &["outcome"])
             .filter(|v| v.is_object())
             .map(|o| PeakOutcome {
@@ -707,6 +728,27 @@ pub struct Live {
     pub public: Option<Public>,
     /// The person's own settings (2026-12-25).
     pub settings: Settings,
+}
+
+/// The tray icon's setting as `live.json` says it, where the agent offers
+/// one (`settings::Published::tray_icon_offered`): whether it is in the
+/// bar by choice, and who chose. A choice this reader does not know is no
+/// choice.
+fn tray_icon(l: &Value) -> Option<(bool, Option<&'static str>)> {
+    use crate::settings::IconChoice;
+    if !flag(l, &["settings", "tray_icon_offered"]) {
+        return None;
+    }
+    let choice = match at(l, &["settings", "tray_icon"]).and_then(Value::as_str) {
+        Some("on") => Some(IconChoice::On),
+        Some("off") => Some(IconChoice::Off),
+        Some("nexthop") => Some(IconChoice::Nexthop),
+        _ => None,
+    };
+    Some((
+        choice.is_none_or(|c| c == IconChoice::On),
+        choice.map(IconChoice::by),
+    ))
 }
 
 /// The agent's reading is recent enough to be the present.
@@ -975,6 +1017,11 @@ pub fn live(found: &Found, now: f64) -> Live {
             check_every_min: int(l, &["settings", "check_every_min"]),
             metered_checks: flag(l, &["settings", "metered_checks"]),
             check_max_bytes: int(l, &["settings", "check_max_bytes"]),
+            tray_icon: tray_icon(l).map(|(shown, _)| shown),
+            tray_icon_by: tray_icon(l).and_then(|(_, by)| by).map(str::to_string),
+            notify_outages: at(l, &["notices", "outages"]).and_then(Value::as_bool),
+            notify_wifi: at(l, &["notices", "wifi"]).and_then(Value::as_bool),
+            notify_quality: at(l, &["notices", "quality"]).and_then(Value::as_bool),
         },
         agent_version,
     }

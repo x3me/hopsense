@@ -31,6 +31,8 @@ use crate::leave::{new_id, read_json};
 use crate::store::Store;
 use crate::wire::{Direction, ModuleRecord};
 
+pub mod lag;
+
 /// A megabyte as the caps count it, decimal like the Mbit/s measured.
 pub const MB: u64 = 1_000_000;
 /// The most a press moves down, on the wire.
@@ -350,6 +352,9 @@ pub struct Live {
     /// Why the newest press lacks a figure (`down:http-429`, `up:outage`),
     /// `None` after one that measured both ways.
     pub last_failure: Option<String>,
+    /// The newest press's round trips, idle and under load, each way
+    /// (`lag`, 2026-12-26); `None` for one made by an agent before 0.1.97.
+    pub last_lag: Option<lag::PressLag>,
     /// What became of the last press, kept for [`OUTCOME_SHOWN_S`].
     pub outcome: Option<Outcome>,
 }
@@ -418,6 +423,15 @@ impl<'a> Press<'a> {
     }
     pub fn vpn(&self) -> Option<&'a str> {
         self.first().vpn.as_deref()
+    }
+    /// The round trips its parts kept (`lag`), `None` when neither has
+    /// any: a press made before 0.1.97.
+    pub fn lag(&self) -> Option<lag::PressLag> {
+        let l = lag::PressLag {
+            down: self.down.and_then(|r| r.lag.clone()),
+            up: self.up.and_then(|r| r.lag.clone()),
+        };
+        l.any().then_some(l)
     }
     pub fn band_mhz(&self) -> Option<u32> {
         self.first().band_mhz

@@ -360,6 +360,15 @@ impl PanelProcess {
         }
     }
 
+    /// Whether a panel this agent opened is still open, reaped if not: a
+    /// Linux tray out of the bar keeps its second-long tick only while one
+    /// is (2026-12-26).
+    #[cfg(target_os = "linux")]
+    pub fn open_now(&mut self) -> bool {
+        self.reap();
+        self.child.is_some()
+    }
+
     /// Whether the panel this agent started is still running.
     ///
     /// Reaps it when it is not: the panel is short-lived by design, so

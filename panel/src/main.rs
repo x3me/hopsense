@@ -1312,6 +1312,37 @@ fn write_tray_request(state_dir: &Path, now: f64, digits: bool) -> Result<(), St
     .map_err(|e| e.to_string())
 }
 
+/// Settings turned the Linux tray icon off or on (2026-12-26). The agent
+/// owns it, as every setting; the panel leaves a request naming the icon
+/// alone, so the speed check's settings are left as they are, and the
+/// agent takes the item out of the bar or puts it back, and says the
+/// choice back in `live.json`'s `settings`.
+#[tauri::command]
+fn set_tray_icon(
+    paths: tauri::State<'_, Arc<Paths>>,
+    gate: tauri::State<'_, Dismiss>,
+    shown: bool,
+) -> Result<(), String> {
+    let _ = decide(&gate, dismiss::Event::Used);
+    write_tray_icon_request(&paths.state_dir, wall_now(), shown)
+}
+
+/// [`set_tray_icon`]'s file: `panel-settings.json`, with the icon alone.
+fn write_tray_icon_request(state_dir: &Path, now: f64, shown: bool) -> Result<(), String> {
+    let body = serde_json::json!({
+        "kind": "settings",
+        "t": now,
+        "tray_icon": if shown { "on" } else { "off" },
+    });
+    let body = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+    hopsense_core::atomic::write(
+        &state_dir.join("panel-settings.json"),
+        &body,
+        hopsense_core::atomic::Claim::Replace,
+    )
+    .map_err(|e| e.to_string())
+}
+
 /// Settings changed the person's own settings: the plan, the check's
 /// interval, metered checks. The agent owns them; the panel leaves the
 /// whole set as one request, the way it leaves the notification switches,
@@ -1552,6 +1583,7 @@ fn main() {
             request_peak,
             set_notices,
             set_tray_display,
+            set_tray_icon,
             set_settings,
             fit_height,
             panel_fit_settled,
@@ -3241,6 +3273,24 @@ mod tests {
             );
         }
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    /// The tray icon's request names the icon alone, so the agent keeps
+    /// the speed check's settings as they are (`settings::take_request`).
+    #[test]
+    fn a_tray_icon_request_names_the_icon_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        for (shown, said) in [(false, "off"), (true, "on")] {
+            write_tray_icon_request(dir.path(), 1234.5, shown).unwrap();
+            let back: serde_json::Value = serde_json::from_slice(
+                &std::fs::read(dir.path().join("panel-settings.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                back,
+                serde_json::json!({ "kind": "settings", "t": 1234.5, "tray_icon": said })
+            );
+        }
     }
 
     /// The settings are the file the agent takes (`agent/src/settings.rs`,

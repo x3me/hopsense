@@ -1,1 +1,0 @@
-import{c as r,j as t,r as e,A as n}from"./panel-Byzp_YsD.js";const o=document.getElementById("root");if(o===null)throw new Error("no root element");r.createRoot(o).render(t.jsx(e.StrictMode,{children:t.jsx(n,{})}));

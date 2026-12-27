@@ -18,6 +18,7 @@
       "failure": null,
       "jitter_ms": 1.0,
       "kind": "content",
+      "lag": null,
       "network": 2,
       "ok": true,
       "ping_idle_ms": 8.0,
@@ -35,6 +36,84 @@
       "failure": null,
       "jitter_ms": null,
       "kind": "peak",
+      "lag": {
+        "down": {
+          "idle_s": 30.0,
+          "internet": {
+            "idle_lost": 1,
+            "idle_n": 89,
+            "idle_p50_ms": 9.6,
+            "idle_p95_ms": 14.2,
+            "loaded_lost": 4,
+            "loaded_n": 26,
+            "loaded_p50_ms": 38.4,
+            "loaded_p95_ms": 61.0,
+            "rise_ms": 28.8
+          },
+          "loaded_s": 9.0,
+          "local": {
+            "idle_lost": 0,
+            "idle_n": 60,
+            "idle_p50_ms": 2.1,
+            "idle_p95_ms": 4.0,
+            "loaded_lost": 0,
+            "loaded_n": 18,
+            "loaded_p50_ms": 2.6,
+            "loaded_p95_ms": null,
+            "rise_ms": 0.5
+          },
+          "wan": {
+            "idle_lost": 0,
+            "idle_n": 58,
+            "idle_p50_ms": 6.9,
+            "idle_p95_ms": 9.8,
+            "loaded_lost": 1,
+            "loaded_n": 17,
+            "loaded_p50_ms": 35.2,
+            "loaded_p95_ms": null,
+            "rise_ms": 28.3
+          },
+          "withheld": null
+        },
+        "up": {
+          "idle_s": 30.0,
+          "internet": {
+            "idle_lost": 1,
+            "idle_n": 89,
+            "idle_p50_ms": 9.6,
+            "idle_p95_ms": 14.2,
+            "loaded_lost": 0,
+            "loaded_n": 28,
+            "loaded_p50_ms": 61.2,
+            "loaded_p95_ms": 88.5,
+            "rise_ms": 51.6
+          },
+          "loaded_s": 9.5,
+          "local": {
+            "idle_lost": 0,
+            "idle_n": 60,
+            "idle_p50_ms": 2.1,
+            "idle_p95_ms": 4.0,
+            "loaded_lost": 1,
+            "loaded_n": 18,
+            "loaded_p50_ms": 24.8,
+            "loaded_p95_ms": null,
+            "rise_ms": 22.7
+          },
+          "wan": {
+            "idle_lost": 0,
+            "idle_n": 58,
+            "idle_p50_ms": 6.9,
+            "idle_p95_ms": 9.8,
+            "loaded_lost": 0,
+            "loaded_n": 19,
+            "loaded_p50_ms": 7.3,
+            "loaded_p95_ms": null,
+            "rise_ms": 0.4
+          },
+          "withheld": null
+        }
+      },
       "network": 2,
       "ok": true,
       "ping_idle_ms": null,
@@ -52,6 +131,7 @@
       "failure": "down:http-429",
       "jitter_ms": 1.0,
       "kind": "content",
+      "lag": null,
       "network": 2,
       "ok": false,
       "ping_idle_ms": 8.0,
@@ -69,6 +149,7 @@
       "failure": null,
       "jitter_ms": 1.0,
       "kind": "content",
+      "lag": null,
       "network": 2,
       "ok": true,
       "ping_idle_ms": 8.0,

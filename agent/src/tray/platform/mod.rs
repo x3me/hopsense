@@ -1675,6 +1675,9 @@ mod tests {
 pub struct Measurement {
     pub thread: Option<std::thread::JoinHandle<()>>,
     pub started_ok: Arc<AtomicBool>,
+    // Only `join` reads it, which the event-loop platforms call; the Linux
+    // tray only waits (2026-12-26).
+    #[cfg_attr(all(target_os = "linux", feature = "tray-linux"), allow(dead_code))]
     running: Arc<AtomicBool>,
 }
 
@@ -1688,6 +1691,7 @@ impl Measurement {
         let started_ok = Arc::new(AtomicBool::new(false));
         let ok = started_ok.clone();
         let stop = running.clone();
+        let bell = shared.clone();
         let thread = std::thread::Builder::new()
             .name("measurement".into())
             .spawn(move || {
@@ -1702,6 +1706,8 @@ impl Measurement {
                     }
                 }
                 wake_shutdown();
+                // A Linux tray out of the bar sleeps on this bell.
+                bell.ring_tray();
             })
             .expect("spawn the measurement thread");
         Measurement {
@@ -1723,6 +1729,7 @@ impl Measurement {
     /// registered: 0.1.9 and 0.1.10 tray builds exited with "the agent was
     /// being stopped" and code 0, and nobody saw it because the published
     /// Linux asset is headless and the only tray build was a developer's own.
+    #[cfg_attr(all(target_os = "linux", feature = "tray-linux"), allow(dead_code))]
     pub fn join(&mut self) -> i32 {
         self.running.store(false, Ordering::SeqCst);
         wake_shutdown();

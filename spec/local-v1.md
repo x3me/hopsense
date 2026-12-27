@@ -90,8 +90,8 @@ The reading the tray and the details window show now.
   the `verdict`.
 - `paused`: measuring is paused. `enrolled`: this computer is enrolled
   with a service.
-- `index`: 0 to 100, and `band` (`excellent`, `good`, `fair`, `poor`,
-  `bad`, open); `null` when withheld.
+- `index`: 0 to 100, and `band` (`excellent` from 90, `good` from 80,
+  `okay` from 70, `fair` from 50, `poor`; open); `null` when withheld.
 - `verdict`: the tray's first line. `verdict_long`: the same as a
   sentence.
 - `pillars`: `responsiveness`, `reliability` and `speed`, each 0 to 100
@@ -217,7 +217,9 @@ The reading the tray and the details window show now.
     `last_ts`, `last_down_mbps`, `last_up_mbps` the newest press kept, on
     any network, and `last_failure` why it lacks a figure
     (`down:http-429`, `up:outage`, …), `null` after one that measured both
-    ways; `outcome`, what became of the last press for ten minutes: `id`
+    ways; `last_lag` (since 2026-12-26) the newest press's round trips,
+    as `tests`' `lag`, `null` for a press from an agent before 0.1.97;
+    `outcome`, what became of the last press for ten minutes: `id`
     (the press's own, which `peak-request.json` carried), `asked`, `at`,
     `result` (`ok`, `failed`, `stopped`, `metered`, `off`, `cap`,
     `expired`, `busy`; open), `cap` (`hourly` or `daily` with `cap`, else
@@ -287,7 +289,19 @@ The reading the tray and the details window show now.
   only make checks rarer), `metered_checks` (checks run on a phone's
   hotspot and a metered link too; `false` by default) and
   `check_max_bytes` (the most one check moves on this install, both
-  ways: what a metered check can cost).
+  ways: what a metered check can cost). Since 2026-12-26 (0.1.97):
+  `tray_icon`, whether the tray icon is in the bar by the settings
+  (`true` unless turned off; `false` turned off by the person, or in
+  Nexthop's name, in which case the agent still brings it back once no
+  reader has streamed `live` for five minutes), `null` on macOS and
+  Windows, which have no such setting (`design/bar-icon.md`, *Hiding the
+  icon*); `tray_icon_by`, who chose it: `you`, `nexthop` (`modules
+  defaults nexthop`), or `null` for no choice; and `notify_outages`,
+  `notify_wifi`, `notify_quality`, the desktop notifications' switches
+  (outages and their end, the Wi-Fi alert, the internet and websites
+  alerts; all `true` unless turned off), `null` from a reading that does
+  not say. Each is set with `hopsense-agent settings set <key> on|off`;
+  `tray_icon` has no `default`: once chosen, it stays the person's.
 
 ### `apps`
 
@@ -355,6 +369,16 @@ it answers past `7d` with exit `2`); default `1h` by the minute.
     `captive_minutes` (under a sign-in page) and `outage_minutes` (an
     outage open as the minute closed) count them.
   - `network`: the `n` most of its minutes were on.
+  - `index`: by the minute, the index the agent scored the minute at as
+    it closed, the one it published from that minute's figures; by the
+    hour, the median of its minutes' indices, rounded half to even
+    (since 2026-12-26, 0.1.97). `null` where none was scored: a minute
+    the agent withheld one for (a leg down, a sign-in page, the probes
+    refused, paused), and every minute and kept hour from before 0.1.97.
+    Never filled in, never a zero. `band` is its band, as `live`'s, `null`
+    with no index.
+    `index_minutes` counts the minutes that had one: `0` or `1` for a
+    minute, beside `minutes` for an hour.
 
 ## `events --window W`
 
@@ -401,6 +425,30 @@ default 24, over the seven days the agent keeps.
   (a person asked for it), `vpn` (the tunnel it ran through, `wg0` or
   `wg0@AMS`; `null` without one), `band_mhz` (the Wi-Fi frequency it ran
   on), `network`.
+- `lag` (since 2026-12-26), a peak test's round trips, `null` for a speed
+  check and for a peak test from an agent before 0.1.97: `down` and `up`,
+  each its part's or `null`, from the agent's own probes, no new
+  destination (`design/modules.md`, *The round trip under load*):
+  - `idle_s`, the seconds before the press its idle side is from (30);
+    `loaded_s`, the seconds this part held the line, `0` when not counted.
+  - `withheld`, why the part has no loaded figure, `null` when it has one:
+    `failed`, `short` (it carried data for under five seconds),
+    `idle-busy` (this computer moved traffic for half the idle seconds or
+    more; the idle side is withheld too), `idle-missing` (fewer than ten
+    idle round trips to the internet; likewise), `few-seconds` (it held
+    the line for under five seconds); open.
+  - `local` (the router), `wan` (past the router, from the paired probe;
+    all `null` where this computer cannot pair) and `internet` (the whole
+    round trip, the pool's instruments): each `idle_n` and `loaded_n`, the
+    answered probes on each side, and `idle_lost` and `loaded_lost`
+    (since 2026-12-27), the probes sent in those seconds that their probe
+    charged as lost (a send this computer refused, and a probe still in
+    flight when the part was kept, are neither); `idle_p50_ms`,
+    `loaded_p50_ms` from ten answered ones and `idle_p95_ms`,
+    `loaded_p95_ms` from twenty, else `null`, a loss withholding none of
+    them; and `rise_ms`, the loaded median less the idle one, below zero
+    when the loaded one came out lower (as measured, never clamped). No
+    grade: milliseconds only.
 
 ## `modules --json`
 
@@ -438,6 +486,7 @@ choices; without `--json` the list is lines for a person.
 ## Not in version 1
 
 Each a later addition within version 1 (new keys), as the agent comes to
-measure or keep it: a per-minute index. Per-app traffic and timing as
-applications see it are `live.modules.apps` and `live.modules.sockets`
-since 2026-12-25, on Linux.
+measure or keep it: the pillars by the minute (the index is `query`'s
+`index` since 2026-12-26). Per-app traffic and timing as applications
+see it are `live.modules.apps` and `live.modules.sockets` since
+2026-12-25, on Linux.

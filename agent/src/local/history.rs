@@ -195,6 +195,14 @@ pub struct Row {
     pub outage_minutes: usize,
     /// The network most of its minutes were on (`networks`).
     pub network: Option<u32>,
+    /// The index the agent scored the minute at as it closed, or the
+    /// median of its scored minutes' for an hour (`hours::index_of`), and
+    /// its band (2026-12-26); null where none was scored: withheld (a leg
+    /// down, a sign-in page), or kept by an agent before 0.1.97.
+    pub index: Option<i64>,
+    pub band: Option<&'static str>,
+    /// How many of its minutes had an index: `0` or `1` for a minute.
+    pub index_minutes: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -228,14 +236,17 @@ fn doc_row(h: HourRow, network: Option<u32>) -> Row {
         captive_minutes: h.captive_minutes,
         outage_minutes: h.outage_minutes,
         network,
+        index: h.index,
+        band: h.index.map(|i| hopsense_core::score::band(Some(i as f64))),
+        index_minutes: h.index_minutes,
     }
 }
 
-fn row(t: i64, ms: &[&MinuteRow], ids: &BTreeMap<&str, u32>) -> Row {
+fn row(t: i64, ms: &[&(MinuteRow, Option<i64>)], ids: &BTreeMap<&str, u32>) -> Row {
     // Most of its minutes; a tie goes to the smaller number, as
     // `bucket_figures` votes.
     let mut votes: BTreeMap<u32, usize> = BTreeMap::new();
-    for m in ms {
+    for (m, _) in ms {
         if let Some(id) = m
             .network
             .as_ref()
@@ -248,7 +259,9 @@ fn row(t: i64, ms: &[&MinuteRow], ids: &BTreeMap<&str, u32>) -> Row {
         .into_iter()
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|(id, _)| id);
-    doc_row(hopsense_core::hours::row(t, ms), network)
+    let rows: Vec<&MinuteRow> = ms.iter().map(|(m, _)| m).collect();
+    let folded = hopsense_core::hours::row(t, &rows).scored(ms.iter().map(|(_, i)| *i));
+    doc_row(folded, network)
 }
 
 /// The minute rows of the last `window_s` seconds, one row a minute or an
@@ -287,15 +300,18 @@ pub fn query(ctx: &Ctx<'_>, window_s: i64, resolution: Resolution) -> Result<Que
     let mut minutes = Vec::new();
     if let Some(s) = &store {
         for (a, b) in spans.into_iter().filter(|(a, b)| a < b) {
-            minutes.extend(s.minutes_between(a, b).map_err(|e| unread(read_error(e)))?);
+            minutes.extend(
+                s.scored_minutes_between(a, b)
+                    .map_err(|e| unread(read_error(e)))?,
+            );
         }
     }
     let dir = directory(store.as_ref(), !kept.is_empty()).map_err(unread)?;
     let ids: BTreeMap<&str, u32> = dir.iter().map(|(fp, n)| (fp.as_str(), n.n)).collect();
     let tz = i64::from(ctx.tz_offset_s);
-    let mut buckets: BTreeMap<i64, Vec<&MinuteRow>> = BTreeMap::new();
+    let mut buckets: BTreeMap<i64, Vec<&(MinuteRow, Option<i64>)>> = BTreeMap::new();
     for m in &minutes {
-        let start = m.ts - (m.ts + tz).rem_euclid(len);
+        let start = m.0.ts - (m.0.ts + tz).rem_euclid(len);
         buckets.entry(start).or_default().push(m);
     }
     let mut rows: Vec<Row> = buckets
@@ -464,6 +480,10 @@ pub struct Test {
     /// The Wi-Fi centre frequency it ran on, MHz.
     pub band_mhz: Option<u32>,
     pub network: Option<u32>,
+    /// A peak test's round trips, idle and under load each way (since
+    /// 2026-12-26, `hopsense_core::peak::lag`); null for a speed check and
+    /// for a peak test from an agent before 0.1.97.
+    pub lag: Option<hopsense_core::peak::lag::PressLag>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -517,6 +537,7 @@ pub fn tests(ctx: &Ctx<'_>, limit: usize) -> Result<Tests, Fail> {
             vpn: p.vpn().map(clip),
             band_mhz: p.band_mhz(),
             network: dir.get(p.network()).map(|n| n.n),
+            lag: p.lag(),
         })
         .collect();
     let mut tests: Vec<Test> = read
@@ -537,6 +558,7 @@ pub fn tests(ctx: &Ctx<'_>, limit: usize) -> Result<Tests, Fail> {
             vpn: t.vpn.as_deref().map(clip),
             band_mhz: t.band_mhz,
             network: dir.get(&t.network.fingerprint).map(|n| n.n),
+            lag: None,
         })
         .chain(peaks)
         .collect();

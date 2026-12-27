@@ -330,7 +330,8 @@ body {
 }
 .route .own .i,
 .route .path-note .i,
-.pillar .i {
+.pillar .i,
+.check-status .i {
   display: inline-flex;
   align-items: center;
   padding: 2px;
@@ -346,12 +347,15 @@ body {
 .route .path-note .i:hover,
 .route .path-note .i[aria-expanded='true'],
 .pillar .i:hover,
-.pillar .i[aria-expanded='true'] {
+.pillar .i[aria-expanded='true'],
+.check-status .i:hover,
+.check-status .i[aria-expanded='true'] {
   color: var(--ink);
 }
 .route .own .i:focus-visible,
 .route .path-note .i:focus-visible,
-.pillar .i:focus-visible {
+.pillar .i:focus-visible,
+.check-status .i:focus-visible {
   outline: 2px solid var(--sig-beyond);
   outline-offset: 1px;
 }
@@ -822,6 +826,12 @@ body {
 }
 .check-line {
   margin-bottom: 4px;
+}
+/* A peak result's legs, idle to loaded, behind its (i) (2026-12-26). */
+.peak-lag-tip {
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 /* The check under way (2026-09-23): download, then upload. The segment
    under way sweeps, one done is full, one to come is faint. */

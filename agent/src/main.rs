@@ -309,7 +309,10 @@ enum Command {
     /// <value>. plan_down_mbps and plan_up_mbps (your plan, shown beside
     /// the speed and never scored), check_interval_min (the speed check
     /// less often than the service's schedule, never more), metered_checks
-    /// (on: checks run on a phone's hotspot and a metered link too).
+    /// (on: checks run on a phone's hotspot and a metered link too),
+    /// tray_icon (Linux: off takes the icon out of the bar; `open` still
+    /// opens HopSense), notify_outages, notify_wifi and notify_quality (the
+    /// desktop notifications).
     Settings {
         /// `get`, `get <key>` or `set <key> <value>`; every setting when none.
         args: Vec<String>,
@@ -1369,17 +1372,21 @@ fn updates_cmd(state_dir: &Path, verb: &str) -> i32 {
 /// `settings` and `settings get [<key>]`: `key value` lines. Reads only:
 /// a computer with no history has chosen nothing, and no folder is made.
 fn settings_get(state_dir: &Path, only: Option<settings::Key>) -> i32 {
+    if only.is_some_and(|k| !k.here()) {
+        eprintln!("settings: {}", settings::NO_TRAY_ICON_HERE);
+        return 2;
+    }
     let db = state_dir.join("history.db");
     let chosen = if db.exists() {
         match Store::open_read_only(&db) {
-            Ok(store) => settings::LocalSettings::load(&store),
+            Ok(store) => settings::All::load(&store),
             Err(e) => {
                 eprintln!("settings: the history could not be read: {e}");
                 return 1;
             }
         }
     } else {
-        settings::LocalSettings::default()
+        settings::All::default()
     };
     for line in settings::lines(&chosen, only) {
         println!("{line}");
@@ -1401,19 +1408,22 @@ fn settings_set(state_dir: &Path, args: &[String]) -> i32 {
             return 1;
         }
     };
-    let chosen = match settings::LocalSettings::load(&store).with(key, &value) {
+    let chosen = match settings::All::load(&store).with(key, &value) {
         Ok(s) => s,
         Err(why) => {
             eprintln!("settings: {why}");
             return 2;
         }
     };
-    if let Err(e) = chosen.save(&store) {
+    if let Err(e) = chosen.save(&store, key) {
         eprintln!("settings: {e}");
         return 1;
     }
     for line in settings::lines(&chosen, Some(key)) {
         println!("{line}");
+    }
+    if key == settings::Key::TrayIcon {
+        println!("{}", settings::tray_icon_said(&chosen.local));
     }
     0
 }

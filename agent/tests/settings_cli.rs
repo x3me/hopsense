@@ -22,9 +22,18 @@ fn settings_are_read_without_a_folder_and_kept_within_their_bounds() {
 
     let out = agent(&state).arg("settings").output().unwrap();
     assert!(out.status.success(), "{out:?}");
+    // The tray icon's switch is Linux's alone (2026-12-26).
+    let icon = if cfg!(target_os = "linux") {
+        "tray_icon on\n"
+    } else {
+        ""
+    };
     assert_eq!(
         text(&out),
-        "plan_down_mbps none\nplan_up_mbps none\ncheck_interval_min default\nmetered_checks off\n"
+        format!(
+            "plan_down_mbps none\nplan_up_mbps none\ncheck_interval_min default\nmetered_checks off\n\
+             {icon}notify_outages on\nnotify_wifi on\nnotify_quality on\n"
+        )
     );
     assert!(!state.exists(), "reading made a state folder");
 
@@ -64,4 +73,51 @@ fn settings_are_read_without_a_folder_and_kept_within_their_bounds() {
         "check_interval_min default\n",
         "the refused value was not kept"
     );
+}
+
+/// The notification switches and, on Linux, the tray icon through the same
+/// command (2026-12-26): set and read back; the icon refused in words
+/// where it is the only way in, and never handed back to a default.
+#[test]
+fn the_switches_and_the_tray_icon_are_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    let out = agent(&state)
+        .args(["settings", "set", "notify_wifi", "off"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(text(&out), "notify_wifi off\n");
+    let out = agent(&state)
+        .args(["settings", "get", "notify_wifi"])
+        .output()
+        .unwrap();
+    assert_eq!(text(&out), "notify_wifi off\n");
+    let out = agent(&state)
+        .args(["settings", "set", "tray_icon", "off"])
+        .output()
+        .unwrap();
+    if !cfg!(target_os = "linux") {
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(err.contains("only on Linux"), "{err}");
+        return;
+    }
+    assert!(out.status.success(), "{out:?}");
+    let said = text(&out);
+    assert!(said.starts_with("tray_icon off\n"), "{said}");
+    assert!(
+        said.contains("hopsense-agent open"),
+        "how to get in: {said}"
+    );
+    let out = agent(&state)
+        .args(["settings", "set", "tray_icon", "default"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2), "no reset: {out:?}");
+    let out = agent(&state)
+        .args(["settings", "get", "tray_icon"])
+        .output()
+        .unwrap();
+    assert_eq!(text(&out), "tray_icon off\n");
 }

@@ -157,6 +157,7 @@ pub(crate) fn record_of(
         vpn: None,
         band_mhz: None,
         once: None,
+        lag: None,
     })
 }
 

@@ -221,7 +221,9 @@ fn agent_live(through_vpn: bool) -> crate::live::Live {
                 plan_up_mbps: Some(50.0),
                 check_interval_min: Some(180),
                 metered_checks: false,
+                tray_icon: Some(crate::settings::IconChoice::Nexthop),
             },
+            tray_icon_offered: true,
             check_every_min: 180,
             check_max_bytes: 44_000_000,
         },
@@ -286,7 +288,10 @@ fn agent_live(through_vpn: bool) -> crate::live::Live {
             ..LiveTray::default()
         },
         notifications: vec!["Your speed is low".into()],
-        notices: Default::default(),
+        notices: crate::notices::NoticeSettings {
+            wifi: false,
+            ..Default::default()
+        },
         tray_display: None,
         modules: LiveModules {
             peak: Some(hopsense_core::peak::Live {
@@ -298,6 +303,7 @@ fn agent_live(through_vpn: bool) -> crate::live::Live {
                 last_down_mbps: Some(243.6),
                 last_up_mbps: Some(38.2),
                 last_failure: None,
+                last_lag: Some(press_lag()),
                 outcome: Some(hopsense_core::peak::Outcome {
                     id: "0123456789abcdef".into(),
                     asked: NOW as i64 - 3620,
@@ -545,6 +551,7 @@ fn history_dir() -> tempfile::TempDir {
             gateway: None,
             ..network(CAFE)
         });
+        // Minutes an agent before 0.1.97 wrote: no index kept.
         store.put_minute(&m).unwrap();
     }
     for i in 0..40 {
@@ -576,7 +583,11 @@ fn history_dir() -> tempfile::TempDir {
             35 => m.local = Stats::default(),
             _ => {}
         }
-        store.put_minute(&m).unwrap();
+        // The index each minute was scored at as it closed; none under the
+        // sign-in page, in the outage or with the router's probe refused,
+        // where the agent withholds it.
+        let index = (!matches!(i, 27 | 29 | 35)).then_some(84 + i % 9);
+        store.put_scored_minute(&m, index, true).unwrap();
     }
     let closed = store
         .open_event(
@@ -673,6 +684,7 @@ fn history_dir() -> tempfile::TempDir {
         vpn: None,
         band_mhz: Some(5180),
         once: None,
+        lag: Some(part_lag(direction)),
     };
     use hopsense_core::wire::Direction;
     store
@@ -682,6 +694,54 @@ fn history_dir() -> tempfile::TempDir {
         .put_module_unsent(&part(first + 1611, Direction::Up, 38.2, 47_750_000))
         .unwrap();
     dir
+}
+
+/// A part's round trips as a press on a busy evening keeps them: the
+/// internet 9.6 ms at rest, 38 under the download and 61 under the upload,
+/// the queue past the router on the download and in the Wi-Fi's on the
+/// upload, and a few probes lost each way, one of them at rest.
+fn part_lag(direction: hopsense_core::wire::Direction) -> hopsense_core::wire::PeakLag {
+    use hopsense_core::wire::{Direction, LegLag, PeakLag};
+    let leg = |idle: (u32, u32, f64, f64), loaded: (u32, u32, f64, Option<f64>)| LegLag {
+        idle_n: idle.0,
+        idle_lost: idle.1,
+        idle_p50_ms: Some(idle.2),
+        idle_p95_ms: Some(idle.3),
+        loaded_n: loaded.0,
+        loaded_lost: loaded.1,
+        loaded_p50_ms: Some(loaded.2),
+        loaded_p95_ms: loaded.3,
+        rise_ms: Some(((loaded.2 - idle.2) * 100.0).round() / 100.0),
+    };
+    let down = direction == Direction::Down;
+    PeakLag {
+        idle_s: 30.0,
+        loaded_s: if down { 9.0 } else { 9.5 },
+        withheld: None,
+        local: if down {
+            leg((60, 0, 2.1, 4.0), (18, 0, 2.6, None))
+        } else {
+            leg((60, 0, 2.1, 4.0), (18, 1, 24.8, None))
+        },
+        wan: if down {
+            leg((58, 0, 6.9, 9.8), (17, 1, 35.2, None))
+        } else {
+            leg((58, 0, 6.9, 9.8), (19, 0, 7.3, None))
+        },
+        internet: if down {
+            leg((89, 1, 9.6, 14.2), (26, 4, 38.4, Some(61.0)))
+        } else {
+            leg((89, 1, 9.6, 14.2), (28, 0, 61.2, Some(88.5)))
+        },
+    }
+}
+
+fn press_lag() -> hopsense_core::peak::lag::PressLag {
+    use hopsense_core::wire::Direction;
+    hopsense_core::peak::lag::PressLag {
+        down: Some(part_lag(Direction::Down)),
+        up: Some(part_lag(Direction::Up)),
+    }
 }
 
 fn ctx(dir: &Path) -> Ctx<'_> {
@@ -1418,7 +1478,20 @@ fn tests_are_the_newest_first_within_the_limit() {
         (peak.down_mbps, peak.up_mbps, peak.bytes),
         (Some(243.6), Some(38.2), Some(352_250_000))
     );
-    assert_eq!(peak.ping_idle_ms, None, "no round trip measured beside it");
+    assert_eq!(peak.ping_idle_ms, None, "its round trips are in `lag`");
+    assert_eq!(
+        peak.lag.as_ref(),
+        Some(&press_lag()),
+        "both parts' round trips"
+    );
+    assert_eq!(
+        peak.lag
+            .as_ref()
+            .and_then(|l| l.up.as_ref())
+            .and_then(|u| u.internet.rise_ms),
+        Some(51.6)
+    );
+    assert!(t.tests[0].lag.is_none(), "a speed check has none");
     assert_eq!(t.tests[2].failure.as_deref(), Some("down:http-429"));
     assert!(!t.tests[2].ok && t.tests[2].down_mbps.is_none());
     let two = history::tests(&ctx(dir.path()), 2).unwrap();

@@ -11,12 +11,16 @@
 //! p95 is therefore a mean of p95s, never the hour's worst sample, and is
 //! named so wherever it is shown. A minute with no row is not in the
 //! bucket and nothing is filled in for it.
+//!
+//! The index over a bucket (2026-12-26) is the median of the indices its
+//! minutes were scored at as each closed, with how many were
+//! ([`index_of`]): a minute the agent withheld the index for is not in it.
 
 use serde::{Deserialize, Serialize};
 
 use crate::minute::MinuteRow;
 use crate::reportfile::{self, LegLatency};
-use crate::round::{median, round_half_even};
+use crate::round::{median, round_half_even, round_to_int};
 use crate::score;
 use crate::series::Stats;
 
@@ -154,6 +158,14 @@ pub struct HourRow {
     /// a minute's. `null` when nothing was sent.
     #[serde(default)]
     pub probe_loss_pct: Option<f64>,
+    /// The median of the indices its minutes were scored at, rounded half
+    /// to even, and how many of its minutes had one (2026-12-26). `null`
+    /// and `0` with none, and from an hour folded before the history kept
+    /// a minute's index.
+    #[serde(default)]
+    pub index: Option<i64>,
+    #[serde(default)]
+    pub index_minutes: usize,
 }
 
 impl HourRow {
@@ -161,6 +173,33 @@ impl HourRow {
     pub fn vpn(&self) -> bool {
         self.vpn_minutes * 2 > self.minutes
     }
+
+    /// The row with the index over the indices its minutes were scored at
+    /// ([`index_of`]).
+    pub fn scored(mut self, indices: impl Iterator<Item = Option<i64>>) -> HourRow {
+        (self.index, self.index_minutes) = index_of(indices);
+        self
+    }
+}
+
+/// The index over a bucket: the median of the indices its minutes were
+/// scored at as each closed, rounded half to even, and how many there
+/// were. A minute the agent withheld the index for (a leg down, a sign-in
+/// page, the probes refused) has none, is not counted, and nothing is
+/// filled in for it, so a bucket with none has no index: never a zero.
+///
+/// The median rather than the mean: one minute of a dropout scored 20
+/// moves an hour of 90s by a point at most, as the hour's p50s do, and an
+/// hour the line was bad for most of reads bad. The minutes withheld say
+/// what the median leaves out: `index_minutes` beside `minutes`, and the
+/// row's `outage_minutes`.
+pub fn index_of(indices: impl Iterator<Item = Option<i64>>) -> (Option<i64>, usize) {
+    let mut v: Vec<f64> = indices.flatten().map(|i| i as f64).collect();
+    if v.is_empty() {
+        return (None, 0);
+    }
+    v.sort_by(f64::total_cmp);
+    (Some(round_to_int(median(&v))), v.len())
 }
 
 /// A bucket's row, starting at `t`.
@@ -185,6 +224,8 @@ pub fn row(t: i64, ms: &[&MinuteRow]) -> HourRow {
         captive_minutes: count(&|m| m.captive),
         outage_minutes: count(&|m| m.outage.is_some()),
         probe_loss_pct: (sent > 0).then(|| round_half_even(lost / sent as f64 * 100.0, 2)),
+        index: None,
+        index_minutes: 0,
     }
 }
 
@@ -237,6 +278,36 @@ mod tests {
         assert_eq!(r.probe_loss_pct, Some(1.0));
         assert!(r.isp.is_none());
         assert!(!r.vpn());
+    }
+
+    /// The index over a bucket is the median of its scored minutes, half
+    /// to even, beside how many; a minute withheld is not a zero.
+    #[test]
+    fn an_hours_index_is_the_median_of_its_scored_minutes() {
+        assert_eq!(
+            index_of([Some(90), None, Some(70), Some(88)].into_iter()),
+            (Some(88), 3)
+        );
+        assert_eq!(
+            index_of([Some(87), Some(88)].into_iter()),
+            (Some(88), 2),
+            "87.5"
+        );
+        assert_eq!(
+            index_of([Some(86), Some(87)].into_iter()),
+            (Some(86), 2),
+            "86.5"
+        );
+        assert_eq!(index_of([None, None].into_iter()), (None, 0));
+        assert_eq!(index_of(std::iter::empty()), (None, 0));
+        let r = row(0, &[]).scored([Some(60)].into_iter());
+        assert_eq!((r.index, r.index_minutes), (Some(60), 1));
+        // An hour kept before the index was is read with none.
+        let old: HourRow = serde_json::from_value(serde_json::json!({
+            "t": 0, "minutes": 60, "local": {}, "wan": {}, "internet": {}
+        }))
+        .unwrap();
+        assert_eq!((old.index, old.index_minutes), (None, 0));
     }
 
     /// Nothing sent is no loss figure, never a zero.

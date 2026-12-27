@@ -105,3 +105,55 @@ test('a press nobody answers says so', async ({ page }) => {
   await page.clock.runFor(22_000)
   await expect(page.getByTestId('peak-status')).toHaveText('The agent did not answer. Is it running?')
 })
+
+// Its round trip under load (2026-12-26): one clause under the figures,
+// each part's legs behind the (i); a refusal carries none. The probes lost
+// under load (2026-12-27) are one clause more on the same line, which leg
+// lost them behind the (i).
+test('a result says its round trip under load, its legs behind the (i)', async ({ page }) => {
+  await open(page, idle)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByTestId('peak-button').click()
+  await agentSays(page, {
+    stage: 'ok',
+    phase: null,
+    id: 'press-1',
+    message: 'Peak: 244 Mbit/s down · 38.2 up',
+    lag: 'Round trip under load: +29 ms down · +41 ms up · 4 % of probes lost',
+    lag_tip: [
+      'Download, 9.0 s under load: internet 9.6 → 38 ms · router 2.1 → 2.6 ms · past the router 6.9 → 35 ms',
+      'Upload, 9.5 s under load: internet 9.6 → 51 ms · router 2.1 → 30 ms · past the router 6.9 → 7.3 ms',
+      'Upload, lost under load: internet 3 of 31 · router 1 of 19',
+    ],
+  })
+  await page.clock.runFor(2100)
+  const status = page.getByTestId('peak-status')
+  const line = page.getByTestId('peak-lag')
+  await expect(line).toHaveText('Round trip under load: +29 ms down · +41 ms up · 4 % of probes lost')
+  // Still one line at the window's width.
+  const box = await line.boundingBox()
+  expect(box?.height ?? 0).toBeLessThan(20)
+  await expect(page.locator('[data-peak-lag-tip]')).toHaveCount(0)
+  const info = page.getByRole('button', { name: 'Round trips idle and under load' })
+  await expect(info).toHaveAttribute('aria-expanded', 'false')
+  await info.click()
+  await expect(info).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('[data-peak-lag-tip] > div')).toHaveText([
+    'Download, 9.0 s under load: internet 9.6 → 38 ms · router 2.1 → 2.6 ms · past the router 6.9 → 35 ms',
+    'Upload, 9.5 s under load: internet 9.6 → 51 ms · router 2.1 → 30 ms · past the router 6.9 → 7.3 ms',
+    'Upload, lost under load: internet 3 of 31 · router 1 of 19',
+  ])
+  await status.screenshot({ path: 'test-results/peak-lag.png' })
+  await info.click()
+  await expect(page.locator('[data-peak-lag-tip]')).toHaveCount(0)
+})
+
+test('a refusal says no round trips', async ({ page }) => {
+  await open(page, idle)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByTestId('peak-button').click()
+  await agentSays(page, { stage: 'metered', phase: null, id: 'press-1', message: 'Not run: this connection is metered.', lag: null, lag_tip: [] })
+  await page.clock.runFor(2100)
+  await expect(page.getByTestId('peak-status')).toHaveText('Not run: this connection is metered.')
+  await expect(page.getByTestId('peak-lag')).toHaveCount(0)
+})

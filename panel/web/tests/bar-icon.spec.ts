@@ -42,6 +42,11 @@ async function open(page: Page, script: Script) {
           if (s.fail === true) throw new Error('could not write the request')
           return null
         },
+        set_tray_icon: (args: unknown) => {
+          asked.push(args)
+          if (s.fail === true) throw new Error('could not write the request')
+          return null
+        },
       },
     })
   }, script)
@@ -54,6 +59,14 @@ const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked:
 const setView = (page: Page, v: unknown) =>
   page.evaluate((v) => (window as unknown as { setView: (v: unknown) => void }).setView(v), v)
 const score = (page: Page) => page.getByRole('region', { name: 'Bar icon' }).getByRole('switch', { name: 'Show the score' })
+const icon = (page: Page) => page.getByRole('region', { name: 'Bar icon' }).getByRole('switch', { name: 'Show the icon' })
+
+// An agent that offers the icon's switch (0.1.97, Linux), with no choice made.
+const settings = {
+  plan_down_mbps: null, plan_up_mbps: null, check_interval_min: null, check_every_min: 60,
+  metered_checks: false, check_max_bytes: 44_000_000, tray_icon: null, tray_icon_offered: true,
+}
+const offered = { ...base, settings }
 
 test('the score on the bar, as the agent says it, turned off and said back', async ({ page }) => {
   await open(page, { view: base })
@@ -94,4 +107,48 @@ test('no switch where the tray has no digits, and none while no agent runs', asy
   await page.goto('about:blank')
   await open(page, { view: { ...base, stale: true } })
   await expect(score(page)).toBeDisabled()
+})
+
+test('the icon taken out of the bar, as asked, said back with the way in', async ({ page }) => {
+  await open(page, { view: offered })
+  await expect(icon(page)).toBeChecked()
+  await icon(page).click()
+  expect(await asked(page)).toEqual([{ shown: false }])
+  await expect(page.getByRole('status', { name: 'Saving' })).toBeVisible()
+  await expect(icon(page)).toBeDisabled()
+  await setView(page, { ...offered, settings: { ...settings, tray_icon: 'off' } })
+  await expect(page.getByRole('status', { name: 'Saving' })).toHaveCount(0)
+  await expect(icon(page)).not.toBeChecked()
+  await expect(page.getByText('Open HopSense from the app launcher')).toBeVisible()
+  // The score has no icon to be drawn on.
+  await expect(score(page)).toBeDisabled()
+  await icon(page).click()
+  expect(await asked(page)).toEqual([{ shown: false }, { shown: true }])
+  await setView(page, { ...offered, settings: { ...settings, tray_icon: 'on' } })
+  await expect(icon(page)).toBeChecked()
+  await expect(score(page)).toBeEnabled()
+})
+
+test("an icon hidden for Nexthop's widget says so, and comes back when asked", async ({ page }) => {
+  await open(page, { view: { ...offered, settings: { ...settings, tray_icon: 'nexthop' } } })
+  await expect(icon(page)).not.toBeChecked()
+  await expect(page.getByText("Nexthop's widget is on the bar")).toBeVisible()
+  await icon(page).click()
+  expect(await asked(page)).toEqual([{ shown: true }])
+})
+
+test('an icon request that cannot be written says so at once, with a retry', async ({ page }) => {
+  await open(page, { view: offered, fail: true })
+  await icon(page).click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('Not saved')
+  await expect(icon(page)).toBeChecked()
+  await alert.getByRole('button', { name: 'Retry' }).click()
+  expect(await asked(page)).toEqual([{ shown: false }, { shown: false }])
+})
+
+test('no icon switch from an agent that does not offer one', async ({ page }) => {
+  await open(page, { view: { ...base, settings: { ...settings, tray_icon_offered: false } } })
+  await expect(score(page)).toBeVisible()
+  await expect(icon(page)).toHaveCount(0)
 })

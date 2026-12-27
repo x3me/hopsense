@@ -231,7 +231,14 @@ export interface SettingsView {
   metered_checks: boolean
   /** The most one check moves, bytes. */
   check_max_bytes: number
+  /** The Linux tray icon's choice: none made (null), the person's, or Nexthop's (2026-12-26). */
+  tray_icon?: 'on' | 'off' | 'nexthop' | null
+  /** The agent offers the tray icon's switch (Linux); absent from an agent before 0.1.97. */
+  tray_icon_offered?: boolean
 }
+
+/** The tray icon's choice as the bar's section takes it: `default` where none was made. */
+export type TrayIconChoice = 'default' | 'on' | 'off' | 'nexthop'
 
 /** Which desktop notifications the agent shows. */
 export interface NoticeSwitches {
@@ -305,6 +312,10 @@ export interface PeakView {
   id: string | null
   /** The agent's own sentence for a result. */
   message: string | null
+  /** With a result: the round trip under load each way, one clause (2026-12-26). */
+  lag?: string | null
+  /** Behind its (i): each part's legs, idle to loaded. */
+  lag_tip?: string[]
 }
 
 /**
