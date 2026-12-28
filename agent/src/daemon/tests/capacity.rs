@@ -1032,3 +1032,27 @@ fn a_scheduled_run_carries_no_one_shot_id() {
     both.run_calm_for(1200.0, 2.0, replies);
     assert_eq!(both.capacity.count(), 1, "the press is spent");
 }
+
+/// An engine's capacity run finds HopSense running: nothing starts
+/// (design/engine.md).
+#[test]
+fn an_engine_runs_no_capacity_beside_the_agent_it_gives_way_to() {
+    let mut h = server(capacity());
+    let mut y = Yield::new();
+    h.d.set_yield_gate(Some(y.gate.clone()));
+    // The network's first speed check, which the run waits for, held
+    // open: HopSense starts during it, so the run is what meets HopSense.
+    h.content.hold_next.set(true);
+    h.run_for(
+        CONTENT_AWAKE_BEFORE_S.max(CONTENT_AFTER_NETWORK_CHANGE_S) + 2.0,
+        replies,
+    );
+    assert_eq!(h.content.count(), 1, "the first check runs");
+    assert_eq!(h.capacity.count(), 0, "and no run yet");
+    y.hold();
+    let (tx, _) = h.content.held.borrow_mut().take().expect("held");
+    tx.send(FakeContent::ok(200.0, 40.0, h.now())).unwrap();
+    h.run_for(first_run_after(), replies);
+    assert_eq!(h.capacity.count(), 0, "no run beside HopSense");
+    assert!(y.gave_way());
+}

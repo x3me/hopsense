@@ -257,9 +257,10 @@ pub(crate) fn not_run_words(result: &str) -> &'static str {
     }
 }
 
-/// The words for a press a guard stopped.
-pub(crate) fn stopped_words(guard: &str) -> &'static str {
-    match guard {
+/// The words for a press a guard stopped, the agent named by `name`
+/// (the brand's: an engine's press is not HopSense's).
+pub(crate) fn stopped_words(guard: &str, name: &str) -> String {
+    let fixed = match guard {
         "paused" => "Stopped: measuring was paused.",
         "outage" => "Stopped: the connection dropped.",
         "no-network" => "Stopped: the network went away.",
@@ -267,9 +268,10 @@ pub(crate) fn stopped_words(guard: &str) -> &'static str {
         "vpn-changed" => "Stopped: the VPN changed.",
         "asleep" => "Stopped: the computer slept.",
         "off" => "Stopped: the peak test was turned off.",
-        "stopping" => "Stopped: HopSense was closing.",
+        "stopping" => return format!("Stopped: {name} was closing."),
         _ => "Stopped.",
-    }
+    };
+    fixed.to_string()
 }
 
 #[cfg(test)]
@@ -299,7 +301,13 @@ mod tests {
             "off",
             "stopping",
         ] {
-            assert_ne!(stopped_words(g), "Stopped.", "{g}");
+            assert_ne!(stopped_words(g, "Acme"), "Stopped.", "{g}");
+            assert!(!stopped_words(g, "Acme").contains("HopSense"), "{g}");
         }
+        assert_eq!(
+            stopped_words("stopping", "Nexthop"),
+            "Stopped: Nexthop was closing.",
+            "the agent closing is named by its brand (design/engine.md)"
+        );
     }
 }

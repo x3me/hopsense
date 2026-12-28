@@ -92,6 +92,12 @@ with its date.
   `access-points.csv`, both cleaned, on the panel, in the local interface
   and beside the Wi-Fi events, and never uploaded, reported or stored with
   an address.
+- [`engine.md`](engine.md): Nexthop's engine. The agent built with a
+  brand pack of its own for the Omarchy plugin to run: headless, no
+  login item, tray or window, its own state folder, never the earlier
+  engine's; it gives way to a running HopSense agent, asked through the
+  kernel's lock table, with an exit status and a record of its own; a
+  bare binary served by digest.
 - [`web-check.md`](web-check.md): the agent's model built as WebAssembly
   and run in a browser, one session's evidence rules, and one look for
   every surface (`spec/look.json`).

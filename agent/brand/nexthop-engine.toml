@@ -1,0 +1,29 @@
+# Build-time brand pack: Nexthop's engine (design/engine.md). The agent,
+# built for the Nexthop plugin on Omarchy to run as its measurement engine:
+# headless, as a child of the plugin's own shell, shown only in the
+# plugin's panel. Built with
+#   HOPSENSE_BRAND=nexthop-engine cargo build --release --features tray-linux
+# and published as `nexthop-engine-<version>-linux-<arch>`.
+name = "Nexthop"
+# The state folder (~/.local/state/nexthop-engine) and the runtime folder.
+# Never `nexthop`: the plugin's earlier engine keeps its own history there,
+# in a schema of its own, and this agent opening it would change it.
+slug = "nexthop-engine"
+tagline = "Is it the Wi-Fi or the ISP?"
+publisher = "Extreme Labs"
+default_sink = ""
+# No links: there is no panel of ours to show them.
+website = ""
+# No update origin: the plugin pins the engine's version and digest and
+# installs it on a press; the engine never fetches a release.
+updates = ""
+# No Connect: an engine offers no account. It is unenrolled by default,
+# not local only: `enrol` from the command line still works, and then it
+# uploads to that service like any agent.
+home_services = []
+# Run by another program: always headless, no login item, autostart unit,
+# desktop entry, bar pin, tray icon or window of its own.
+engine = true
+# One agent measures a computer: while this user's HopSense agent holds
+# its lock, the engine does not start, and a running one stops.
+yield_to = [{ name = "HopSense", slug = "hopsense" }]

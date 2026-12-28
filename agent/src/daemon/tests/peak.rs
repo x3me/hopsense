@@ -806,3 +806,45 @@ fn a_probe_still_in_flight_when_a_part_is_kept_is_not_lost() {
     );
     assert_eq!(up.internet.loaded_lost, 0);
 }
+
+/// An engine's press finds HopSense running: no part starts, and the
+/// press is told it stopped (design/engine.md).
+#[test]
+fn an_engines_press_beside_the_agent_it_gives_way_to_runs_nothing() {
+    let mut h = turned_on(false, false, "on");
+    let mut y = Yield::new();
+    h.d.set_yield_gate(Some(y.gate.clone()));
+    y.hold();
+    press(&h);
+    h.run_for(SETTLED_S, replies);
+    assert_eq!(h.capacity.count(), 0, "no part beside HopSense");
+    assert_eq!(outcome(&h).result, "stopped");
+    assert!(y.gave_way());
+}
+
+/// HopSense starts during the download: the upload is never started, and
+/// its record says the engine was closing.
+#[test]
+fn an_engines_upload_is_not_started_once_the_agent_it_gives_way_to_runs() {
+    let mut h = turned_on(false, false, "on");
+    let mut y = Yield::new();
+    h.d.set_yield_gate(Some(y.gate.clone()));
+    h.capacity.hold_next.set(true);
+    press(&h);
+    h.run_for(2.0, replies);
+    assert_eq!(h.capacity.count(), 1, "the download runs");
+    y.hold();
+    let tx = h.capacity.held.borrow_mut().take().expect("held");
+    let plan = h.capacity.started.borrow()[0][0];
+    tx.send(CapacityPart {
+        started: h.now(),
+        result: FakeCapacity::ok(&plan),
+    })
+    .unwrap();
+    h.run_for(SETTLED_S, replies);
+    assert_eq!(h.capacity.count(), 1, "no upload beside HopSense");
+    assert!(y.gave_way());
+    let stored = h.d.store.modules_between("peak", 0, i64::MAX).unwrap();
+    let failures: Vec<_> = stored.iter().map(|r| r.failure.as_deref()).collect();
+    assert_eq!(failures, [None, Some("up:stopping")]);
+}

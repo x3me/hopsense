@@ -588,6 +588,9 @@ impl Instrument {
 }
 
 pub struct Daemon {
+    /// An engine's yield (design/engine.md), asked just before heavy work:
+    /// none in every other build.
+    yield_gate: Option<Arc<crate::yielding::Gate>>,
     cfg: AgentConfig,
     state_dir: PathBuf,
     /// Where `live.json`, `recent.json` and the readers' marks are
@@ -1663,6 +1666,7 @@ impl Daemon {
             .map(|stored| crate::samenetwork::Aliases::parse(&stored))
             .unwrap_or_default();
         Ok(Daemon {
+            yield_gate: None,
             removed,
             probe_config_confirmed_for,
             network_fp: None,
@@ -5168,6 +5172,9 @@ impl Daemon {
         if plans.is_empty() {
             return;
         }
+        if !self.heavy_allowed("a capacity run") {
+            return;
+        }
         log::info!(
             "{}{}",
             runner::start_line(cfg, &plans),
@@ -5615,6 +5622,12 @@ impl Daemon {
         let Some(network) = self.network() else {
             return;
         };
+        if !self.heavy_allowed("a peak test") {
+            let words =
+                crate::modules::peak::stopped_words("stopping", &crate::config::brand().name);
+            self.modules.peak.settle(&asked, now, "stopped", "", words);
+            return;
+        }
         let plan = p::plan(hopsense_core::wire::Direction::Down, ledger.left());
         ledger.press(now as i64);
         ledger.reserve(plan.max_bytes);
@@ -5699,6 +5712,9 @@ impl Daemon {
             self.check_band(run.band, run.started, now)
         };
         let due = now + self.peak_settle_s();
+        // Asked as the upload is about to start, through its own handle:
+        // the press is borrowed below.
+        let gate = self.yield_gate.clone();
         let Some(run) = self.modules.peak.running.as_mut() else {
             return;
         };
@@ -5759,6 +5775,13 @@ impl Daemon {
             let mut why = run
                 .stopped_by
                 .or((left < p::MIN_LEFT_BYTES).then_some("daily-cap"));
+            if why.is_none()
+                && gate
+                    .as_ref()
+                    .is_some_and(|g| !g.allows(Some("a peak test's upload")))
+            {
+                why = Some("stopping");
+            }
             // The upload starts only on a kept reservation (`Ledger::save`).
             if why.is_none() {
                 run.ledger.reserve(up.max_bytes);
@@ -5805,7 +5828,10 @@ impl Daemon {
             .map(crate::modules::peak::Last::of)
             .unwrap_or_default();
         let (result, message) = match run.stopped_by {
-            Some(guard) => ("stopped", stopped_words(guard).to_string()),
+            Some(guard) => (
+                "stopped",
+                stopped_words(guard, &crate::config::brand().name),
+            ),
             None if presses.last().is_some_and(|p| p.ok()) => {
                 ("ok", p::result_words(last.down_mbps, last.up_mbps))
             }
@@ -6184,6 +6210,9 @@ impl Daemon {
         // `CONTENT_METERED_REUSE_S` before: it starts only on this tick's.
         if self.check_metered(now, true) {
             self.skip_metered_check(now);
+            return;
+        }
+        if !self.heavy_allowed("a speed check") {
             return;
         }
         self.content.waiting_since = None;
@@ -9253,8 +9282,16 @@ impl Daemon {
             self.probe_config.version
         );
         log::info!("state directory: {}", self.state_dir.display());
-        if let Some(notice) = startup_notice(self.identity.enrolled(), &self.state_dir) {
-            log::warn!("{notice}");
+        let brand = crate::config::brand();
+        match startup_notice(
+            self.identity.enrolled(),
+            &self.state_dir,
+            &brand,
+            &crate::config::command_name(),
+        ) {
+            Some((true, notice)) => log::warn!("{notice}"),
+            Some((false, notice)) => log::info!("{notice}"),
+            None => {}
         }
         self.check_version(now);
         if self.content.last_test == 0.0 {
@@ -9785,6 +9822,21 @@ impl Daemon {
             let out = gasp.fire(why);
             log::info!("{}", out.line(why, started.elapsed().as_secs_f64()));
         }));
+    }
+
+    /// An engine's yield (`yielding::Gate`), asked before heavy work as
+    /// well as by its watch.
+    pub fn set_yield_gate(&mut self, gate: Option<Arc<crate::yielding::Gate>>) {
+        self.yield_gate = gate;
+    }
+
+    /// Whether heavy work (a speed check, a peak test's part, a capacity
+    /// run) may start: always, except in an engine that finds the agent it
+    /// gives way to running, which stops the loop (design/engine.md).
+    fn heavy_allowed(&self, what: &str) -> bool {
+        self.yield_gate
+            .as_ref()
+            .is_none_or(|g| g.allows(Some(what)))
     }
 
     pub fn run(&mut self) {
@@ -10689,14 +10741,29 @@ fn record_disruption(store: &Store, wording: Wording, began: f64, ended: f64) {
 
 /// What an unenrolled start says, naming the state directory in use so a
 /// mistyped `--state-dir` (a fresh directory, a fresh key, no enrolment)
-/// is obvious from the first line of the log. `None` when enrolled.
-pub fn startup_notice(enrolled: bool, state_dir: &Path) -> Option<String> {
+/// is obvious from the first line of the log, with the command as it was
+/// started (`command`). A brand with no service to connect to (no home
+/// services and no default sink: an engine) only says it measures here,
+/// as information, since nothing was missed. `None` when enrolled; the
+/// flag is whether it is a warning.
+pub fn startup_notice(
+    enrolled: bool,
+    state_dir: &Path,
+    brand: &crate::config::Brand,
+    command: &str,
+) -> Option<(bool, String)> {
     if enrolled {
         return None;
     }
-    Some(format!(
-        "not enrolled: measuring locally only; enrol with \"hopsense-agent --state-dir {} enrol --code XXXX-XXXX --sink <url>\"",
-        state_dir.display()
+    if brand.home_services().is_empty() && brand.default_sink.trim().is_empty() {
+        return Some((false, "not enrolled: measuring locally only".to_string()));
+    }
+    Some((
+        true,
+        format!(
+            "not enrolled: measuring locally only; enrol with \"{command} --state-dir {} enrol --code XXXX-XXXX --sink <url>\"",
+            state_dir.display()
+        ),
     ))
 }
 

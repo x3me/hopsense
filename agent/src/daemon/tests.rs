@@ -57,6 +57,7 @@ mod withdrawn;
 mod hour_cache;
 mod no_route;
 mod part_unreachable;
+mod yield_gate;
 
 struct Harness {
     _dir: tempfile::TempDir,
@@ -3427,12 +3428,47 @@ fn more_than_three_consecutive_failures_say_sink_unreachable_since_when() {
 #[test]
 fn an_unenrolled_start_names_the_state_directory_and_an_enrolled_one_says_nothing() {
     let dir = std::path::Path::new("/home/ana/.local/state/hopsense-typo");
-    let notice = startup_notice(false, dir).expect("a warning when not enrolled");
+    let named = |name: &str, slug: &str| -> crate::config::Brand {
+        toml::from_str(&format!("name = '{name}'\nslug = '{slug}'\n")).unwrap()
+    };
+    let hopsense = crate::config::Brand {
+        home_services: vec![crate::config::HomeService {
+            region: "Europe".into(),
+            url: "https://eu.acme.example".into(),
+            ..Default::default()
+        }],
+        ..named("HopSense", "hopsense")
+    };
+    let notice = startup_notice(false, dir, &hopsense, "hopsense-agent")
+        .expect("a warning when not enrolled");
     assert_eq!(
         notice,
-        "not enrolled: measuring locally only; enrol with \"hopsense-agent --state-dir /home/ana/.local/state/hopsense-typo enrol --code XXXX-XXXX --sink <url>\""
+        (
+            true,
+            "not enrolled: measuring locally only; enrol with \"hopsense-agent --state-dir /home/ana/.local/state/hopsense-typo enrol --code XXXX-XXXX --sink <url>\"".to_string()
+        )
     );
-    assert_eq!(startup_notice(true, dir), None);
+    assert_eq!(startup_notice(true, dir, &hopsense, "hopsense-agent"), None);
+    // A brand with nothing to connect to (an engine, design/engine.md)
+    // hints at no enrolment, and it is not a warning.
+    let engine = crate::config::Brand {
+        engine: true,
+        ..named("Nexthop", "nexthop-engine")
+    };
+    assert_eq!(
+        startup_notice(false, dir, &engine, "nexthop-engine"),
+        Some((false, "not enrolled: measuring locally only".to_string()))
+    );
+    // A brand with a sink of its own still names the command it was started by.
+    let isp = crate::config::Brand {
+        default_sink: "https://sink.acme.example".into(),
+        ..named("Acme", "acme")
+    };
+    let (warn, words) = startup_notice(false, dir, &isp, "acme-agent").unwrap();
+    assert!(
+        warn && words.contains("\"acme-agent --state-dir"),
+        "{words}"
+    );
     // And the snapshot the tray reads says so too.
     let mut h = harness(false);
     h.run_for(2.5, replies);
@@ -9704,5 +9740,72 @@ fn the_networks_and_access_points_names_stay_on_this_computer() {
         ] {
             assert!(!line.contains(secret), "{secret} on the wire: {line}");
         }
+    }
+}
+
+/// An engine's yield gate (design/engine.md) over a HopSense lock of its
+/// own folder, and that lock held as a running agent holds it, or not.
+pub(super) struct Yield {
+    pub gate: Arc<crate::yielding::Gate>,
+    pub running: Arc<AtomicBool>,
+    pub yielded: Arc<AtomicBool>,
+    pub state: std::path::PathBuf,
+    lock: std::path::PathBuf,
+    held: Option<Box<dyn std::any::Any>>,
+    _dir: tempfile::TempDir,
+}
+
+impl Yield {
+    pub fn new() -> Yield {
+        let dir = tempfile::tempdir().unwrap();
+        let lock = dir.path().join("hopsense").join("agent.lock");
+        let state = dir.path().join("engine");
+        std::fs::create_dir_all(&state).unwrap();
+        let running = Arc::new(AtomicBool::new(true));
+        let yielded = Arc::new(AtomicBool::new(false));
+        let gate = Arc::new(crate::yielding::Gate::new(
+            vec![crate::yielding::Target {
+                name: "HopSense".into(),
+                slug: "hopsense".into(),
+                lock: lock.clone(),
+            }],
+            state.join("agent.lock"),
+            state.clone(),
+            "Nexthop".into(),
+            running.clone(),
+            yielded.clone(),
+        ));
+        Yield {
+            gate,
+            running,
+            yielded,
+            state,
+            lock,
+            held: None,
+            _dir: dir,
+        }
+    }
+
+    /// HopSense starts: its lock taken and its pid written.
+    pub fn hold(&mut self) {
+        use std::io::Write;
+        std::fs::create_dir_all(self.lock.parent().unwrap()).unwrap();
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&self.lock)
+            .unwrap();
+        let lock = Box::leak(Box::new(fd_lock::RwLock::new(f)));
+        let mut guard = lock.try_write().unwrap();
+        writeln!(&mut *guard, "4242").unwrap();
+        self.held = Some(Box::new(guard));
+    }
+
+    pub fn gave_way(&self) -> bool {
+        self.yielded.load(std::sync::atomic::Ordering::SeqCst)
+            && !self.running.load(std::sync::atomic::Ordering::SeqCst)
+            && self.state.join(crate::yielding::RECORD_FILE).exists()
     }
 }

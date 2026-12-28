@@ -87,7 +87,8 @@ pub fn peak(
     if (w.live)(state_dir).is_none() {
         let _ = writeln!(
             c.err,
-            "The peak test is off. Turn it on with: hopsense-agent modules on peak"
+            "The peak test is off. Turn it on with: {} modules on peak",
+            crate::config::command_name()
         );
         return 1;
     }

@@ -17,7 +17,7 @@ ureq = { version = "3", default-features = false, features = ["rustls", "gzip", 
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "string"] }
 toml = "0.9"
 env_logger = "0.11"
 ctrlc = { version = "3", features = ["termination"] }
@@ -176,6 +176,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 
 [build-dependencies]
 toml = "0.9"
+# An engine's licences, compressed into it (build.rs, `licences`).
+flate2 = "1"
 
 # The tray's bar check is tested against the other end of a socket pair,
 # which zbus serves only with `p2p`. Tests alone: nothing shipped has it.

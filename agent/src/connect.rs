@@ -263,6 +263,8 @@ mod tests {
                     ..Default::default()
                 },
             ],
+            engine: false,
+            yield_to: Vec::new(),
         }
     }
 

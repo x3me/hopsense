@@ -31,6 +31,67 @@ pub struct Brand {
     /// name. Empty: Connect takes a link or code only.
     #[serde(default)]
     pub home_services: Vec<HomeService>,
+    /// An engine another program runs and shows (2026-12-28,
+    /// `design/engine.md`): `run` is headless whatever it is asked, and it
+    /// writes no login item, autostart unit, desktop entry or bar pin, has
+    /// no tray icon and no window, and is removed by the program that runs
+    /// it. Linux only, and with no update origin (`build.rs`). The
+    /// compiled-in pack's is [`ENGINE`].
+    #[serde(default)]
+    pub engine: bool,
+    /// The agents this build gives way to (`yielding.rs`): while one holds
+    /// the lock in its default state folder, an engine does not start, and
+    /// a running one stops. Only in an engine's pack.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub yield_to: Vec<YieldTo>,
+}
+
+/// One agent an engine gives way to: its name and slug, which make its
+/// default state folder (`statedir::default_state_dir`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct YieldTo {
+    pub name: String,
+    pub slug: String,
+}
+
+/// Whether the compiled-in pack is an engine's (`Brand::engine`), for the
+/// decisions that are constants.
+pub const ENGINE: bool = cfg!(brand_engine);
+
+/// A desktop install's command, which an engine refuses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DesktopCommand {
+    /// `autostart install`, with `--server` or without.
+    Autostart,
+    /// `open`, a command only Linux and Windows have.
+    #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+    Open,
+    Uninstall,
+    /// `skill install`: the skill names `hopsense-agent mcp`.
+    Skill,
+}
+
+impl Brand {
+    /// The words an engine answers a desktop install's command with, in
+    /// its own name; none for every other build.
+    pub fn engine_refusal(&self, command: DesktopCommand) -> Option<String> {
+        if !self.engine {
+            return None;
+        }
+        let n = &self.name;
+        Some(match command {
+            DesktopCommand::Autostart => format!(
+                "{n}'s engine starts only when {n} starts it: it writes no login item, autostart unit or desktop entry"
+            ),
+            DesktopCommand::Open => {
+                format!("{n}'s engine has no window of its own: open {n} instead")
+            }
+            DesktopCommand::Uninstall => {
+                format!("{n}'s engine is removed by {n}, not by this command")
+            }
+            DesktopCommand::Skill => format!("{n}'s engine carries no assistant skill"),
+        })
+    }
 }
 
 /// One service where a person makes a home and signs in.
@@ -73,6 +134,51 @@ impl Brand {
             .into_iter()
             .find(|s| s.url.trim().trim_end_matches('/') == wanted)
     }
+}
+
+/// The licences an engine carries (`build.rs`, `licences`): MIT, Apache
+/// 2.0, then the third-party notices, compressed.
+#[cfg(any(brand_engine, test))]
+const LICENCES_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/licenses.txt.gz"));
+
+/// What `licenses` prints: the licence texts this build carries inside
+/// itself, which only an engine does (design/engine.md, *Delivery*); none
+/// for a build whose package carries the files beside it.
+pub fn licences() -> Option<String> {
+    #[cfg(any(brand_engine, test))]
+    {
+        let mut gz = flate2::read::GzDecoder::new(LICENCES_GZ);
+        match hopsense_core::wire::read_capped(&mut gz, 8 * 1024 * 1024) {
+            Ok((bytes, false)) => String::from_utf8(bytes).ok(),
+            _ => None,
+        }
+    }
+    #[cfg(not(any(brand_engine, test)))]
+    {
+        None
+    }
+}
+
+/// The name this program was started by, for the commands its words
+/// suggest: `hopsense-agent`, or `nexthop-engine` for an engine the
+/// release renames (design/engine.md).
+pub fn command_name() -> String {
+    command_name_of(std::env::args_os().next().as_deref())
+}
+
+/// [`command_name`] of a given `argv[0]`: its file name without `.exe`,
+/// when it is a plain name; `hopsense-agent` otherwise.
+pub fn command_name_of(arg0: Option<&std::ffi::OsStr>) -> String {
+    arg0.and_then(|a| Path::new(a).file_name())
+        .and_then(|n| n.to_str())
+        .map(|n| n.strip_suffix(".exe").unwrap_or(n))
+        .filter(|n| {
+            !n.is_empty()
+                && n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        })
+        .unwrap_or("hopsense-agent")
+        .to_string()
 }
 
 /// The brand pack compiled in by `build.rs` (`HOPSENSE_BRAND` /
@@ -532,5 +638,155 @@ mod tests {
             assert!(!text.contains(token), "privacy.txt carries {token:?}");
         }
         assert!(text.contains("Report a"), "the page says where to get help");
+    }
+
+    fn packs() -> Vec<(String, Brand)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("brand");
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "toml") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let b: Brand =
+                    toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                out.push((path.file_name().unwrap().to_string_lossy().into_owned(), b));
+            }
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
+    /// Nexthop's engine (design/engine.md): its own folder, never the
+    /// plugin's earlier engine's `nexthop`; no update origin, no Connect,
+    /// no links; an engine that gives way to HopSense.
+    #[test]
+    fn nexthops_engine_pack_is_an_engine_in_a_folder_of_its_own() {
+        let (_, b) = packs()
+            .into_iter()
+            .find(|(f, _)| f == "nexthop-engine.toml")
+            .expect("brand/nexthop-engine.toml");
+        assert_eq!(b.name, "Nexthop");
+        assert_eq!(b.slug, "nexthop-engine", "never `nexthop`");
+        assert!(b.engine);
+        assert_eq!(
+            b.yield_to,
+            vec![YieldTo {
+                name: "HopSense".into(),
+                slug: "hopsense".into()
+            }]
+        );
+        assert_eq!(b.updates_origin(), None, "the plugin installs it");
+        assert!(b.home_services().is_empty(), "no Connect");
+        assert!(b.default_sink.is_empty() && b.website.is_empty());
+        let home = std::path::PathBuf::from("/home/ana");
+        assert_eq!(
+            hopsense_core::statedir::xdg_state_dir(&b.slug, None, Some(home.clone())),
+            home.join(".local/state/nexthop-engine")
+        );
+        assert_ne!(
+            hopsense_core::statedir::xdg_state_dir(&b.slug, None, Some(home.clone())),
+            home.join(".local/state/nexthop"),
+            "the plugin's earlier engine keeps its history there"
+        );
+    }
+
+    /// What `build.rs` holds the compiled-in pack to, held for every pack
+    /// in `brand/`: only an engine gives way, an engine has no update
+    /// origin, and no pack gives way to itself.
+    #[test]
+    fn every_pack_keeps_the_engine_rules() {
+        let all = packs();
+        assert!(all.iter().any(|(f, _)| f == "hopsense.toml"));
+        for (file, b) in all {
+            assert!(
+                b.engine || b.yield_to.is_empty(),
+                "{file}: yield_to without engine"
+            );
+            if b.engine {
+                assert!(
+                    b.updates.is_empty(),
+                    "{file}: an engine with an update origin"
+                );
+            }
+            for y in &b.yield_to {
+                assert!(!y.name.trim().is_empty(), "{file}");
+                assert_ne!(y.slug, b.slug, "{file}: gives way to itself");
+            }
+        }
+        let hopsense = Brand {
+            engine: false,
+            ..brand_named("HopSense", "hopsense")
+        };
+        assert!(hopsense.yield_to.is_empty() && !hopsense.engine);
+    }
+
+    fn brand_named(name: &str, slug: &str) -> Brand {
+        toml::from_str(&format!("name = \"{name}\"\nslug = \"{slug}\"\n")).unwrap()
+    }
+
+    /// An engine carries the licences: ours, then the third-party notices
+    /// as `tools/gen-third-party.py` wrote them, whole.
+    #[test]
+    fn the_licences_are_ours_then_the_notices_whole() {
+        let text = licences().expect("the test build carries them");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mit = std::fs::read_to_string(root.join("LICENSE-MIT")).unwrap();
+        let apache = std::fs::read_to_string(root.join("LICENSE-APACHE")).unwrap();
+        let notices = std::fs::read_to_string(root.join("THIRD-PARTY-LICENSES.txt")).unwrap();
+        assert!(text.starts_with(&mit), "MIT first");
+        assert!(text.contains(&apache), "then Apache 2.0");
+        assert!(text.ends_with(&notices), "then the notices, whole");
+        assert!(
+            LICENCES_GZ.len() < 120 * 1024,
+            "{} bytes compressed",
+            LICENCES_GZ.len()
+        );
+    }
+
+    #[test]
+    fn the_command_is_named_as_it_was_started() {
+        use std::ffi::OsStr;
+        for (arg0, name) in [
+            (
+                Some("/home/ana/.local/share/nexthop-engine/nexthop-engine"),
+                "nexthop-engine",
+            ),
+            (Some("hopsense-agent"), "hopsense-agent"),
+            (Some(r"hopsense-agent.exe"), "hopsense-agent"),
+            (Some("/x/a name with spaces"), "hopsense-agent"),
+            (Some("/"), "hopsense-agent"),
+            (None, "hopsense-agent"),
+        ] {
+            assert_eq!(command_name_of(arg0.map(OsStr::new)), name, "{arg0:?}");
+        }
+    }
+
+    /// The compiled-in pack and the constant the tray-icon rule reads
+    /// agree.
+    #[test]
+    fn the_engine_constant_is_the_compiled_in_packs() {
+        assert_eq!(brand().engine, ENGINE);
+    }
+
+    /// An engine refuses a desktop install's commands in its own name, and
+    /// no other build refuses them.
+    #[test]
+    fn an_engine_refuses_the_desktop_commands_in_its_own_name() {
+        let engine = Brand {
+            engine: true,
+            ..brand_named("Nexthop", "nexthop-engine")
+        };
+        let desktop = brand_named("HopSense", "hopsense");
+        for c in [
+            DesktopCommand::Autostart,
+            DesktopCommand::Open,
+            DesktopCommand::Uninstall,
+            DesktopCommand::Skill,
+        ] {
+            let words = engine.engine_refusal(c).expect("refused");
+            assert!(words.starts_with("Nexthop's engine"), "{words}");
+            assert!(!words.contains("HopSense"), "{words}");
+            assert_eq!(desktop.engine_refusal(c), None);
+        }
     }
 }

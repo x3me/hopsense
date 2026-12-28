@@ -58,7 +58,14 @@ const MAX_GAPS: usize = 20;
 /// The longest sentence copied out of the agent's files.
 const MAX_FIELD_CHARS: usize = 300;
 
-const READ_ERROR: &str = "This computer's HopSense history cannot be read.";
+/// The history could not be read, in the brand's name: the local
+/// interface says it too, to a program showing another brand's agent.
+fn read_error_words() -> String {
+    format!(
+        "This computer's {} history cannot be read.",
+        crate::config::brand().name
+    )
+}
 
 /// Where and when a tool call reads.
 pub struct Ctx<'a> {
@@ -496,20 +503,20 @@ pub(crate) fn open_history(state_dir: &Path) -> Result<Option<Store>, String> {
     let path = state_dir.join("history.db");
     match std::fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(_) => Err(READ_ERROR.into()),
+        Err(_) => Err(read_error_words()),
         Ok(m) if !m.file_type().is_file() => {
             Err("The history is not a regular file, so it was not read.".into())
         }
         Ok(_) => Store::open_read_only(&path).map(Some).map_err(|e| {
             log::warn!("mcp: history: {e}");
-            READ_ERROR.to_string()
+            read_error_words()
         }),
     }
 }
 
 pub(crate) fn read_error<E: std::fmt::Display>(e: E) -> String {
     log::warn!("mcp: history: {e}");
-    READ_ERROR.to_string()
+    read_error_words()
 }
 
 fn at_path<'a>(v: &'a Value, path: &[&str]) -> Option<&'a Value> {

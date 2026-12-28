@@ -112,6 +112,16 @@ jobs:
           code=$?
           set -e
           [ "$code" -eq 124 ] || { echo "the agent exited with $code within ten seconds"; exit 1; }
+      # Nexthop's engine (design/engine.md): the agent built with the
+      # engine's pack, linted, then its yield and its folder tested against
+      # the HopSense agent built above. Last, because it replaces
+      # target/debug/hopsense-agent; only the agent crate builds again.
+      - name: Nexthop's engine gives way to HopSense and keeps to its own folder
+        run: |
+          cp target/debug/hopsense-agent "$RUNNER_TEMP/hopsense-agent"
+          HOPSENSE_BRAND=nexthop-engine cargo clippy -p hopsense-agent --features tray-linux -- -D warnings
+          HOPSENSE_BRAND=nexthop-engine cargo build -p hopsense-agent --features tray-linux
+          sh agent/packaging/linux/test-engine.sh ./target/debug/hopsense-agent "$RUNNER_TEMP/hopsense-agent"
 
   probe-linux-arm64:
     # Reads: this tree only. The build the release ships for 64-bit ARM

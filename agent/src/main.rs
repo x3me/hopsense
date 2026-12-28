@@ -46,6 +46,8 @@ mod notices;
 mod omarchy;
 mod opened;
 mod own_traffic;
+/// An engine bound to the program that started it (design/engine.md).
+mod parent;
 mod png;
 mod power;
 mod reportbuild;
@@ -62,6 +64,8 @@ mod weblaunch;
 #[cfg(any(windows, test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod windows_setup;
+/// An engine's yield to another agent of this user's (design/engine.md).
+mod yielding;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -127,6 +131,14 @@ enum Command {
         /// No tray even where one is available.
         #[arg(long)]
         headless: bool,
+        /// Stop when the program that started it ends, however it ends
+        /// (Linux; an engine's program passes it, design/engine.md).
+        #[arg(long)]
+        with_parent: bool,
+        /// With --with-parent: the pid of the program starting it, which
+        /// must be its parent when it looks, or it ends with 5.
+        #[arg(long, requires = "with_parent", value_name = "PID")]
+        parent_pid: Option<i32>,
     },
     /// Enrol this device with a sink using a code the ISP issued, or the
     /// link form `https://<sink>/e/<CODE>`.
@@ -317,6 +329,9 @@ enum Command {
         /// `get`, `get <key>` or `set <key> <value>`; every setting when none.
         args: Vec<String>,
     },
+    /// The licences of this program and of the software it is built with,
+    /// where the build carries them (an engine; design/engine.md).
+    Licenses,
     /// The compiled-in brand pack (`--iss` for the installer's defines).
     Brand {
         #[arg(long)]
@@ -519,7 +534,14 @@ fn restrict_dir_to_user(dir: &Path) {
 }
 
 fn main() {
-    let parsed = Cli::try_parse_from(launch_args());
+    let brand = brand();
+    let bin = config::command_name();
+    let parsed = {
+        use clap::FromArgMatches;
+        cli_command(&brand.name, &bin)
+            .try_get_matches_from(launch_args())
+            .and_then(|m| Cli::from_arg_matches(&m))
+    };
     // An assistant talks to `mcp` over the pipes it started us with, and a
     // console attached here could take their place as the standard
     // handles. Every other command prints to the console it was typed in,
@@ -535,7 +557,6 @@ fn main() {
         attach_parent_console();
     }
     let cli = parsed.unwrap_or_else(|e| e.exit());
-    let brand = brand();
     if cli.version {
         println!("{}", version_line(&brand.name));
         std::process::exit(0);
@@ -548,10 +569,13 @@ fn main() {
     let opened = cli.command.is_none() && launched_from_bundle();
     let command = match cli.command {
         Some(c) => c,
-        None if opened => Command::Run { headless: false },
+        None if opened => Command::Run {
+            headless: false,
+            with_parent: false,
+            parent_pid: None,
+        },
         None => {
-            use clap::CommandFactory;
-            let _ = Cli::command().print_help();
+            let _ = cli_command(&brand.name, &bin).print_help();
             std::process::exit(2);
         }
     };
@@ -614,6 +638,10 @@ fn main() {
     // Nor may taking the program away create the directory it then offers
     // to delete, or say it kept a history that was never there.
     if let Command::Uninstall { yes } = &command {
+        if let Some(no) = brand.engine_refusal(config::DesktopCommand::Uninstall) {
+            eprintln!("uninstall: {no}");
+            std::process::exit(2);
+        }
         std::process::exit(uninstall_cmd(
             &brand,
             &state_dir,
@@ -635,6 +663,10 @@ fn main() {
     }
     // Nor may `doctor`: it reports what is on the machine and must not create
     // a missing state directory (2026-12-05).
+    // Nor may printing the licences.
+    if let Command::Licenses = &command {
+        std::process::exit(licenses_cmd());
+    }
     if let Command::Doctor = &command {
         let exe = std::env::current_exe().unwrap_or_default();
         println!(
@@ -678,8 +710,21 @@ fn main() {
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         Command::Update => unreachable!("handled before state initialization"),
-        Command::Peak { .. } => unreachable!("handled before state initialization"),
-        Command::Run { headless } => run(cfg, &state_dir, headless, opened),
+        Command::Peak { .. } | Command::Licenses => {
+            unreachable!("handled before state initialization")
+        }
+        // An engine is run by another program, which shows it: never a tray.
+        Command::Run {
+            headless,
+            with_parent,
+            parent_pid,
+        } => run(
+            cfg,
+            &state_dir,
+            headless || brand.engine,
+            opened,
+            with_parent.then_some(parent_pid),
+        ),
         Command::Enrol { code, sink, link } => enrol_cmd(&cfg, &state_dir, code, sink, link),
         Command::Unenrol { yes } => unenrol_cmd(&cfg, &state_dir, yes),
         Command::Status => status(&state_dir),
@@ -689,9 +734,20 @@ fn main() {
         Command::Updates { verb } => updates_cmd(&state_dir, &verb),
         Command::Modules { args, yes, .. } => modules_cmd(&state_dir, &args, yes),
         Command::Settings { args } => settings_set(&state_dir, &args),
+        Command::Skill { verb } if verb == "install" && brand.engine => {
+            refused("skill", brand.engine_refusal(config::DesktopCommand::Skill))
+        }
         Command::Skill { verb } => skill_cmd(&state_dir, &verb),
         #[cfg(any(target_os = "linux", windows))]
+        Command::Open if brand.engine => {
+            refused("open", brand.engine_refusal(config::DesktopCommand::Open))
+        }
+        #[cfg(any(target_os = "linux", windows))]
         Command::Open => launcher::open(&brand, &state_dir, cli.state_dir.as_deref()),
+        Command::Autostart { verb, .. } if verb == "install" && brand.engine => refused(
+            "autostart",
+            brand.engine_refusal(config::DesktopCommand::Autostart),
+        ),
         Command::Autostart { verb, server: true } => {
             autostart_server(&brand, &verb, cli.state_dir.as_deref())
         }
@@ -784,6 +840,72 @@ fn main() {
     std::process::exit(code);
 }
 
+/// The command line as this build names itself: its brand where the
+/// help says HopSense, and the name it was started by where it says
+/// `hopsense-agent` (design/engine.md, *Words*). HopSense's own is the
+/// derived one, untouched.
+fn cli_command(name: &str, bin: &str) -> clap::Command {
+    use clap::CommandFactory;
+    if name == "HopSense" && bin == "hopsense-agent" {
+        return Cli::command();
+    }
+    rebrand(Cli::command(), name, bin)
+        .name(bin.to_string())
+        .bin_name(bin.to_string())
+}
+
+/// Every about and help text of `cmd` and its subcommands, with the
+/// brand's name and the command's.
+fn rebrand(mut cmd: clap::Command, name: &str, bin: &str) -> clap::Command {
+    let say = |s: &clap::builder::StyledStr| {
+        s.to_string()
+            .replace("hopsense-agent", bin)
+            .replace("HopSense", name)
+    };
+    if let Some(a) = cmd.get_about().map(say) {
+        cmd = cmd.about(a);
+    }
+    if let Some(a) = cmd.get_long_about().map(say) {
+        cmd = cmd.long_about(a);
+    }
+    cmd.mut_args(|mut arg| {
+        if let Some(h) = arg.get_help().map(say) {
+            arg = arg.help(h);
+        }
+        if let Some(h) = arg.get_long_help().map(say) {
+            arg = arg.long_help(h);
+        }
+        arg
+    })
+    .mut_subcommands(|sub| rebrand(sub, name, bin))
+}
+
+/// `licenses`: the licence texts an engine carries inside itself, ours
+/// and the third-party notices; a build whose package carries the files
+/// beside it says so.
+fn licenses_cmd() -> i32 {
+    match config::licences() {
+        Some(text) => {
+            // Read through a pager or `head` that leaves early: no panic.
+            use std::io::Write;
+            let _ = std::io::stdout().lock().write_all(text.as_bytes());
+            0
+        }
+        None => {
+            println!(
+                "This build's licences are in the package it came in: LICENSE-MIT, LICENSE-APACHE and THIRD-PARTY-LICENSES.txt."
+            );
+            0
+        }
+    }
+}
+
+/// An engine's refusal of a desktop install's command: said, and 2.
+fn refused(command: &str, words: Option<String>) -> i32 {
+    eprintln!("{command}: {}", words.unwrap_or_default());
+    2
+}
+
 /// What to print when the lock is already held: which process holds it and
 /// the one command that stops it. `pid` is whatever the lock file names,
 /// which is the running agent's own, or `None` for a lock written before
@@ -867,11 +989,39 @@ fn autostart_server(brand: &config::Brand, verb: &str, custom: Option<&Path>) ->
     }
 }
 
-fn run(cfg: AgentConfig, state_dir: &Path, headless: bool, opened: bool) -> i32 {
-    hopsense_core::support::install_panic_record(state_dir.to_path_buf(), "agent");
+/// `parent`: `--with-parent`, with the pid `--parent-pid` named, if it did.
+fn run(
+    cfg: AgentConfig,
+    state_dir: &Path,
+    headless: bool,
+    opened: bool,
+    parent: Option<Option<i32>>,
+) -> i32 {
     let log_dir = default_log_dir(state_dir);
     let _ = std::fs::create_dir_all(&log_dir);
     logger::init(&cfg.log_level, Some(&log_dir.join("agent.log")));
+    // Bound to the program that started it (design/engine.md): asked
+    // before the lock and before anything is written but this one line,
+    // so an engine whose program is already gone takes nothing and
+    // measures nothing.
+    let bound = match parent {
+        None => None,
+        Some(Some(named)) => match parent::bind_named(named) {
+            Ok(b) => Some(b),
+            Err(why) => {
+                log::warn!("run --parent-pid: {why}; not starting");
+                return parent::EXIT_PARENT_GONE;
+            }
+        },
+        Some(None) => match parent::bind() {
+            Ok(b) => Some(b),
+            Err(why) => {
+                log::warn!("run --with-parent: {why}; not starting");
+                return 2;
+            }
+        },
+    };
+    hopsense_core::support::install_panic_record(state_dir.to_path_buf(), "agent");
     // One daemon per state directory.
     let lock_path = state_dir.join("agent.lock");
     let lock_file = match std::fs::OpenOptions::new()
@@ -916,10 +1066,44 @@ fn run(cfg: AgentConfig, state_dir: &Path, headless: bool, opened: bool) -> i32 
                     }
                 };
             }
+            // An engine's program starts it again while the last one still
+            // holds the lock (a shell reload's overlap): expected, so a
+            // warning, and once for each holder rather than each retry.
+            if brand().engine {
+                if yielding::busy_first_told(state_dir, pid) {
+                    log::warn!("{}", lock_busy_message(&lock_path, pid, &brand()));
+                }
+                return 3;
+            }
             log::error!("{}", lock_busy_message(&lock_path, pid, &brand()));
             return 3;
         }
     };
+    // An engine gives way to the agents its pack names (design/engine.md):
+    // asked after its own lock, so "another engine runs" (3) is said first
+    // and the two answers never mix; a start that goes ahead takes away
+    // the record of the last time it gave way.
+    let pack = brand();
+    let yield_targets = yielding::targets(&pack);
+    if !yield_targets.is_empty() {
+        if let Some((t, h)) = yielding::first_held(&yield_targets, &lock_path) {
+            let at = hopsense_core::probe::wall_now() as i64;
+            yielding::give_way(
+                state_dir,
+                &pack.name,
+                &t,
+                h,
+                yielding::When::Start,
+                at,
+                None,
+            );
+            return yielding::EXIT_YIELDED;
+        }
+        yielding::clear_record(state_dir);
+    }
+    if pack.engine {
+        yielding::busy_clear(state_dir);
+    }
     // Whoever comes next reads this to name us. Best effort: a lock we
     // hold with no pid in it is still a lock.
     {
@@ -957,25 +1141,32 @@ fn run(cfg: AgentConfig, state_dir: &Path, headless: bool, opened: bool) -> i32 
     // running browser's singleton socket. An update restarts the unit
     // without rewriting it, so the agent mends the file itself.
     #[cfg(target_os = "linux")]
-    if let Some(what) = autostart::share_tmp(&brand().slug) {
+    if !pack.engine
+        && let Some(what) = autostart::share_tmp(&pack.slug)
+    {
         log::info!("systemd unit: {what}");
     }
     // Entries written before 2026-10-12 opened the panel alone, so after
     // Quit the application opened onto a stopped agent with no way to
     // start it. Mended the same way.
     #[cfg(target_os = "linux")]
-    if let Some(what) = autostart::open_from_entry(&brand(), state_dir) {
+    if !pack.engine
+        && let Some(what) = autostart::open_from_entry(&pack, state_dir)
+    {
         log::info!("desktop entry: {what}");
     }
     // The assistants' copies of the skill `skill install` wrote follow
-    // this build's (`skill.rs`); nothing is written where none was.
-    match skill::refresh(state_dir) {
-        Ok(done) => {
-            for d in done {
-                log::info!("skill: {d:?}");
+    // this build's (`skill.rs`); nothing is written where none was, and
+    // an engine, which installs none, writes none.
+    if !pack.engine {
+        match skill::refresh(state_dir) {
+            Ok(done) => {
+                for d in done {
+                    log::info!("skill: {d:?}");
+                }
             }
+            Err(e) => log::warn!("skill: {e}"),
         }
-        Err(e) => log::warn!("skill: {e}"),
     }
     let running = Arc::new(AtomicBool::new(true));
     {
@@ -1003,10 +1194,45 @@ fn run(cfg: AgentConfig, state_dir: &Path, headless: bool, opened: bool) -> i32 
         return tray::platform::run(cfg, state_dir.to_path_buf(), running, opened);
     }
     let _ = headless;
+    // A running engine asks once a minute and before heavy work, and stops
+    // the loop as a signal does when one of the agents it gives way to has
+    // started; a watch that cannot start ends the start (yielding::arm).
+    let yielded = Arc::new(AtomicBool::new(false));
+    let gate = (!yield_targets.is_empty()).then(|| {
+        Arc::new(yielding::Gate::new(
+            yield_targets,
+            lock_path.clone(),
+            state_dir.to_path_buf(),
+            pack.name.clone(),
+            running.clone(),
+            yielded.clone(),
+        ))
+    });
+    if let Some(g) = &gate
+        && let Err(code) = yielding::arm(g.clone(), yielding::WATCH_EVERY, yielding::watch_thread())
+    {
+        return code;
+    }
+    // The program that started it ending stops the loop the same way.
+    if let Some(b) = bound
+        && let Err(code) = parent::arm(
+            b,
+            running.clone(),
+            Arc::new(AtomicBool::new(false)),
+            parent::watch_thread(),
+        )
+    {
+        return code;
+    }
     match Daemon::new(cfg, state_dir, running) {
         Ok(mut d) => {
+            d.set_yield_gate(gate);
             d.run();
-            0
+            if yielded.load(Ordering::SeqCst) {
+                yielding::EXIT_YIELDED
+            } else {
+                0
+            }
         }
         Err(e) => {
             log::error!("cannot start: {e}");
@@ -1673,7 +1899,14 @@ mod tests {
     fn cli_accepts_global_options_before_a_subcommand_and_a_bare_version() {
         let cli = Cli::try_parse_from(["hopsense-agent", "--state-dir", "/x", "run", "--headless"])
             .expect("global option then subcommand");
-        assert!(matches!(cli.command, Some(Command::Run { headless: true })));
+        assert!(matches!(
+            cli.command,
+            Some(Command::Run {
+                headless: true,
+                with_parent: false,
+                parent_pid: None,
+            })
+        ));
         assert_eq!(cli.state_dir.as_deref(), Some(std::path::Path::new("/x")));
         let cli = Cli::try_parse_from([
             "hopsense-agent",
@@ -1800,6 +2033,8 @@ mod tests {
             updates: String::new(),
             website: String::new(),
             home_services: Vec::new(),
+            engine: false,
+            yield_to: Vec::new(),
         }
     }
 

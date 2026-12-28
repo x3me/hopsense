@@ -3301,6 +3301,8 @@ mod tests {
             updates: String::new(),
             website: String::new(),
             home_services: Vec::new(),
+            engine: false,
+            yield_to: Vec::new(),
         };
         std::fs::write(
             contents.join("Info.plist"),

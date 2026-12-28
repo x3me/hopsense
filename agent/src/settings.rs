@@ -55,8 +55,9 @@ pub const INTERVAL_MAX_MIN: u64 = 1440;
 pub const INTERVAL_MIN_MIN: u64 = crate::daemon::CONTENT_INTERVAL_MIN_FLOOR;
 /// Whether this system offers the tray icon's switch: Linux, where a
 /// launcher entry and `hopsense-agent open` reach the details window
-/// without it. On macOS and Windows the icon is the only way in.
-pub const TRAY_ICON_HERE: bool = cfg!(target_os = "linux");
+/// without it. On macOS and Windows the icon is the only way in, and an
+/// engine (`config::ENGINE`, design/engine.md) has no icon at all.
+pub const TRAY_ICON_HERE: bool = cfg!(target_os = "linux") && !crate::config::ENGINE;
 
 /// The tray icon's choice, where one was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -196,9 +197,13 @@ fn on_off(v: &str) -> Option<bool> {
     }
 }
 
-/// Why a tray icon cannot be chosen here.
-pub const NO_TRAY_ICON_HERE: &str =
-    "tray_icon: only on Linux; on macOS and Windows the icon is the way in to HopSense";
+/// Why a tray icon cannot be chosen here, in no brand's name: an engine
+/// has none, and on macOS and Windows the icon is the way in.
+pub const NO_TRAY_ICON_HERE: &str = if crate::config::ENGINE {
+    "tray_icon: this engine has no tray icon; the program that runs it shows what it measures"
+} else {
+    "tray_icon: only on Linux; on macOS and Windows the icon is the way in"
+};
 
 fn plan_ok(v: f64) -> bool {
     v.is_finite() && (PLAN_MIN_MBPS..=PLAN_MAX_MBPS).contains(&v)
